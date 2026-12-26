@@ -1,7 +1,7 @@
 # Unit Types and Supply — Phase 1b of the Isometric Rewrite (Epic 5)
 
 **Date:** 2026-12-26
-**Status:** design, awaiting Georg's approval
+**Status:** design, approved by Georg 2026-12-26
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), Phase 1b. It
 builds on rulings D1 (an army holds a count per unit type) and D14
