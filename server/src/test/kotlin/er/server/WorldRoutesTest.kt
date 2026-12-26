@@ -458,7 +458,7 @@ class WorldRoutesTest {
         val bytes = resp.readRawBytes()
         // Round 8: four bytes a hex plus the version word (ChunkCodec v2).
         assertEquals(16 + 64 * 64 * 4, bytes.size)
-        assertEquals(ChunkCodec.encode(deps.world.state, 1, 0).toList(), bytes.toList())
+        assertEquals(ChunkCodec.encodeV2(deps.world.state, 1, 0).toList(), bytes.toList())
 
         val etag = resp.headers[HttpHeaders.ETag]
         // "<gen>-<tick>-<cx>-<cy>" since #328 — the generation half is the database's random V5
@@ -486,7 +486,7 @@ class WorldRoutesTest {
         // without a new URL). The server must serve the same bytes regardless of this param.
         val resp = client.get("/world/chunks/1/0?tick=999")
         assertEquals(HttpStatusCode.OK, resp.status)
-        assertEquals(ChunkCodec.encode(deps.world.state, 1, 0).toList(), resp.readRawBytes().toList())
+        assertEquals(ChunkCodec.encodeV2(deps.world.state, 1, 0).toList(), resp.readRawBytes().toList())
     }
 
     @Test fun `chunk outside the grid is 404`() = testApplication {
@@ -498,6 +498,61 @@ class WorldRoutesTest {
 
         assertEquals(HttpStatusCode.NotFound, client.get("/world/chunks/99/0").status)
         assertEquals(HttpStatusCode.NotFound, client.get("/world/chunks/not-a-number/0").status)
+    }
+
+    /** Round 10: the version-2 bytes cannot name a realm past 255, so the old URL refuses such a
+     *  world rather than draw a wrong map, and nothing about the refusal may be cached. */
+    @Test fun `a world past 255 realms is refused on the old chunk url and served on v3`() = testApplication {
+        val deps = testDeps()
+        seedEmpire(deps)
+        val s = deps.world.state
+        val hex = firstLandHex(s, (0 until s.size).filter { s.owner[it] != 0 }.toSet())
+        s.empires += Empire(id = 257, name = "Farland", capitalHex = hex, treasury = 0)
+        s.owner[hex] = 257
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "chunk-crowded-user", empireId = 1)
+
+        val v3 = client.get("/world/chunks/v3/0/0")
+        // A cached copy must not turn the refusal into a 304: ask with each ETag too.
+        for (ifNoneMatch in listOf(null, v3.headers[HttpHeaders.ETag], oldChunkEtag(deps))) {
+            val old = client.get("/world/chunks/0/0") {
+                if (ifNoneMatch != null) header(HttpHeaders.IfNoneMatch, ifNoneMatch)
+            }
+            assertEquals(HttpStatusCode.Conflict, old.status)
+            assertEquals("""{"error":"chunk_v3_required"}""", old.bodyAsText())
+            assertFalse("immutable" in old.headers[HttpHeaders.CacheControl].orEmpty(), "the refusal must not be cached")
+            assertNull(old.headers[HttpHeaders.ETag])
+        }
+
+        assertEquals(HttpStatusCode.OK, v3.status)
+        val bytes = v3.readRawBytes()
+        assertEquals(16 + 64 * 64 * 5, bytes.size)
+        assertContentEquals(ChunkCodec.encodeV3(s, 0, 0), bytes)
+    }
+
+    /** The ETag the old route gives chunk 0,0 of [deps]'s world while its ids fit one byte. */
+    private fun oldChunkEtag(deps: ServerDeps): String = "\"${deps.repo.worldGen()}-${deps.world.state.tick}-0-0\""
+
+    @Test fun `the v3 chunk url caches like the old one under an etag of its own`() = testApplication {
+        val deps = testDeps()
+        seedEmpire(deps)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "chunk-v3-user", empireId = 1)
+
+        val old = client.get("/world/chunks/0/0")
+        val v3 = client.get("/world/chunks/v3/0/0")
+        assertEquals(HttpStatusCode.OK, old.status)
+        assertEquals(HttpStatusCode.OK, v3.status)
+        assertEquals(oldChunkEtag(deps), old.headers[HttpHeaders.ETag])
+        val etag = assertNotNull(v3.headers[HttpHeaders.ETag])
+        assertNotEquals(old.headers[HttpHeaders.ETag], etag)
+        assertEquals("private, max-age=31536000, immutable", v3.headers[HttpHeaders.CacheControl])
+
+        val cached = client.get("/world/chunks/v3/0/0") { header(HttpHeaders.IfNoneMatch, etag) }
+        assertEquals(HttpStatusCode.NotModified, cached.status)
+        assertEquals(HttpStatusCode.NotFound, client.get("/world/chunks/v3/99/0").status)
     }
 
     @Test fun `TickTiming picks the next strict multiple of tickMinutes after now`() {

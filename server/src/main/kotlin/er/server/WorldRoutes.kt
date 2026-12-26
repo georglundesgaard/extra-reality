@@ -5,6 +5,7 @@ import er.sim.WorldState
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.call
 import io.ktor.server.request.header
 import io.ktor.server.response.header
@@ -360,34 +361,56 @@ fun Route.worldRoutes(deps: ServerDeps) {
         call.respondText(reports.joinToString(",", "[", "]"), ContentType.Application.Json)
     }
 
+    /**
+     * Chunk version 2, for the frozen web client. Its one owner byte cannot name a realm past 255,
+     * so a world that holds one is refused rather than drawn wrong. The refusal comes before any
+     * cache header or conditional check: the client may cache a chunk for a year, never this.
+     */
     get("/chunks/{cx}/{cy}") {
         val s = deps.world.state
-        val cx = call.parameters["cx"]?.toIntOrNull()
-        val cy = call.parameters["cy"]?.toIntOrNull()
-        if (cx == null || cy == null ||
-            cx !in 0 until ChunkCodec.chunksX(s.width) ||
-            cy !in 0 until ChunkCodec.chunksY(s.height)
-        ) {
-            call.respond(HttpStatusCode.NotFound)
-            return@get
+        val (cx, cy) = call.chunkInGrid(s) ?: return@get call.respond(HttpStatusCode.NotFound)
+        if (!ChunkCodec.fitsV2(s)) {
+            return@get call.respond(HttpStatusCode.Conflict, mapOf("error" to "chunk_v3_required"))
         }
-
-        val etag = "\"$worldGen-${s.tick}-$cx-$cy\""
-        call.response.header(HttpHeaders.ETag, etag)
-        // `immutable`: a given (cx, cy) at a fixed tick never changes WITHIN a world generation,
-        // so once the client's cache has it there's no need to ever revalidate that exact URL.
-        // Staleness after a tick is handled by the client requesting a *new* URL (?tick=N&g=gen
-        // query params) rather than by ever expecting this response to change — see net.ts's
-        // getChunk. The generation is what keeps that promise honest across a wipe-and-reseed
-        // (issue #328): World 2 re-traverses World 1's tick numbers, and without it a returning
-        // browser would serve the old world from cache for up to a year.
-        call.response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
-
-        if (call.request.header(HttpHeaders.IfNoneMatch) == etag) {
-            call.respond(HttpStatusCode.NotModified)
-            return@get
-        }
-
-        call.respondBytes(ChunkCodec.encode(s, cx, cy), ContentType.Application.OctetStream)
+        call.respondChunk("\"$worldGen-${s.tick}-$cx-$cy\"") { ChunkCodec.encodeV2(s, cx, cy) }
     }
+
+    /** Chunk version 3: two-byte owners, for any world. */
+    get("/chunks/v3/{cx}/{cy}") {
+        val s = deps.world.state
+        val (cx, cy) = call.chunkInGrid(s) ?: return@get call.respond(HttpStatusCode.NotFound)
+        call.respondChunk("\"v3-$worldGen-${s.tick}-$cx-$cy\"") { ChunkCodec.encodeV3(s, cx, cy) }
+    }
+}
+
+/** The chunk coordinates in the request path, or null when they name no chunk of [s]. */
+private fun ApplicationCall.chunkInGrid(s: WorldState): Pair<Int, Int>? {
+    val cx = parameters["cx"]?.toIntOrNull()
+    val cy = parameters["cy"]?.toIntOrNull()
+    if (cx == null || cy == null ||
+        cx !in 0 until ChunkCodec.chunksX(s.width) ||
+        cy !in 0 until ChunkCodec.chunksY(s.height)
+    ) {
+        return null
+    }
+    return cx to cy
+}
+
+private suspend fun ApplicationCall.respondChunk(etag: String, encode: () -> ByteArray) {
+    response.header(HttpHeaders.ETag, etag)
+    // `immutable`: a given (cx, cy) at a fixed tick never changes WITHIN a world generation,
+    // so once the client's cache has it there's no need to ever revalidate that exact URL.
+    // Staleness after a tick is handled by the client requesting a *new* URL (?tick=N&g=gen
+    // query params) rather than by ever expecting this response to change — see net.ts's
+    // getChunk. The generation is what keeps that promise honest across a wipe-and-reseed
+    // (issue #328): World 2 re-traverses World 1's tick numbers, and without it a returning
+    // browser would serve the old world from cache for up to a year.
+    response.header(HttpHeaders.CacheControl, "private, max-age=31536000, immutable")
+
+    if (request.header(HttpHeaders.IfNoneMatch) == etag) {
+        respond(HttpStatusCode.NotModified)
+        return
+    }
+
+    respondBytes(encode(), ContentType.Application.OctetStream)
 }
