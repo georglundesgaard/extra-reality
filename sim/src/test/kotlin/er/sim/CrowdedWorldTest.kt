@@ -55,4 +55,12 @@ class CrowdedWorldTest {
         assertContentEquals(a.control, b.control)
         assertTrue(a.owner.toIntArray().toSet().containsAll(CROWDED_IDS.toList()))
     }
+
+    @Test fun `a war saved and loaded mid-way ends as the unbroken war does`() {
+        val whole = crowdedWorld().also { s -> repeat(20) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        val half = crowdedWorld().also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        val resumed = Snapshot.decode(Snapshot.encode(half)).also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        assertEquals(whole.owner, resumed.owner)
+        assertContentEquals(whole.control, resumed.control)
+    }
 }
