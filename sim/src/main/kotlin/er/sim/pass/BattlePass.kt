@@ -61,7 +61,7 @@ object BattlePass {
         var ownCount = 0
         var xCount = 0
         fun count(id: Int) {
-            when (s.owner[id] and 0xFF) {
+            when (s.owner[id]) {
                 own -> ownCount++
                 x -> xCount++
             }
@@ -102,7 +102,7 @@ object BattlePass {
         var ownCount = 0
         var xCount = 0
         fun count(id: Int) {
-            when (s.owner[id] and 0xFF) {
+            when (s.owner[id]) {
                 own -> ownCount++
                 x -> xCount++
             }
