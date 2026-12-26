@@ -81,7 +81,12 @@ Numbered on from the master plan's D23.
 | D29 | **An army at the front is supplied.** An army is connected when connected land of its realm lies within eight hexes of it, even if the hex under it is not yet its own. This refines D27's "stands on its realm's land". |
 | D30 | **An army that marches faster than it claims land lives on its stock.** No trail of claimed land follows a marching army. |
 
-Approved as proposed, in the same conversation: a mixed army moves at
+D29 and D30 were ruled after an independent review of this document
+against the code showed two places where D27's wording met the land
+rules as they are. Sections 6.2 and 6.4 give the reasoning.
+
+Proposed in the same conversation and not objected to — Georg's
+approval of this document is what settles them: a mixed army moves at
 the pace of its slowest type; fighting and control are the sum of what
 each type contributes; losses fall across the types in proportion;
 garrisons stay untyped and need no supply; supplies cannot be captured;
@@ -95,8 +100,9 @@ ruled on and can overturn.
 
 1. **Counts on the army, properties in the tuning** (section 4).
 2. **The starting numbers** in section 5.2, including that infantry
-   keeps every value today's army has, and that siege troops are priced
-   so that bringing them is worth it.
+   keeps every value today's army has, that siege troops are priced so
+   that bringing them is worth it, and that cavalry may project control
+   further than today's largest radius.
 3. **A split order carries an optional path**, so a detachment marches
    in the tick it is created (section 5.6).
 4. **Both halves of a split must hold at least ten units** (section
@@ -106,7 +112,8 @@ ruled on and can overturn.
 6. **Stock refills at four ticks' worth per connected tick**, not all at
    once (section 6.3). Repeated short cuts then add up.
 7. **A starving army shrinks; it does not also fight worse** (section
-   6.3). One consequence per cause.
+   6.3). One consequence per cause. A realm that has lost its capital
+   therefore lasts about a week on its armies, not two days.
 8. **Composition and supply state are public**, like the rest of the map
    (section 9). A raider has to see that the cut worked.
 9. **The frozen web client keeps running as a developer reference**
@@ -116,10 +123,6 @@ ruled on and can overturn.
     10). Parity with today is the gate for the second round; the third
     round rewrites the existing scenarios that supply changes, and there
     is no switch that turns supply off.
-
-D29 and D30 were ruled after an independent review of this document
-against the code showed two places where D27's wording met the land
-rules as they are. Sections 6.2 and 6.4 give the reasoning.
 
 ## 4. Approaches
 
@@ -166,6 +169,7 @@ replaces it.
 | Battle against armies, % | 100 | 60 | 20 |
 | Battle against garrisons, % | 100 | 50 | 500 |
 | Reach, % | 100 | 300 | 0 |
+| Largest control radius | 15 | 20 | 15 |
 | Pressure, % | 100 | 50 | 20 |
 | Cost per unit | 10 | 20 | 20 |
 | Upkeep per 100 units per tick | 2 | 4 | 4 |
@@ -183,7 +187,25 @@ an army that brought them never did better than infantry alone. At
 siege troops takes a garrison at least as fast as infantry of the same
 cost wherever the garrison can be taken at all, and clearly faster
 where it is a real obstacle — 8 ticks against 13 for 3,000 treasury
-against a garrison of 200 — and loses more units doing it.
+against a garrison of 200 — and loses fewer units doing it, 118
+against 186.
+
+The cavalry column has a constraint of the same kind. Today's control
+radius stops at 15, which 350 infantry reach. If cavalry stopped there
+too, a large cavalry army would claim exactly the land a large infantry
+army does, and "claims land widely" would be true only of small ones.
+Cavalry therefore has a larger cap. For the same treasury:
+
+| Treasury | Infantry: radius, hexes claimed | Cavalry: radius, hexes claimed |
+|---|---|---|
+| 1,000 | 10, 331 | 11, 397 |
+| 2,000 | 12, 469 | 14, 631 |
+| 4,000 | 15, 721 | 20, 1,261 |
+
+Under about 1,000 treasury the two are within a hex of each other and
+often equal. Pace adds distance, not land: an army claims only where it ends
+the tick, so cavalry gets to distant land first and claims more of it
+on arrival.
 
 ### 5.3 What an army derives from its composition
 
@@ -196,8 +218,10 @@ All integer arithmetic, summed over the types first and divided once.
   value of the blow an army lands; the home-ground and terrain factors
   then apply in today's order. A garrison's blow is unchanged.
 - **Reach**: `sum(count × reach%) / 100`. It replaces `strength` in the
-  emission radius: `min(radiusMax, radiusBase + reach / divisor)`. A
-  hundred cavalry project radius 14 where a hundred infantry project 10.
+  emission radius: `min(cap, radiusBase + reach / divisor)`, where the
+  cap is the average of the types' largest radii weighted by count,
+  rounded down — 15 for any army without cavalry, as today. A hundred
+  cavalry project radius 14 where a hundred infantry project 10.
 - **Pressure**: `sum(count × pressure%) / 100`. It replaces `strength` in
   the emission pressure formula. Cavalry claims empty land widely and
   thinly; it does not push a held front the way infantry does.
@@ -515,8 +539,9 @@ Each runs twice and must give the same war.
    results exactly.
 2. **The race.** Cavalry reaches a distant point before infantry, and
    infantry before siege troops; a mixed army arrives with its slowest.
-3. **The land grab.** For the same treasury, cavalry claims more empty
-   land in a fixed number of ticks than infantry does.
+3. **The land grab.** For the same treasury, at 1,000 and at 4,000,
+   cavalry claims more empty land in a fixed number of ticks than
+   infantry does.
 4. **The field.** For the same treasury, infantry destroys cavalry in
    open battle.
 5. **The wall.** Against one garrison and for one treasury, an attacker
