@@ -27,10 +27,10 @@ class FrontPassTest {
                      flipped += r.empire(1).hexesGained }
         assertTrue(flipped > 0, "front should advance for the stronger side")
         // column 10 (B's old edge) now substantially owned by A
-        val col10 = (0 until 20).count { y -> s.owner[Hexes.id(10, y, 20)].toInt() == 1 }
+        val col10 = (0 until 20).count { y -> s.owner[Hexes.id(10, y, 20)] == 1 }
         assertTrue(col10 >= 10)
         // deep interior untouched
-        assertEquals(2, s.owner[Hexes.id(18, 10, 20)].toInt())
+        assertEquals(2, s.owner[Hexes.id(18, 10, 20)])
     }
 
     @Test fun `a smaller collapse divisor eats control faster`() {
@@ -44,7 +44,7 @@ class FrontPassTest {
             s.tick++
             FrontPass.run(s, Tuning(frontNoiseAmplitude = 0, frontCollapseDeficitDivisor = divisor), TickReport(s.tick))
             val id = Hexes.id(10, 10, 20)
-            return (s.control[id].toInt() and 0xFF) to s.owner[id].toInt()
+            return (s.control[id].toInt() and 0xFF) to s.owner[id]
         }
 
         val (defaultControl, defaultOwner) = edgeAfterOneTick(16)
@@ -63,8 +63,8 @@ class FrontPassTest {
         val t = Tuning(frontNoiseAmplitude = 0)
         repeat(10) { s.tick++; FrontPass.run(s, t, TickReport(s.tick)) }
         for (y in 0 until 20) {
-            assertEquals(1, s.owner[Hexes.id(9, y, 20)].toInt())
-            assertEquals(2, s.owner[Hexes.id(10, y, 20)].toInt())
+            assertEquals(1, s.owner[Hexes.id(9, y, 20)])
+            assertEquals(2, s.owner[Hexes.id(10, y, 20)])
         }
     }
 
@@ -90,6 +90,6 @@ class FrontPassTest {
         val a = frontWorld(150, 60); val b = frontWorld(150, 60)
         a.tick = 5; b.tick = 5
         FrontPass.run(a, t, TickReport(5)); FrontPass.run(b, t, TickReport(5))
-        assertTrue(a.owner.contentEquals(b.owner) && a.control.contentEquals(b.control))
+        assertTrue(a.owner == b.owner && a.control.contentEquals(b.control))
     }
 }

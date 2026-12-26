@@ -66,7 +66,7 @@ object DiscoveryPass {
         }
 
         // (b) The hex is owned. 0 is nobody.
-        val owner = s.owner[city.hex].toInt()
+        val owner = s.owner[city.hex]
         return if (owner > 0) owner else null
     }
 }

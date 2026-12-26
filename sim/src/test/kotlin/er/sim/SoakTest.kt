@@ -17,7 +17,7 @@ class SoakTest {
         }
         spawns.forEachIndexed { i, cap ->
             val e = Empire(i + 1, "Bot${i + 1}", cap, 20_000)
-            s.empires += e; s.owner[cap] = e.id.toByte(); s.control[cap] = 255.toByte()
+            s.empires += e; s.owner[cap] = e.id; s.control[cap] = 255.toByte()
             s.armies += Army(s.nextEntityId++, e.id, cap, 100)
         }
         val t = Tuning()
@@ -45,7 +45,7 @@ class SoakTest {
         // world hasn't degenerated: nobody owns > 60% of land
         val land = s.terrain.count { it.toInt() != Terrain.WATER }
         for (e in s.empires.filter { !it.eliminated }) {
-            val owned = (0 until s.size).count { s.owner[it].toInt() == e.id }
+            val owned = (0 until s.size).count { s.owner[it] == e.id }
             assertTrue(owned < land * 60 / 100, "empire ${e.id} owns $owned of $land")
         }
     }

@@ -26,7 +26,7 @@ object SupplyDecayPass {
         val empire = s.empire(empireId) ?: return
 
         val queue = ArrayDeque<Int>()
-        if (s.owner[empire.capitalHex].toInt() == empireId) {
+        if (s.owner[empire.capitalHex] == empireId) {
             dist[empire.capitalHex] = 0
             queue.add(empire.capitalHex)
         }
@@ -45,7 +45,7 @@ object SupplyDecayPass {
             val n = Hexes.neighbors(h, s.width, s.height, neighborBuffer)
             for (k in 0 until n) {
                 val nh = neighborBuffer[k]
-                if (s.owner[nh].toInt() != empireId) continue
+                if (s.owner[nh] != empireId) continue
                 if (dist[nh] != Int.MAX_VALUE) continue
                 dist[nh] = d + 1
                 queue.add(nh)
@@ -60,7 +60,7 @@ object SupplyDecayPass {
             dist.fill(Int.MAX_VALUE)
             bfs(s, empire.id, dist)
             for (h in 0 until s.size) {
-                if (s.owner[h].toInt() != empire.id) continue
+                if (s.owner[h] != empire.id) continue
                 val d = dist[h]
                 if (d <= t.supplyFreeRadius) continue
 

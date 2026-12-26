@@ -36,8 +36,9 @@ object ChunkCodec {
                 if (wx < s.width && wy < s.height) {
                     // Inside world bounds
                     val id = Hexes.id(wx, wy, s.width)
+                    val owner = s.owner[id]
                     result[payloadIdx++] = s.terrain[id]
-                    result[payloadIdx++] = s.owner[id]
+                    result[payloadIdx++] = owner.toByte()
                     result[payloadIdx++] = s.control[id]
                     result[payloadIdx++] = s.edges[id]
                 } else {

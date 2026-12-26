@@ -223,10 +223,10 @@ object TickTiming {
     }
 }
 
-/** Per-empire hex counts for every owner byte value in one pass over [WorldState.owner]. */
+/** Per-empire hex counts for every one-byte owner id in one pass over [WorldState.owner]. */
 private fun areaByOwner(s: WorldState): IntArray {
     val counts = IntArray(256)
-    for (b in s.owner) counts[b.toInt() and 0xFF]++
+    for (h in 0 until s.size) counts[s.owner[h] and 0xFF]++
     return counts
 }
 
@@ -248,7 +248,7 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 id = c.id,
                 name = c.name,
                 hex = c.hex,
-                ownerEmpireId = s.owner[c.hex].toInt() and 0xFF,
+                ownerEmpireId = s.owner[c.hex] and 0xFF,
                 discoveredTick = c.discoveredTick ?: 0L,
             )
         }

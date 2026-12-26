@@ -3,7 +3,7 @@ package er.sim
 class WorldState(
     val width: Int, val height: Int,
     val terrain: ByteArray,      // size width*height
-    val owner: ByteArray,
+    val owner: OwnerPlane,
     val control: ByteArray,      // unsigned: read via control[i].toInt() and 0xFF
     val empires: MutableList<Empire>,
     val armies: MutableList<Army>,
@@ -23,7 +23,7 @@ class WorldState(
     companion object {
         fun empty(width: Int, height: Int, seed: Long): WorldState = WorldState(
             width, height,
-            ByteArray(width * height), ByteArray(width * height), ByteArray(width * height),
+            ByteArray(width * height), OwnerPlane(width * height), ByteArray(width * height),
             mutableListOf(), mutableListOf(), mutableListOf(),
             tick = 0L, seed = seed, nextEntityId = 1,
             cities = mutableListOf(),

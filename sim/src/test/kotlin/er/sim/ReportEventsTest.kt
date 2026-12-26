@@ -27,7 +27,7 @@ class ReportEventsTest {
 
     private fun own(s: WorldState, x: Int, y: Int, empireId: Int, control: Int = 100) {
         val id = Hexes.id(x, y, s.width)
-        s.owner[id] = empireId.toByte()
+        s.owner[id] = empireId
         s.control[id] = control.toByte()
     }
 
@@ -189,7 +189,7 @@ class ReportEventsTest {
         EmissionPass.run(s, Tuning(), r)
 
         val hex = Hexes.id(5, 5, s.width)
-        assertEquals(1, s.owner[hex].toInt(), "A should have taken the hex")
+        assertEquals(1, s.owner[hex], "A should have taken the hex")
         assertEquals(1, r.empire(1).takenFrom[2], "A took one hex from B")
         assertEquals(1, r.empire(2).lostTo[1], "B lost one hex to A")
     }

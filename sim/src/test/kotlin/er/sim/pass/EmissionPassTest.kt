@@ -19,10 +19,10 @@ class EmissionPassTest {
         val s = world(); val c = Hexes.id(10, 10, 20)
         s.armies += Army(1, 1, c, 100)   // radius = 3+1 = 4
         EmissionPass.run(s, t, TickReport(1))
-        assertEquals(1, s.owner[c].toInt())
+        assertEquals(1, s.owner[c])
         assertTrue(s.control[c].toInt() and 0xFF > 0)
         val far = Hexes.id(10, 3, 20)    // distance 7 > radius
-        assertEquals(0, s.owner[far].toInt())
+        assertEquals(0, s.owner[far])
     }
 
     @Test fun `pressure falls off with distance`() {
@@ -42,8 +42,8 @@ class EmissionPassTest {
         s.armies += Army(1, 1, c, 200)
         val r = TickReport(1)
         EmissionPass.run(s, t, r)
-        assertEquals(1, s.owner[weak].toInt())
-        assertEquals(2, s.owner[strong].toInt())
+        assertEquals(1, s.owner[weak])
+        assertEquals(2, s.owner[strong])
         assertTrue((s.control[strong].toInt() and 0xFF) < 250)
         assertTrue(r.empire(1).hexesGained >= 1)
         assertTrue(r.empire(2).hexesLost >= 1)
@@ -79,7 +79,7 @@ class EmissionPassTest {
         s.terrain[sea] = Terrain.WATER.toByte()
         s.armies += Army(1, 1, c, 200)
         EmissionPass.run(s, t, TickReport(1))
-        assertEquals(0, s.owner[sea].toInt())
+        assertEquals(0, s.owner[sea])
     }
 
     @Test fun `moving army leaves a corridor behind it`() {
@@ -92,7 +92,7 @@ class EmissionPassTest {
             a.hex += 4
         }
         // origin area still owned even though army moved on
-        assertEquals(1, s.owner[Hexes.id(3, 10, 20)].toInt())
-        assertEquals(1, s.owner[Hexes.id(7, 10, 20)].toInt())
+        assertEquals(1, s.owner[Hexes.id(3, 10, 20)])
+        assertEquals(1, s.owner[Hexes.id(7, 10, 20)])
     }
 }

@@ -123,7 +123,7 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "cannot afford")
             return
         }
-        if (s.owner[empire.capitalHex].toInt() != empire.id) {
+        if (s.owner[empire.capitalHex] != empire.id) {
             r.empire(order.empireId).notes.add("recruit: capital not owned")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "capital not owned")
             return
@@ -179,7 +179,7 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "empire not found or eliminated")
             return
         }
-        if (order.hex !in 0 until s.size || s.owner[order.hex].toInt() != empire.id) {
+        if (order.hex !in 0 until s.size || s.owner[order.hex] != empire.id) {
             r.empire(order.empireId).notes.add("build garrison: hex not owned")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "hex not owned")
             return
@@ -265,7 +265,7 @@ object TickPipeline {
         val liveEmpireIds = s.empires.mapTo(HashSet()) { it.id }
 
         for (h in 0 until s.size) {
-            val owner = s.owner[h].toInt()
+            val owner = s.owner[h]
             val control = s.control[h].toInt() and 0xFF
 
             check((control > 0) == (owner != 0)) {

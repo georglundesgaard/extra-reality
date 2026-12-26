@@ -139,8 +139,8 @@ class EndToEndWarTest {
         val armyA = s.armies.first { it.empireId == empireA.id }
         val armyAId = armyA.id
         val startHexA = armyA.hex
-        val startAreaA = (0 until s.size).count { s.owner[it].toInt() == empireA.id }
-        val startAreaB = (0 until s.size).count { s.owner[it].toInt() == empireB.id }
+        val startAreaA = (0 until s.size).count { s.owner[it] == empireA.id }
+        val startAreaB = (0 until s.size).count { s.owner[it] == empireB.id }
 
         application { module(deps) }
 

@@ -19,14 +19,14 @@ object FrontPass {
         // Step 1: collect boundary hexes in ascending hex-id order.
         val boundary = ArrayList<Int>()
         for (h in 0 until s.size) {
-            val owner = s.owner[h].toInt()
+            val owner = s.owner[h]
             if (owner == 0) continue
             val n = Hexes.neighbors(h, s.width, s.height, neighborBuffer)
             var isBoundary = false
             for (k in 0 until n) {
                 val nh = neighborBuffer[k]
                 if (s.terrain[nh].toInt() == Terrain.WATER) continue
-                val nOwner = s.owner[nh].toInt()
+                val nOwner = s.owner[nh]
                 if (nOwner != 0 && nOwner != owner) { isBoundary = true; break }
             }
             if (isBoundary) boundary += h
@@ -38,10 +38,10 @@ object FrontPass {
         val preOwner = HashMap<Int, Int>(boundary.size * 2)
         val preControl = HashMap<Int, Int>(boundary.size * 2)
         for (h in boundary) {
-            preOwner[h] = s.owner[h].toInt()
+            preOwner[h] = s.owner[h]
             preControl[h] = s.control[h].toInt() and 0xFF
         }
-        fun ownerAt(h: Int): Int = preOwner[h] ?: s.owner[h].toInt()
+        fun ownerAt(h: Int): Int = preOwner[h] ?: s.owner[h]
         fun controlAt(h: Int): Int = preControl[h] ?: (s.control[h].toInt() and 0xFF)
 
         val rng = SplittableRandom(s.seed + s.tick)
@@ -112,9 +112,9 @@ object FrontPass {
         // control value actually changes (decrement, flip, or sub-cap hardening);
         // no touch when nothing changes (e.g. hardening already at the 255 cap).
         for (d in deltas) {
-            val oldOwner = s.owner[d.hex].toInt()
+            val oldOwner = s.owner[d.hex]
             val oldControl = s.control[d.hex].toInt() and 0xFF
-            s.owner[d.hex] = d.newOwner.toByte()
+            s.owner[d.hex] = d.newOwner
             s.control[d.hex] = d.newControl.toByte()
             if (d.flip) {
                 r.empire(d.newOwner).hexesGained++

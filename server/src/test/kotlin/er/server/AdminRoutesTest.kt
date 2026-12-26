@@ -382,7 +382,7 @@ class AdminRoutesTest {
             assertEquals(1, armies.size)
             assertEquals(e.capitalHex, armies.single().hex)
             assertEquals(deps.cfg.tuning.starterArmyStrength, armies.single().strength)
-            assertEquals(e.id, s.owner[e.capitalHex].toInt(), "the starting blanket is painted")
+            assertEquals(e.id, s.owner[e.capitalHex], "the starting blanket is painted")
         }
         assertTrue(deps.repo.pendingOrders().isEmpty(), "pending orders wiped")
         assertEquals(s.tick, deps.repo.latestSnapshot()!!.tick, "persisted via the normal tick path")

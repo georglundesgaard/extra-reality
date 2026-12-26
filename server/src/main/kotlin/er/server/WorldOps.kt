@@ -2,6 +2,7 @@ package er.server
 
 import er.sim.Empire
 import er.sim.MapGen
+import er.sim.OwnerPlane
 import er.sim.TickReport
 import er.sim.Tuning
 import er.sim.WorldState
@@ -27,7 +28,7 @@ object WorldOps {
     fun restart(old: WorldState, t: Tuning, report: TickReport, revive: Set<Int>): WorldState {
         val fresh = WorldState(
             old.width, old.height,
-            old.terrain.copyOf(), ByteArray(old.size), ByteArray(old.size),
+            old.terrain.copyOf(), OwnerPlane(old.size), ByteArray(old.size),
             mutableListOf(), mutableListOf(), mutableListOf(),
             tick = old.tick, seed = old.seed, nextEntityId = 1,
         )

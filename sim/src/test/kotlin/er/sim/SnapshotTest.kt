@@ -23,7 +23,7 @@ class SnapshotTest {
         assertEquals(a.tick, b.tick); assertEquals(a.seed, b.seed)
         assertEquals(a.nextEntityId, b.nextEntityId)
         assertContentEquals(a.terrain, b.terrain)
-        assertContentEquals(a.owner, b.owner)
+        assertEquals(a.owner, b.owner)
         assertContentEquals(a.control, b.control)
         assertEquals("Blå", b.empire(2)?.name)
         assertEquals(listOf(37, 38), b.armies.single().path.toList())
@@ -187,6 +187,10 @@ class SnapshotTest {
         return buffer.toByteArray()
     }
 
+    /** The owner plane as versions 1 to 5 store it: one byte per hex. */
+    private fun legacyOwnerBytes(s: WorldState): ByteArray =
+        s.owner.toIntArray().map { it.toByte() }.toByteArray()
+
     /** The v3 layout, written by hand — the format as round 8 left it: edges, no news block. */
     private fun encodeV3(s: WorldState): ByteArray {
         val buffer = java.io.ByteArrayOutputStream()
@@ -195,7 +199,7 @@ class SnapshotTest {
                 dos.writeInt(3)
                 dos.writeInt(s.width); dos.writeInt(s.height)
                 dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
-                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.write(s.terrain); dos.write(legacyOwnerBytes(s)); dos.write(s.control)
                 dos.writeInt(s.empires.size)
                 for (e in s.empires) {
                     dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
@@ -230,7 +234,7 @@ class SnapshotTest {
                 dos.writeInt(2)
                 dos.writeInt(s.width); dos.writeInt(s.height)
                 dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
-                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.write(s.terrain); dos.write(legacyOwnerBytes(s)); dos.write(s.control)
                 dos.writeInt(s.empires.size)
                 for (e in s.empires) {
                     dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
@@ -264,7 +268,7 @@ class SnapshotTest {
                 dos.writeInt(1)
                 dos.writeInt(s.width); dos.writeInt(s.height)
                 dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
-                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.write(s.terrain); dos.write(legacyOwnerBytes(s)); dos.write(s.control)
                 dos.writeInt(s.empires.size)
                 for (e in s.empires) {
                     dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
