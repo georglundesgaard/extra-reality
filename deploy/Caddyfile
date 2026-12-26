@@ -1,0 +1,16 @@
+# Extra Reality — Caddy reverse proxy config. Started only in the "prod" compose profile
+# (`docker compose --profile prod up`); see deploy/README.md.
+#
+# For a real deploy: comment out the `:80` block below, uncomment the domain block, and replace
+# `your-domain.example` with your actual domain (Caddy then handles ACME/TLS automatically —
+# make sure DNS points at this host and ports 80+443 are reachable from the internet). Also flip
+# ER_COOKIE_SECURE=true for the `game` service once traffic is arriving over HTTPS.
+
+# your-domain.example {
+#     reverse_proxy game:8080
+# }
+
+# Plain-HTTP variant — local/dev smoke testing without a real domain or TLS.
+:80 {
+    reverse_proxy game:8080
+}

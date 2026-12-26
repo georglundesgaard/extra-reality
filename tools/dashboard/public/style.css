@@ -1,0 +1,50 @@
+:root {
+  --bg: #0f1117; --panel: #171a22; --line: #262b36;
+  --text: #e6e8ee; --dim: #949cad;
+  --ok: #4ea36a; --warn: #d8a33a; --bad: #d05a5a; --human: #c77dd8; --link: #6ea8e6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.5 ui-sans-serif, system-ui, -apple-system, sans-serif; padding: 1.25rem; }
+header { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; flex-wrap: wrap; margin-bottom: 1rem; }
+h1 { font-size: 1.15rem; font-weight: 650; letter-spacing: .01em; }
+h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; color: var(--dim); margin-bottom: .6rem; }
+.freshness { color: var(--dim); font-size: .85rem; }
+main { display: flex; flex-direction: column; gap: 1rem; max-width: 1200px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: .6rem; padding: .9rem 1rem; }
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+.banner { background: #3a2a12; border: 1px solid var(--warn); color: #f0d79a; border-radius: .6rem; padding: .7rem 1rem; }
+.georg { border-color: var(--human); }
+.row { display: flex; gap: .5rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px solid var(--line); }
+.row:last-child { border-bottom: 0; }
+a { color: var(--link); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.muted { color: var(--dim); }
+.small { font-size: .85rem; }
+.empty { color: var(--dim); font-style: italic; }
+.state { font-weight: 600; }
+.state.working { color: var(--ok); }
+.state.next { color: var(--link); }
+.state.idle { color: var(--dim); }
+.state.rework { color: var(--bad); }
+.state.stale { color: var(--bad); }
+.blockers { color: var(--warn); font-size: .85rem; }
+.reasons { color: var(--human); font-size: .85rem; }
+/* Who owns the rows beneath it. Shown only when more than one clone is in flight, or when a
+   claim could not be attributed at all. */
+.clone { margin-top: .5rem; font-size: .8rem; letter-spacing: .04em; text-transform: uppercase; color: var(--dim); }
+.branch { color: var(--dim); font-size: .85rem; }
+.warn-high { color: var(--bad); }
+.warn-medium { color: var(--warn); }
+.tasks { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: .5rem; }
+.task { border: 1px solid var(--line); border-radius: .45rem; padding: .5rem .6rem; }
+.stage { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; }
+.stage-unclaimed { color: var(--dim); }
+.stage-human { color: var(--human); }
+.stage-draft { color: var(--dim); font-style: italic; }
+.stage-in-progress { color: var(--link); }
+.stage-in-review { color: var(--warn); }
+.stage-approved { color: var(--ok); }
+.stage-merged { color: var(--ok); }
+.stage-closed { color: var(--dim); }
+.milestone { margin-bottom: .8rem; }
+.milestone > h3 { font-size: .8rem; color: var(--text); margin-bottom: .4rem; font-weight: 600; }

@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation testing for the client (issue #172), on demand: `cd client && npm run mutate`. Diagnostic, not a gate. Stryker 8.7.1 rather than 10.x because the vitest-runner from 9.0.0 on requires vitest >= 2 and this repo pins vitest ^1; bumping vitest is a separate change with its own risk to the client gate, not a side effect of adding a diagnostic.",
+  "testRunner": "vitest",
+  "mutate": [
+    "src/**/*.ts",
+    "!src/main.ts"
+  ],
+  "reporters": [
+    "html",
+    "clear-text",
+    "progress"
+  ],
+  "htmlReporter": {
+    "fileName": "reports/mutation/mutation.html"
+  },
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 7
+}

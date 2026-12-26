@@ -1,0 +1,1770 @@
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+/*
+ * The UA stylesheet normally hides [hidden] elements via `display: none`,
+ * but any rule here that sets `display` on the same element (e.g.
+ * `.toolbar-btn { display: inline-flex }`) has higher specificity and wins,
+ * so `el.hidden = true` alone stops being enough — the element (e.g. the
+ * idle Retry button, greyed but visible) stays on screen. Restate the UA
+ * rule with !important so `[hidden]` always wins regardless of what other
+ * display rules apply.
+ */
+[hidden] {
+  display: none !important;
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  overflow: hidden;
+  background: #0a0a12;
+  color: #eee;
+}
+
+#app {
+  width: 100vw;
+  height: 100vh;
+  position: relative;
+}
+
+.login-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  width: min(20rem, 90vw);
+  margin: 20vh auto 0;
+  padding: 1.5rem;
+  background: #1a1a24;
+  border-radius: 0.5rem;
+  color: #eee;
+  box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.4);
+}
+
+/* 44px minimum, the floor every other control holds (issue #602). These were the last three
+   under it — 272x36, 272x36 and 272x34 — and they are the FIRST controls a new player touches.
+   One rule for all three: the button's `border: none` below is why it measured 34 where the
+   bordered inputs measured 36, and border-box makes 44px the outer height for both. */
+.login-form input,
+.login-form button {
+  font: inherit;
+  padding: 0.5rem;
+  border-radius: 0.25rem;
+  border: 1px solid #444;
+  min-height: 44px;
+}
+
+.login-form button {
+  background: #3a6ea5;
+  color: #fff;
+  border: none;
+  cursor: pointer;
+}
+
+/* The field's name, on screen and tied to it by `for` (issue #812). The card is a 0.75rem-gap
+   column, so a label sitting a full gap above its own input would read as belonging to the field
+   ABOVE it — the negative margin pulls the pair together, which is the whole point of a label. */
+.login-label {
+  font-size: 0.85rem;
+  color: #bbb;
+  margin-bottom: -0.5rem;
+}
+
+.login-error {
+  color: #ff6b6b;
+  min-height: 1.2em;
+}
+
+.login-credits {
+  font-size: 0.8rem;
+  color: #888;
+  text-align: center;
+}
+
+.login-credits a {
+  color: #7aa8d8;
+}
+
+/* Icon sizing shared by the toolbar, panel rows, and panel header — icons
+   are inline SVG (fill="currentColor") from client/src/assets, see
+   CREDITS.md. `display: flex` on the wrapper span makes the inner <svg>
+   size to the wrapper's width/height instead of its own intrinsic size. */
+.toolbar-icon,
+.row-icon,
+.capital-icon {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.toolbar-icon svg,
+.row-icon svg,
+.capital-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.toolbar-icon {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.row-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+.capital-icon {
+  width: 1rem;
+  height: 1rem;
+}
+
+/* ==========================================================================
+   Game layout — the same on every viewport: a full-bleed map, a top-center
+   countdown pill, the order toolbar docked at the bottom, and a ☰ button
+   (top-right) opening the right drawer that hosts panel/report/legend. The
+   desktop block below (min-width: 900px) only widens the toolbar's paddings
+   and the drawer — there is no sidebar and no mobile-only chrome left.
+   ========================================================================== */
+
+#app.game-layout {
+  display: block;
+}
+
+.map-host {
+  position: fixed;
+  /* Bottom inset by the toolbar's measured height (--toolbar-h, set from a ResizeObserver in
+     main.ts) so the controls never sit ON the map. #195: at 390×844 the floating toolbar covered
+     the bottom 276px — 33% of the viewport — and ate the destination taps aimed at it; a tap at
+     y=593 opened the Legend instead. Measured rather than hardcoded because the toolbar's height
+     changes with the mode, and a stale constant would leave either a dead strip or the same
+     overlap back again. Desktop (>=900px) keeps the floating toolbar: one 68px row that #180 just
+     settled, and nothing in this task's report is about the wide layout. */
+  inset: 0 0 var(--toolbar-h, 0px) 0;
+}
+
+@media (min-width: 900px) {
+  .map-host {
+    inset: 0;
+  }
+}
+
+/* Phone spacing (#195). The compact control set fits two rows at 390px only if the chrome around
+   it is tighter: at the desktop paddings, "Garrison 50 · 400" and "Recruit 100 · 1,000" together
+   came to 369px against 366px of usable width and split across two rows — three pixels buying a
+   whole row of map. Tightening the gap and the horizontal padding puts them side by side with
+   room to spare, without dropping a control or a price. Touch targets keep their 44px height. */
+.toolbar.toolbar-compact {
+  gap: 0.375rem;
+  padding: 0.5rem 0.5rem calc(0.5rem + env(safe-area-inset-bottom));
+}
+
+.toolbar.toolbar-compact .toolbar-btn {
+  padding: 0.5rem 0.625rem;
+}
+
+/* The last few pixels of #891, and the same lever #195 used above: a button that has to state a
+   reason ("Garrison need 400") is wider than one that only has to state a price ("Garrison 50 ·
+   400"), and measured at 390x844 the pair sat 369.0px against 374px of usable row — three pixels
+   buying a whole extra row of bar, 110px becoming 160px, at exactly the moment the map is the only
+   thing a broke player can still act with. Dropping the separator in toolbar.ts covers most of the
+   gap; this covers the rest, so the extra word comes out of the button rather than out of the map.
+   Swept 300-440px against a fresh treasury, at root font sizes 16-20px and with five-digit prices:
+   the unaffordable bar is never taller than the affordable one. Touch targets are untouched —
+   .toolbar-btn keeps its 44px minimums and these labels are three times that wide.
+
+   Phones only: desktop hides the price outright in the bands where its row runs out (see the
+   .toolbar-planning and 900-1249px rules), so it has nothing to buy here. */
+.toolbar.toolbar-compact .toolbar-btn.unaffordable {
+  padding-left: 0.375rem;
+  padding-right: 0.375rem;
+}
+
+.toolbar.toolbar-compact .zoom-cluster {
+  gap: 0.3rem;
+  order: -3;
+}
+
+/* Manual path, icon-only, in row 1 (issue #518). Giving it a phone entry point (#513) cost the
+ * idle bar a third row — 110px to 160px of an 844px viewport, all of it map. It is a mode toggle,
+ * the same kind of control as the tutorial `?` beside it, which has always been icon-only; at
+ * 44px it fits the slack row 1 already has beside the zoom cluster and Legend.
+ *
+ * Phones only. Desktop keeps the word: #180 fixed that layout to one row and it has the width.
+ *
+ * The move is flex `order`, never a DOM reorder — toolbarLayout.test.ts pins the control order,
+ * and #513 measured that reordering the list changes nothing anyway (renderToolbar only toggles
+ * `hidden`). Three explicit values ahead of flex's default 0, so Garrison and Recruit sort behind
+ * them without naming an order at all. */
+.toolbar.toolbar-compact .toolbar-btn-legend {
+  order: -2;
+}
+
+.toolbar.toolbar-compact .toolbar-btn-manual {
+  order: -1;
+  padding: 0.5rem 0.625rem;
+}
+
+.toolbar.toolbar-compact .toolbar-btn-manual .toolbar-label {
+  display: none;
+}
+
+.map-host canvas {
+  display: block;
+}
+
+/* The keyboard hex cursor's canvas is focusable (issue #613). :focus-visible only, so a touch or
+   mouse player never sees a ring appear on the map they just tapped; `outline-offset` negative
+   keeps the ring inside the full-bleed canvas instead of off the viewport edge. */
+.map-host canvas:focus {
+  outline: none;
+}
+.map-host canvas:focus-visible {
+  outline: 2px solid #7aa8d8;
+  outline-offset: -2px;
+}
+
+/* Visually hidden but read aloud: the cursor's live region (issue #613). The clip-rect idiom
+   rather than `display: none`, which screen readers skip entirely. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.countdown {
+  position: fixed;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 15, 24, 0.85);
+  padding: 0.35rem 0.9rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  z-index: 20;
+}
+
+/* The countdown pill and the guided-tutorial card (Task 7) both dock at the top edge on every
+ * viewport, so main.ts toggles this class while the card is visible to keep them from stacking
+ * on top of each other, rather than trying to offset the pill below a card whose height varies
+ * with its current step's text. */
+.countdown.countdown-hidden {
+  display: none;
+}
+
+/* A stalled world (issue #230): the pill stops being a quiet promise and reads as a warning —
+ * amber border and text on the same dark ground, so it stands out without covering the map. */
+.countdown.countdown-stalled {
+  border: 1px solid #d8a33a;
+  color: #f0d79a;
+}
+
+.toolbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom));
+  background: rgba(10, 10, 18, 0.9);
+  align-items: center;
+  z-index: 10;
+}
+
+.toolbar-hint {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #ccc;
+  padding: 0 0.5rem;
+}
+
+/* The march's size while it is being planned (#465), sitting beside Confirm. Reads as the
+   secondary fact it is — the buttons around it are the actions; this is the number you weigh
+   before pressing one. `hidden` does the showing/hiding, so no rule is needed for the empty case;
+   flex items need display restored when unhidden, hence the explicit inline-flex here rather than
+   on a .visible class. */
+/* Which army the plan commands (#478), sitting immediately before the estimate so the two read as
+   one line: "Army 2 · 21 hexes · ~2 ticks". Slightly brighter than the estimate — it answers
+   "which unit", which is the question that has to land first when several share a hex. The
+   separator is a ::before on the estimate rather than text, so #465's pinned string stays exactly
+   "N hexes · ~M ticks". */
+/* The pair as one flex item (#482). `white-space: nowrap` on each child could never stop a wrap
+   BETWEEN them while they sat bare in the wrapping bar, so on a 390px phone the summary could
+   begin a row carrying the leading "·". flex-wrap: nowrap keeps the run intact; the bar wraps
+   around the group or not at all. `hidden` on the group (see toolbar.ts) handles the empty case,
+   so no rule is needed for it beyond restoring display when unhidden. */
+.plan-group {
+  display: inline-flex;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.plan-group[hidden] {
+  display: none;
+}
+
+.plan-army {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.15rem 0 0.5rem;
+  font-size: 0.85rem;
+  color: #eee;
+  white-space: nowrap;
+}
+
+.plan-army[hidden] {
+  display: none;
+}
+
+.plan-army:not([hidden]) + .route-summary::before {
+  content: "·";
+  padding-right: 0.3rem;
+}
+
+.route-summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+  color: #ccc;
+  white-space: nowrap;
+}
+
+.route-summary[hidden] {
+  display: none;
+}
+
+.plan-army:not([hidden]) + .route-summary {
+  padding-left: 0.15rem;
+}
+
+/* What holds the destination (issue #786). Its own bar item, so the bar may wrap around it — the
+   plan group beside it is `nowrap` and this line is far too long to sit inside that run on a
+   phone. It borrows .siege-warning's red rather than the estimate's grey: this is the only fact
+   on the planning bar that can cost a player their armies, and the client already says "this can
+   hurt you" in that colour. */
+.plan-threat {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  font-size: 0.85rem;
+  color: #f0b0b0;
+  white-space: nowrap;
+}
+
+.plan-threat[hidden] {
+  display: none;
+}
+
+/* On a phone the line takes a row of its own and wraps (issue #801, playtest #800 obs 1). Measured
+   at 390px: the composed force-and-city line ran 394px from x=8 — 12px past the screen edge, with
+   the city's value on the cut-off end and nothing to scroll. The bar already wraps at these widths
+   and its height insets the map, so a second text line costs a strip of map rather than hiding a
+   fact. `overflow-wrap: anywhere` is for the case a wrap cannot help on its own: one long word,
+   which is what a long city name or a disambiguated empire label (#662) is. */
+@media (max-width: 899px) {
+  .plan-threat {
+    white-space: normal;
+    flex-basis: 100%;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* Paired with min-width: 900px for the same reason the price rule below is: a phone's bar wraps
+   by design and its height insets the map, so it pays nothing here. On desktop the bar FLOATS
+   over the map, so a second row costs ~50px of visible map at exactly the moment the player is
+   looking for a destination — see the .toolbar-planning toggle in toolbar.ts. */
+@media (min-width: 900px) {
+  .toolbar.toolbar-planning .toolbar-price {
+    display: none;
+  }
+
+  /* Planning mode hides the price at EVERY desktop width, so without this a player routing an
+     army while short of money reads a bare "Recruit" (issue #716 re-review). */
+  .toolbar.toolbar-planning .toolbar-btn.unaffordable .toolbar-strength {
+    display: inline;
+  }
+}
+
+/* A third spend action costs the desktop row its last slack (issue #709). Measured at 1280px with
+   Reinforce shown: the action row wants 1294px including its gaps and the bar's padding, so
+   Cancel wrapped onto a second row — the row #180 unwrapped, and the same ~50px of map the
+   planning rule above exists to protect. The prices are what this stylesheet already drops when
+   the row runs out (that rule, and the 900-1249px band below); this is the same trade, scoped to
+   the widths that need it and to the moments a reinforceable army is selected. Measured one row
+   at 1440px with every price shown, so the band stops at 1319px rather than covering all of
+   desktop. */
+@media (min-width: 900px) and (max-width: 1319px) {
+  .toolbar.toolbar-reinforcing .toolbar-price {
+    display: none;
+  }
+
+  /* Same pairing as every other price-hiding rule here: with the price gone, the strength is the
+     only thing left for the button to say (issue #716 re-review). */
+  .toolbar.toolbar-reinforcing .toolbar-btn.unaffordable .toolbar-strength {
+    display: inline;
+  }
+}
+
+.toolbar-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.4rem;
+  border: none;
+  font: inherit;
+  font-size: 0.95rem;
+  cursor: pointer;
+  background: #3a6ea5;
+  color: #fff;
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* The strength gives way to the reason on a button the treasury cannot cover (issue #716) — its
+   width is what pays for "· need 1,000" without costing a toolbar row. Only while short of money:
+   a fallen empire's buttons keep their strength and their price (#367), which is why the class is
+   `unaffordable` and not `:disabled`.
+
+   The two rules that HIDE .toolbar-price put it straight back, because a button showing neither a
+   price nor a reason would say strictly less than it did before this change — a bare "Recruit"
+   naming nothing at all. That is the regression the #716 re-review caught, and it is why the
+   strength lives in the DOM at every width and only its display moves. */
+.toolbar-btn.unaffordable .toolbar-strength {
+  display: none;
+}
+
+/* A refusal that is not about money (issue #827): "Reinforce 50 · at capital". Its own span rather
+   than the price's, because every rule that drops prices to buy back a toolbar row would drop this
+   with them — including the `toolbar-reinforcing` band, which is on precisely when this button is
+   showing. A price is information the player can act on later; this is the reason the control is
+   off, and a greyed button that does not say why is the defect #827 was filed for.
+
+   Never hidden by a PRICE rule, at any width — toolbarAffordStyle.test.ts holds that line. The
+   phone is the one place it goes, and it goes with the whole label: see the compact block below. */
+.toolbar-reason {
+  opacity: 0.85;
+}
+
+/* The phone's answer to the same refusal (Georg's #830 ruling), and the arithmetic that forces it.
+   At 390px the bar has 374px of usable row. Row one is the zoom cluster, Legend and Manual path
+   (344px); row two is Garrison and Recruit (349px). A third spend action does not fit either, so
+   the moment Reinforce appears the bar goes 110px -> 160px — 50px of map, measured, and the same
+   third row #518 bought back. Wearing its reason the button is 245px wide; bare it is still 135px,
+   and 128 + 125 + 135 + gaps is 400px against 374.
+
+   So on a phone the button keeps only its icon, the prices give way while it is on the bar (the
+   compact twin of the 900-1319px band above, and the same trade for the same reason), and the
+   words move to `.reinforce-hint`, which floats above the bar and costs no bar height at all. The
+   accessible name is unchanged at every width. Measured after: 110px, two rows, in both the
+   blocked and the reinforceable case. */
+@media (max-width: 899px) {
+  .toolbar.toolbar-reinforcing .toolbar-price {
+    display: none;
+  }
+
+  /* The pairing every price-hiding rule in this sheet keeps (#716): with the price gone the
+     strength is the only thing left for an unaffordable button to say. */
+  .toolbar.toolbar-reinforcing .toolbar-btn.unaffordable .toolbar-strength {
+    display: inline;
+  }
+
+  /* Icon-only, #518's own answer for a phone control whose word costs a row — here for the one
+     button that cannot be pressed anyway. The reason it cannot is in the accessible name and in
+     the sentence above the bar, which names its subject first (#430) precisely because the button
+     beside it no longer says one. */
+  .toolbar.toolbar-compact .toolbar-btn.blocked .toolbar-label {
+    display: none;
+  }
+}
+
+/* The sentence that replaces the phone's reason text, anchored above the bar exactly as
+   `.move-hint` is and for the same reason (#213): the bar's height is not fixed, so a hint placed
+   by a fixed offset lands somewhere different on every layout. Mutually exclusive with `.move-hint`
+   in practice — that one shows only in dest/path mode until a route exists, and this one only where
+   the compact control set shows a BLOCKED control (Reinforce, and since #1005 Recruit: one line for
+   all of them), or (issue #972) on a desktop planning bar that has dropped a blocked Reinforce once
+   a route is laid. */
+.reinforce-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 0.5rem;
+  transform: translateX(-50%) translateY(0.3rem);
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.4rem;
+  background: rgba(15, 15, 24, 0.92);
+  border: 1px solid rgba(58, 110, 165, 0.9);
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+  /* max-content (issue #1005): absolutely placed at left 50%, the box otherwise shrinks to the
+     HALF of the bar that lies right of its anchor, so "Recruit: your capital is lost" broke over
+     two lines on a 390px phone with room to spare. The cap still holds it inside the screen. */
+  width: max-content;
+  max-width: calc(100vw - 1.5rem);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 20;
+}
+
+.reinforce-hint.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.toolbar-btn.active {
+  background: #e0a030;
+  color: #1a1a24;
+}
+
+.zoom-cluster {
+  display: inline-flex;
+  gap: 0.35rem;
+  margin-right: 0.25rem;
+}
+
+.zoom-btn {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.4rem;
+  border: none;
+  font: inherit;
+  font-size: 1.2rem;
+  line-height: 1;
+  cursor: pointer;
+  background: #3a3a4a;
+  color: #fff;
+}
+
+.zoom-btn:hover:not(:disabled) {
+  background: #4a4a5e;
+}
+
+/* Same signal the action buttons use (see .toolbar-btn:disabled): the zoom floor and ceiling were
+   enforced silently, so − kept accepting taps that produced pixel-identical frames (issue #421).
+   Also stops :hover lighting up a button that will not do anything. */
+.zoom-btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.toolbar-status {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  padding: 0 0.5rem;
+  color: #ccc;
+}
+
+.toolbar-status-text:empty {
+  display: none;
+}
+
+/* Anchored to the toolbar (see mountHintAboveToolbar), not to the bottom of the screen. The
+   4.5rem fixed offset this used was written when the bar was short; at 390x844 the bar is 276px
+   tall, so the refusal printed inside the button stack instead of above it — reported by playtest
+   #209 as no hint at all (#213). `bottom: 100%` is the same anchor .move-hint already uses, which
+   is why the two genuinely share one spot rather than merely being suppressed for each other. */
+.path-error-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 0.5rem;
+  transform: translateX(-50%) translateY(0.3rem);
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.4rem;
+  background: rgba(200, 60, 60, 0.92);
+  color: #fff;
+  font-size: 0.9rem;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 20;
+}
+
+.path-error-hint.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Acknowledgment for a one-click purchase (issue #428): Recruit queued and charged 1,000 with no
+   trace outside the ☰ drawer. Same pill as .move-hint — this is not an error — but stacked ABOVE
+   that spot rather than sharing it: on desktop every control shows in every mode, so Recruit is
+   clickable while a destination is still owed and both hints can legitimately be up at once.
+   3.2rem clears a one-line .move-hint (0.5rem margin + ~2rem pill). */
+.action-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 3.2rem;
+  transform: translateX(-50%) translateY(0.3rem);
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.4rem;
+  background: rgba(15, 15, 24, 0.92);
+  border: 1px solid rgba(58, 110, 165, 0.9);
+  color: #fff;
+  font-size: 0.9rem;
+  text-align: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 20;
+}
+
+.action-hint.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.action-hint,
+.path-error-hint,
+.move-hint {
+  /* Never wider than the viewport: centred on the bar via translateX(-50%), an over-wide pill
+     would hang off both edges. */
+  max-width: calc(100vw - 1.5rem);
+}
+
+/* Same transition as .path-error-hint above (the two are mutually exclusive — see
+   moveHintVisible), but a calm neutral rather than the error's red: this is an instruction the
+   player is meant to act on, not a problem to notice. Anchored to .toolbar's top edge rather
+   than a fixed bottom offset, since the toolbar wraps to a variable number of rows — see the
+   comment on where main.ts parents this element. */
+.move-hint {
+  position: absolute;
+  left: 50%;
+  bottom: 100%;
+  margin-bottom: 0.5rem;
+  transform: translateX(-50%) translateY(0.3rem);
+  padding: 0.4rem 0.8rem;
+  border-radius: 0.4rem;
+  background: rgba(15, 15, 24, 0.92);
+  color: #fff;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  z-index: 20;
+}
+
+.move-hint.visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+/* Guided first-steps tutorial (Task 7): a top-docked wrapper spanning the map so the card can be
+ * centered, but pointer-events: none itself so it never blocks map taps outside the card's own
+ * box (which re-enables pointer-events: auto below). */
+.tutorial-container {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  /* Horizontal padding clears the ☰ button's footprint on BOTH sides (--menu-gutter), not just
+     the right: the card is centered in this container, so padding only the ☰ side would shift it
+     off-center instead of narrowing it. On a phone that is the difference between a reachable
+     card ✕ and one buried under ☰; on desktop the card's 30rem max-width already keeps it clear,
+     so the extra gutter changes nothing there. */
+  padding: calc(0.5rem + env(safe-area-inset-top)) var(--menu-gutter) 0;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.tutorial-card {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 30rem;
+  background: rgba(15, 15, 24, 0.95);
+  border-radius: 0.75rem;
+  padding: 0.6rem 0.5rem 0.6rem 0.9rem;
+  box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.4);
+}
+
+.tutorial-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.tutorial-text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+  color: #fff;
+}
+
+/** Live "Next tick: …" line shown only on the tutorial's final step (see tutorialCard.ts). */
+.tutorial-countdown {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.tutorial-dots {
+  display: flex;
+  gap: 0.3rem;
+  flex-shrink: 0;
+}
+
+/* On a phone the card's own furniture crowds out the only text that explains the game (issue
+   #589, playtest #588). Measured at 390x844: the five dots and the ✕ sit BESIDE the prose and
+   take 103 of the card's 262px, leaving 112 — the last card, the one that teaches the tick, came
+   out 12 lines and 233px tall on an 844px screen.
+
+   The dots drop to their own row below the text, which returns their width and the gap between
+   them to the column. They stay after the text in order, so reading order matches visual order.
+   The ✕ keeps its 44px target and its place in the row: #495/#566 set that minimum, and it is
+   not what this reclaims. 899px is toolbarLayout's COMPACT_MAX_WIDTH — one number, one
+   definition of "phone", the same one the toolbar's control sets use. */
+@media (max-width: 899px) {
+  .tutorial-card {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+
+  .tutorial-body {
+    order: 1;
+  }
+
+  .tutorial-close {
+    order: 2;
+  }
+
+  .tutorial-dots {
+    order: 3;
+    flex-basis: 100%;
+  }
+}
+
+.tutorial-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.3);
+}
+
+.tutorial-dot.active {
+  background: #e0a030;
+}
+
+.tutorial-close {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 0.4rem;
+  background: transparent;
+  color: #fff;
+  font-size: 1.1rem;
+  cursor: pointer;
+}
+
+.tutorial-close:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* ---- panel / report internals (shared mobile + desktop) ---- */
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.color-swatch,
+.color-dot {
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.empire-name {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.treasury,
+.net-income {
+  margin: 0.25rem 0;
+  font-size: 0.9rem;
+  color: #ddd;
+}
+
+/* A ledger in the red says so (issue #861). Same red as .siege-warning and .plan-threat: the
+   client already spends that colour on "this can hurt you", and an empire burning its treasury
+   down is exactly that. Colour alone would fail a player who cannot see it, which is why the
+   sign is fixed in the text too rather than left to the stylesheet. */
+.net-income-negative {
+  color: #f0b0b0;
+}
+
+.panel-section-title {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #999;
+}
+
+.forces-list,
+.garrisons-list,
+.scoreboard,
+.report-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.army-row,
+.garrison-row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.35rem;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+/* Stands in for a Forces/Garrisons section with nothing to list (see emptyForceRow, issue #422).
+   Secondary text like .report-empty, deliberately NOT given .army-row's chrome: it is not a thing
+   you can tap, and dressing it as a row would invite a tap that does nothing. */
+.empty-row {
+  font-size: 0.85rem;
+  color: #999;
+  padding: 0.35rem 0.6rem;
+}
+
+.army-row {
+  cursor: pointer;
+}
+
+.army-row:hover,
+.army-row:active,
+.garrison-row:hover,
+.garrison-row:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* "Orders this tick": the queued-order list and its per-order cancel. Same row idiom as the
+   force rows — 44px tap targets, flex layout — so the drawer reads as one thing. */
+.orders-list {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+}
+
+.order-row {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0;
+  border-bottom: 1px solid var(--line, rgba(255, 255, 255, 0.12));
+  cursor: pointer;
+}
+
+.order-row:last-child {
+  border-bottom: 0;
+}
+
+.order-row:hover,
+.order-row:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.order-label {
+  flex: 1;
+}
+
+/* Transport state, deliberately quiet: which side of the POST an order is on matters less than
+   the fact that it is queued at all. */
+.order-state {
+  font-size: 0.8rem;
+  color: var(--dim, rgba(255, 255, 255, 0.6));
+  white-space: nowrap;
+}
+
+.order-cancel {
+  min-width: 44px;
+  min-height: 44px;
+  background: none;
+  border: 0;
+  color: var(--dim, rgba(255, 255, 255, 0.6));
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+.order-cancel:hover,
+.order-cancel:focus-visible {
+  color: #fff;
+}
+
+.orders-empty {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  color: var(--dim, rgba(255, 255, 255, 0.6));
+}
+
+/* Garrisons are selectable now, so they get the army row's affordance too. */
+.garrison-row {
+  cursor: pointer;
+}
+
+/* Mirrors the map ring: whatever the ring is around is the row outlined here. `outline` rather
+   than `border` so the row's height and the 44px tap target don't shift on selection. */
+.army-row.selected,
+.garrison-row.selected {
+  outline: 2px solid var(--accent, #fff);
+  outline-offset: -2px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.army-label,
+.garrison-label {
+  flex: 1 1 auto;
+}
+
+/* 44px to match .move-btn beside it (and the round's ≥44px touch-target rule) — a 32px disband
+   next to a 44px move read as a rendering bug in the same row. */
+.disband-btn {
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border: none;
+  border-radius: 0.35rem;
+  background: transparent;
+  color: #d88;
+  cursor: pointer;
+}
+
+.move-btn {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  border-radius: 0.4rem;
+  cursor: pointer;
+  background: transparent;
+  color: #7fa8d8;
+}
+
+.move-btn svg {
+  width: 1.1rem;
+  height: 1.1rem;
+}
+
+.move-btn:hover,
+.move-btn:active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.disband-btn:hover,
+.disband-btn:active {
+  background: rgba(255, 80, 80, 0.18);
+  color: #ff6b6b;
+}
+
+.disband-btn svg {
+  width: 100%;
+  height: 100%;
+}
+
+.scoreboard-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.2rem 0;
+  font-size: 0.9rem;
+}
+
+/* The one line counting the dead (issue #805), dimmed like #773's eliminated rows were. Not struck
+   through: those rows were names being crossed out, and a strike on a count reads as a retraction
+   of the number itself. Padded and sized like a row so it sits in the list as its last line. */
+.scoreboard-fallen {
+  padding: 0.2rem 0;
+  font-size: 0.9rem;
+  opacity: 0.5;
+}
+
+/* My own row (issue #773): weight, so the eye finds it in a list of near-identical names. The
+   "(you)" in the label is what carries the fact for everyone else — this is the glance version,
+   not the statement. */
+.scoreboard-row.mine {
+  font-weight: 600;
+}
+
+.report-entry {
+  font-size: 0.85rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* A world reset's row (issue #951): a divider between this world's ticks and nothing — the replaced
+   world's rows are no longer served — so it reads as a boundary rather than as one more tick. */
+.report-entry.report-reset {
+  margin-top: 0.4rem;
+  padding: 0.5rem 0;
+  border-top: 2px solid rgba(224, 160, 48, 0.7);
+  border-bottom: none;
+  color: #e0a030;
+  font-style: italic;
+}
+
+/* Every row but the newest opens into its own story (issue #684), so the row IS a button — a real
+   one, for the keyboard, since the Log is a drawer tab where everything else tabs to. It has to go
+   on reading as the terse scannable line it has always been, so the control is stripped to nothing
+   and the affordance is the hover/focus brightening the drawer already uses for .order-cancel
+   plus the marker below. Without the reset a browser's own button chrome — grey fill, centred
+   13px text, a border — lands on all 200 rows, which no test in jsdom can see. */
+.report-entry-toggle {
+  display: block;
+  width: 100%;
+  margin: 0;
+  /* Hanging indent for the marker below: a row wraps to two lines at 390px, and without it the
+     continuation starts under the ▸ instead of under the text, so the marker stops reading as a
+     marker and the row loses its shape (seen in the phone frame, not in any test). */
+  padding: 0 0 0 1em;
+  text-indent: -1em;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  /* The anchor for the coarse-pointer tap overlay below (issue #816). On the base rule rather
+     than inside that media block so this file keeps ONE rule per selector — the row-style test
+     reads the LAST rule for this selector in the file, and a second one would hide this one from
+     it. Costs a mouse nothing: no other child here is positioned. */
+  position: relative;
+}
+
+.report-entry-toggle:hover,
+.report-entry-toggle:focus-visible {
+  color: #fff;
+}
+
+/* The finger's target, which is not the row's ink (issue #816, playtest #815 obs 2). The row
+   measures 300x32 on a 390px phone against the 44px every other control holds, and rows sit 49px
+   apart — so a near-miss lands in 17px of dead space and nothing happens at all.
+ 
+   Grown as an absolutely positioned overlay rather than as height or padding: 200 rows at 44px
+   would add ~2,400px of scroll to the one surface whose job is fast scanning, and would bring back
+   the wall of grey boxes the reset above exists to prevent. The overlay takes no layout space, so
+   the list reads exactly as it did; centred on the row, it reaches 6px past each edge into the
+   17px gap, which leaves 2.5px between one row's target and the next — a near-miss now opens the
+   row the finger was aiming at instead of nothing.
+ 
+   Coarse pointers only: a mouse hits a 32px row perfectly well, and this costs it nothing. */
+@media (pointer: coarse) {
+  .report-entry-toggle::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
+/* Open and shut, stated without colour so it survives the notable row's own ink. */
+.report-entry-toggle::before {
+  content: "▸ ";
+  color: var(--dim, rgba(255, 255, 255, 0.5));
+}
+
+.report-entry-toggle[aria-expanded="true"]::before {
+  content: "▾ ";
+}
+
+/* The ticks a war actually turned on (issue #583). Since #577 the Log shows all 200 entries the
+   server keeps, and they were uniform: the tick that ended the war looked exactly like one where
+   an army walked. A left rule and brighter text carry across a 200-row scroll without inventing a
+   colour the drawer does not already use, and the row names the event too — a badge alone would
+   still be invisible to the text search the report used to find this. */
+.report-entry-notable {
+  border-left: 2px solid rgba(216, 163, 58, 0.9);
+  padding-left: 0.5rem;
+  color: #f0d79a;
+}
+
+/* The latest tick, told as prose, leading the Log tab. Visually distinct from the terse
+   .report-entry list below it: the story is the thing to read, the list is the thing to scan.
+   Left rule + slightly larger type does that without needing a heading or a colour the rest of
+   the drawer doesn't use. */
+.tick-story {
+  margin: 0 0 0.75rem;
+  padding: 0.1rem 0 0.1rem 0.6rem;
+  border-left: 2px solid rgba(255, 255, 255, 0.25);
+}
+
+.tick-story-line {
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.tick-story-line:last-child {
+  margin-bottom: 0;
+}
+
+/* The "Tick N." lead-in: present for orientation, not competing with the prose under it. */
+.tick-story-line:first-child {
+  font-size: 0.85rem;
+  color: var(--dim, rgba(255, 255, 255, 0.6));
+  letter-spacing: 0.02em;
+}
+
+/* An opened tick, nested under its row. Dimmer and tighter than the lead story at the top of the
+   tab: that one is the news, this one is something the reader went and asked for, and the two must
+   not compete for the top of the pane. */
+.tick-story-past {
+  margin: 0.4rem 0 0.3rem 0.9rem;
+  border-left-color: rgba(255, 255, 255, 0.15);
+}
+
+.tick-story-past .tick-story-line {
+  font-size: 0.85rem;
+}
+
+/* Stands in for the whole feed on a fresh session (see renderReport). */
+.report-empty {
+  font-size: 0.85rem;
+  color: #999;
+  margin: 0.5rem 0 0;
+}
+
+/* ---- Desktop (>= 900px) ---- */
+
+@media (min-width: 900px) {
+  /* The panel/report content is denser than a phone needs it to be; give it a little more room
+     inside the (wider) drawer. Everything else is viewport-independent by construction now. */
+  .drawer-body {
+    padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom));
+  }
+
+  /* Keep the primary action row on ONE row (#180) — but not by starving the instruction (#429).
+   *
+   * The hint used to sit IN the action row on `flex: 1 1 0`, growing back into whatever the
+   * buttons left over. Measured at 1280x800, that leftover is 108px against a string that wants
+   * 271px, so the only always-visible how-to-play text on screen rendered as "Move: tap an…" —
+   * the half that teaches nothing, while the half that is the actual instruction was cut. The
+   * slack this row can spare is viewport - 1172px, so the full string never fitted below ~1445px:
+   * no laptop width made that layout readable, and nothing readable survives 108px either.
+   *
+   * So the hint stops competing. `flex-basis: 100%` takes it out of the action row onto a line of
+   * its own, where its width is the bar (>= 900px here) against a 271px longest string; `order:
+   * -1` puts that line above the controls rather than below them. The actions then have the whole
+   * bar to themselves — the row #180 fought for, with 271px MORE slack than before, not less.
+   *
+   * This is the answer the phone layout already reached: the bar wraps there and the hint owns a
+   * readable line of its own. Desktop now agrees with it. */
+  .toolbar-hint {
+    flex: 0 0 100%;
+    order: -1;
+    min-width: 0;
+    /* The 44px floor is a touch-target size, and the hint is not a touch target — it only carried
+     * one because it used to share a row with the buttons. On a line of its own that floor is
+     * 24px of dead bar height taken off the map, so drop it here and let the text set the height.
+     * The phone rules keep it: there the hint still shares rows with controls. */
+    min-height: 0;
+  }
+
+  /* Nothing is left to ellipse at a full-row width, but the safety net stays: it costs nothing,
+   * and it is what makes a future longer string degrade gracefully instead of overflowing. */
+  .toolbar-hint > span:last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The actions are what must not wrap: they keep their intrinsic width and never absorb slack. */
+  .toolbar-btn,
+  .zoom-cluster,
+  .toolbar-status {
+    flex: 0 0 auto;
+  }
+
+  /* Buying the rest of the shortfall back from spacing rather than from the hint, so the
+   * instruction stays readable at 1280 instead of truncating to make room — and so the one-row
+   * rule survives down to a 1024-wide laptop rather than only holding at the width the playtest
+   * happened to use. Touch targets are untouched: every control keeps its 44px minimum, this
+   * only takes the air between and around them. */
+  .toolbar {
+    gap: 0.4rem;
+    padding: 0.75rem 0.6rem calc(0.75rem + env(safe-area-inset-bottom));
+  }
+
+  .toolbar-btn {
+    padding: 0.5rem 0.65rem;
+  }
+
+  .zoom-cluster {
+    gap: 0.3rem;
+  }
+
+  .toolbar-status {
+    padding: 0;
+  }
+}
+
+/* The hint used to be hidden in this band too, because at those widths it truncated to "Move:
+ * t…" — a stub that teaches nothing while still costing Cancel its place on the row. Now that it
+ * has a row of its own (#429) it costs the action row nothing at any width, so it stays: a
+ * 1024-wide laptop gets the same instruction a 1920 one does, and the truncation that was the
+ * reason to hide it is gone.
+ *
+ * The prices still go, for their own unchanged reason. Paired with min-width: 900px so a phone,
+ * where the bar is meant to wrap, is untouched. */
+@media (min-width: 900px) and (max-width: 1249px) {
+  /* Below 1250px the action row has no slack left, and
+     the two prices are ~113px between them — enough to wrap the toolbar that #180 just
+     unwrapped. Measured: with prices shown, 1100px goes back to two rows; hidden here, it stays
+     at one down to ~1000px, exactly as it did before prices existed. Mobile (<900px) keeps them:
+     that toolbar wraps by design, so the width costs nothing there. */
+  .toolbar-price {
+    display: none;
+  }
+
+  /* Same reason as the planning rule above: with the reason hidden in this band, the strength is
+     the only thing left for the button to say. */
+  .toolbar-btn.unaffordable .toolbar-strength {
+    display: inline;
+  }
+}
+
+/* ---- Legend content (rendered into the drawer's Legend tab) ---- */
+
+.legend h4 {
+  margin: 0.75rem 0 0.35rem;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #999;
+}
+
+.legend-terrain,
+.legend-control,
+.legend-border,
+.legend-front,
+.legend-markers,
+.legend-help {
+  margin-bottom: 1rem;
+}
+
+.legend-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  font-size: 0.9rem;
+}
+
+.terrain-swatch,
+.border-swatch,
+.front-swatch,
+.control-cell {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  border-radius: 0.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* The motif inside a terrain swatch (round-9 Task 3). The canvas is drawn at 48x44 so the
+   generator has room to lay a hex out; this stretches it to the 1rem chip, where the symbol reads
+   as the same mark the map draws. `display: block` because an inline canvas sits on the text
+   baseline and would push itself out of a 1rem box. */
+.terrain-swatch canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.control-cell {
+  width: 100%;
+  /* 2.4rem (not 3): with .legend-control now flex-wrapping for the caption's sake, the
+     heading + 5 cells must fit a 390px viewport's row or the last cell wraps alone. */
+  max-width: 2.4rem;
+  height: 0.75rem;
+  margin-right: 0.25rem;
+}
+
+.legend-control {
+  display: flex;
+  flex-direction: row;
+  /* The caption spans flex-basis 100%, wrapping onto its own line instead of overflowing
+     out the right edge of the fixed-width overlay. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem;
+  margin-bottom: 1rem;
+}
+
+/* Own line: the drawer body is narrower than the full-width sheet this used to render into, and
+   an inline heading pushed the fifth control cell onto a row of its own. */
+.legend-control h4 {
+  flex-basis: 100%;
+  margin: 0 0 0.35rem;
+}
+
+.control-caption {
+  flex-basis: 100%;
+  font-size: 0.8rem;
+  color: #999;
+  margin: 0;
+  margin-top: 0.3rem;
+}
+
+/* The movement rule under the terrain rows (#453) — same secondary voice as .control-caption
+   under the control strip, since it does the same job: the swatches show WHAT, the caption says
+   what it costs you. styles.css opens with a global `* { margin: 0 }`, so the spacing is
+   explicit, as every sibling caption's is. */
+.terrain-caption {
+  font-size: 0.8rem;
+  color: #999;
+  margin: 0.35rem 0 0;
+}
+
+.legend-marker-svg {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex-shrink: 0;
+}
+
+.marker-text {
+  font-size: 0.85rem;
+  color: #999;
+  margin: 0.5rem 0 0;
+}
+
+/* The five "How it works" rules are the one place in this round that a confused first-time
+   player is expected to sit and READ, so they need paragraph breaks. styles.css opens with a
+   global `* { margin: 0 }` reset, so a <p> has no spacing of its own — every sibling caption
+   (.control-caption, .marker-text, .report-empty) restores it explicitly for the same reason. */
+.legend-help p {
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: #ccc;
+  margin: 0.5rem 0 0;
+}
+
+/* ==========================================================================
+   ☰ menu button + right drawer (Empire/Log/Legend) — the app's only chrome.
+   Visibility is a `.open` class toggle on .drawer, never a display toggle:
+   round 1 learned the hard way that display-toggling kills the transition.
+   Stacking: drawer 50 > scrim 49 > menu button 45 > tutorial card 40 >
+   countdown 20 > toolbar 10.
+   ========================================================================== */
+
+/* The ☰ button's own right offset + width + a little breathing room — anything else docked at
+   the top edge (the tutorial card) pads itself by this so it never ends up underneath. */
+:root {
+  --menu-gutter: calc(0.75rem + 44px + 0.5rem);
+}
+
+.menu-btn {
+  position: fixed;
+  top: calc(0.5rem + env(safe-area-inset-top));
+  right: 0.75rem;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.5rem;
+  border-radius: 999px;
+  border: none;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  background: rgba(15, 15, 24, 0.9);
+  color: #fff;
+  box-shadow: 0 0.2rem 0.6rem rgba(0, 0, 0, 0.4);
+  z-index: 45;
+}
+
+/* Unseen-report dot, parked on the button's top-right corner. */
+.menu-badge {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #e0a030;
+  box-shadow: 0 0 0 2px rgba(15, 15, 24, 0.9);
+}
+
+.menu-badge[hidden] {
+  display: none;
+}
+
+.drawer-scrim {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.4);
+  z-index: 49;
+}
+
+.drawer-scrim[hidden] {
+  display: none;
+}
+
+.drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(360px, 85vw);
+  display: flex;
+  flex-direction: column;
+  background: #12121c;
+  box-shadow: -0.25rem 0 1rem rgba(0, 0, 0, 0.5);
+  transform: translateX(100%);
+  transition: transform 0.25s ease;
+  z-index: 50;
+}
+
+.drawer.open {
+  transform: translateX(0);
+}
+
+.drawer-header {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  padding: calc(0.5rem + env(safe-area-inset-top)) 0.5rem 0.5rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.drawer-tab {
+  flex: 1 1 auto;
+  min-height: 44px;
+  padding: 0.5rem 0.35rem;
+  border: none;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+  background: transparent;
+  color: #999;
+}
+
+.drawer-tab[aria-selected="true"] {
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.drawer-close {
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  border-radius: 0.4rem;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+  cursor: pointer;
+  background: transparent;
+  color: #999;
+}
+
+.drawer-close:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+/* The single scroll container: panel/report/legend content is plain flow inside it. */
+.drawer-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0.75rem 1rem calc(1rem + env(safe-area-inset-bottom));
+}
+
+/* The one line in the Empire tab that is not quiet (issue #629): a siege on your own capital is
+   the only thing here that can end the game while you read past it. */
+.siege-warning {
+  margin: 0.6rem 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.35rem;
+  border-left: 3px solid #d66;
+  background: rgba(214, 102, 102, 0.12);
+  color: #f0b0b0;
+  font-size: 0.9rem;
+}
+
+/* Change-password section (round-6 Task 5): a quiet details-block in the Empire tab. */
+.password-section { margin: 0.75rem 0; }
+/* 44px minimum (issue #494). The section is collapsed by default, so on a phone this summary —
+   not the submit below — is the control a thumb meets first, and it opens the form. Padding
+   rather than `display: flex` for the height: flex would drop the disclosure marker, which is
+   the only thing telling the player this row expands. */
+.password-summary {
+  cursor: pointer; font-size: 0.9rem; color: #9ab;
+  min-height: 44px;
+  padding: 0.8rem 0;
+}
+/* The name of the field, on screen and not only in the accessibility tree (issue #927). Sized
+   like .login-label, which is the same answer to the same question one form away (#812): small,
+   quiet, and sitting on its field rather than floating above the gap between two. */
+.pw-label {
+  display: block;
+  font-size: 0.85rem;
+  color: #bbb;
+  margin-top: 0.5rem;
+}
+
+/* Were 300x31 — the fields #495 left behind when it raised the button between them (issue
+   #566). `min-height` rather than a taller padding so the placeholder text stays put. */
+.password-section input {
+  display: block; width: 100%; margin: 0.4rem 0; padding: 0.45rem 0.6rem;
+  background: #10101c; color: inherit; border: 1px solid #2a2a3e; border-radius: 0.35rem;
+  min-height: 44px;
+}
+/* Was 136x29 — the one control in the app under the 44px minimum every other one holds
+   (playtest #493, observation 3). Sized like the drawer's other buttons. */
+.pw-submit {
+  margin-top: 0.25rem; padding: 0.45rem 0.9rem; border-radius: 0.35rem; border: 0;
+  background: #3a6ea5; color: #fff; cursor: pointer;
+  min-height: 44px;
+}
+.pw-submit:disabled { opacity: 0.6; }
+.pw-status { font-size: 0.85rem; margin-top: 0.4rem; color: #7c7; }
+.pw-status.pw-error { color: #d66; }
+
+/* Log out (issue #918). Sized and coloured like .pw-submit beside it — the two account controls
+   read as one family — but in the quieter outline, because leaving is not the thing this tab is
+   for. 44px like every other control (#494); the status line is the password form's own, in the
+   error colour only, since success replaces the whole view with the login form and has nothing
+   left to say here. */
+.logout-section { margin: 0.75rem 0; }
+.logout-btn {
+  padding: 0.45rem 0.9rem; border-radius: 0.35rem;
+  border: 1px solid #3a6ea5; background: transparent; color: #9ab; cursor: pointer;
+  min-height: 44px;
+}
+.logout-btn:disabled { opacity: 0.6; }
+.logout-status { font-size: 0.85rem; margin-top: 0.4rem; color: #d66; }
+
+/* Start again, for an empire that has fallen (issue #543). The one action left on this tab, so
+   it reads as an action and not as a status line. */
+.respawn-block { margin: 0.75rem 0; }
+.respawn-text { font-size: 0.9rem; color: #9ab; margin-bottom: 0.5rem; }
+.respawn-btn {
+  padding: 0.45rem 0.9rem; border-radius: 0.35rem; border: 0;
+  background: #3a6ea5; color: #fff; cursor: pointer;
+  min-height: 44px;
+}
+.respawn-btn:disabled { opacity: 0.6; }
+.respawn-status { font-size: 0.85rem; margin-top: 0.4rem; color: #7c7; }
+.respawn-status.respawn-error { color: #d66; }
+
+/* Notify toggle (round-6 Task 7). */
+.notify-section { margin: 0.75rem 0; }
+/* The checkbox is wrapped in this label, so the ROW is the tap target — and the row drew 300x18
+   (issue #566). Height goes here, not on the 18px box: growing the box alone would only make the
+   tick bigger, while the reachable area is what was short. */
+.notify-label {
+  display: flex; align-items: center; gap: 0.5rem; cursor: pointer; font-size: 0.9rem;
+  min-height: 44px;
+}
+.notify-toggle { width: 1.1rem; height: 1.1rem; accent-color: #3a6ea5; }
+.notify-status { font-size: 0.85rem; margin-top: 0.3rem; color: #7c7; }
+.notify-status.notify-error { color: #d66; }
+
+/* The boot-resume placeholder (#336): shown only while the session probe is in flight, so a
+   valid cookie never flashes the login form on reload. */
+.boot-resuming {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  margin: 0;
+  color: #888;
+}
+
+/* Valid session, failed mount (#338 review): the message that is honest about which half broke. */
+.boot-error {
+  margin: 40vh auto 12px;
+  text-align: center;
+  color: #ff8080;
+  max-width: 320px;
+}
+.boot-retry {
+  display: block;
+  margin: 0 auto;
+}
+
+/* The News tab (issue #627): what changed in the game, newest release first. Plain type — the
+   notes are prose, and the drawer's other tabs already set the reading width. */
+.news-note {
+  margin-bottom: 1.25rem;
+}
+
+.news-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.4rem;
+  font-size: 0.95rem;
+  color: #ddd;
+}
+
+.news-bullets {
+  margin: 0;
+  padding-left: 1.1rem;
+  color: #bbb;
+  line-height: 1.45;
+}
+
+.news-bullets li {
+  margin-bottom: 0.3rem;
+}
+
+/* Amber, like every other "this is new" mark in the chrome (the ☰ dot, the tutorial's active
+   step). Never the only signal that a release is new — the badge and the name carry that. */
+.news-new {
+  flex-shrink: 0;
+  padding: 0.05rem 0.35rem;
+  border-radius: 0.25rem;
+  background: #e0a030;
+  color: #1a1a24;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.news-empty {
+  color: #999;
+}
+
+/* What is running (issue #636). Faint, and last in both places it appears: an operator fact on a
+   player's screen earns a quiet corner, not a badge over the map. */
+.login-version,
+.legend-version {
+  color: #888;
+}
+
+.legend-version {
+  margin: 1rem 0 0;
+  font-size: 0.8rem;
+}
+
+/* As a button (#636 §3b) it is a ghost: the version is still the quietest thing in the drawer,
+   and the affordance is the 44px hit area rather than a filled control competing with the tabs. */
+button.legend-version {
+  display: block;
+  min-height: 44px;
+  padding: 0 0.25rem;
+  border: none;
+  background: transparent;
+  font: inherit;
+  font-size: 0.8rem;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* The Cities section (round 7). Same row shape as the garrison list it sits beside — one tappable
+   line per thing you hold — so the tab reads as one list of holdings rather than three designs. */
+.cities-list {
+  list-style: none;
+  margin: 0 0 0.75rem;
+  padding: 0;
+}
+
+.city-row {
+  display: flex;
+}
+
+/* The row's button (issue #688): a bare <li> with a click handler was unreachable by keyboard, so
+   the tappable line is now a real button and carries the row's whole box — full width, the 44px
+   touch floor, and the hover tint — rather than sitting as a smaller target inside it. */
+.city-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-height: 44px;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 0.4rem;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.city-btn:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+/* Keyboard only, like the map canvas: a pointer tap must not leave a ring behind. */
+.city-btn:focus-visible {
+  outline: 2px solid var(--accent, #fff);
+  outline-offset: -2px;
+}

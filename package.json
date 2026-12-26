@@ -1,0 +1,7 @@
+{
+  "name": "xr-railway-iac",
+  "private": true,
+  "devDependencies": {
+    "railway": "^3.11.0"
+  }
+}

@@ -1,0 +1,292 @@
+package er.sim
+
+import er.sim.pass.BattlePass
+import er.sim.pass.ForceKind
+import er.sim.pass.CapturePass
+import er.sim.pass.CityCapturePass
+import er.sim.pass.DiscoveryPass
+import er.sim.pass.EmissionPass
+import er.sim.pass.FrontPass
+import er.sim.pass.IncomePass
+import er.sim.pass.MovementPass
+import er.sim.pass.SupplyDecayPass
+
+object TickPipeline {
+    /**
+     * Empires placed since the last tick, told to the whole map (issue #774) — and told ONCE, by
+     * whoever gets there first.
+     *
+     * Self-clearing: `announced` is the world's memory that the news is still owed, which is why
+     * it is persisted. The placement happens BETWEEN ticks, on the respawn and admin-spawn routes,
+     * so the news has to survive until someone tells it.
+     *
+     * Public and separate from [tick] because that someone is now the spawn path itself (issue
+     * #935): until it could call this, a respawn announced itself to nobody until the next tick
+     * ran. Two copies of the loop would be two wordings of one board change, which is exactly what
+     * #774 was filed about.
+     */
+    fun announceNewEmpires(s: WorldState, r: TickReport) {
+        for (empire in s.empires) {
+            if (empire.announced) continue
+            empire.announced = true
+            val event = ReportEvent.EmpireCreated(empire.id)
+            for (other in s.empires) {
+                if (!other.eliminated) r.empire(other.id).events += event
+            }
+        }
+    }
+
+    /** Advances state by one tick in place. Orders are applied first, then passes
+        in fixed order. Throws IllegalStateException on invariant violation when
+        checkInvariants=true (callers: tests+dev true, prod true too — the server
+        catches it and refuses to commit the tick). */
+    fun tick(s: WorldState, orders: List<Order>, t: Tuning,
+              checkInvariants: Boolean = true): TickReport {
+        val r = TickReport(s.tick)
+
+        // Who held each discovered city before anything moved (issue #693). Taken here rather than
+        // inside a pass because the comparison spans the WHOLE tick: emission, fronts, decay and a
+        // falling capital can each move that ground.
+        val citiesBefore = CityCapturePass.before(s)
+
+        // Empires placed since the last tick, told to the whole map (issue #774). Before the
+        // orders, so an arrival leads the events it brought with it.
+        announceNewEmpires(s, r)
+
+        for (order in orders) applyOrder(s, order, t, r)
+
+        IncomePass.run(s, t, r)
+        MovementPass.run(s, t, r)
+        // After movement, before emission: forces fight where movement left them, and anything
+        // destroyed is culled before EmissionPass can project control on its behalf.
+        BattlePass.run(s, t, r)
+        EmissionPass.run(s, t, r)
+        FrontPass.run(s, t, r)
+        // After every pass that can move ground, before decay: rule (b) reads ownership as this
+        // tick leaves it, so a city taken this tick is found this tick rather than next (#645).
+        DiscoveryPass.run(s, t, r)
+        SupplyDecayPass.run(s, t, r)
+        CapturePass.run(s, t, r)
+        // After CapturePass, which is itself capable of moving a city's ground: a capital that
+        // falls reverts its empire's hexes, and the cities standing on them change hands with it.
+        CityCapturePass.run(s, citiesBefore, r)
+
+        // Territory summary last, once every pass that can move ground has run. Emitted per
+        // empire that has a report, so an empire with a quiet tick still gets its zero line and
+        // the story can say "nothing changed hands" rather than staying silent.
+        for (empireId in r.perEmpire.keys.sorted()) {
+            val report = r.empire(empireId)
+            report.events += ReportEvent.TerritoryDelta(report.hexesGained, report.hexesLost)
+            val rivals = (report.takenFrom.keys + report.lostTo.keys).sorted()
+            for (rival in rivals) {
+                report.events += ReportEvent.TerritoryExchange(
+                    empireId = rival,
+                    takenFromThem = report.takenFrom[rival] ?: 0,
+                    lostToThem = report.lostTo[rival] ?: 0
+                )
+            }
+        }
+
+        s.tick++
+
+        if (checkInvariants) checkInvariants(s)
+
+        return r
+    }
+
+    private fun applyOrder(s: WorldState, order: Order, t: Tuning, r: TickReport) {
+        when (order) {
+            is RecruitArmy -> applyRecruitArmy(s, order, t, r)
+            is ReinforceArmy -> applyReinforceArmy(s, order, t, r)
+            is BuildGarrison -> applyBuildGarrison(s, order, t, r)
+            is MoveArmy -> applyMoveArmy(s, order, r)
+            is DisbandArmy -> applyDisbandArmy(s, order, r)
+            is DisbandGarrison -> applyDisbandGarrison(s, order, r)
+        }
+    }
+
+    private fun applyRecruitArmy(s: WorldState, order: RecruitArmy, t: Tuning, r: TickReport) {
+        val empire = s.empire(order.empireId)
+        if (empire == null || empire.eliminated) {
+            r.empire(order.empireId).notes.add("recruit: empire not found or eliminated")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "empire not found or eliminated")
+            return
+        }
+        if (order.strength <= 0) {
+            r.empire(order.empireId).notes.add("recruit: strength must be positive")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "strength must be positive")
+            return
+        }
+        val cost = order.strength * t.armyCostPerStrength
+        if (empire.treasury < cost) {
+            r.empire(order.empireId).notes.add("recruit: cannot afford")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "cannot afford")
+            return
+        }
+        if (s.owner[empire.capitalHex].toInt() != empire.id) {
+            r.empire(order.empireId).notes.add("recruit: capital not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "capital not owned")
+            return
+        }
+        empire.treasury -= cost
+        val army = Army(s.nextEntityId++, empire.id, empire.capitalHex, order.strength)
+        s.armies += army
+        r.empire(empire.id).events += ReportEvent.OrderApplied(
+            "recruit", strength = order.strength, hex = empire.capitalHex, forceId = army.id
+        )
+    }
+
+    private fun applyReinforceArmy(s: WorldState, order: ReinforceArmy, t: Tuning, r: TickReport) {
+        val empire = s.empire(order.empireId)
+        if (empire == null || empire.eliminated) {
+            r.empire(order.empireId).notes.add("reinforce: empire not found or eliminated")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "empire not found or eliminated")
+            return
+        }
+        val army = s.armies.firstOrNull { it.id == order.armyId }
+        if (army == null || army.empireId != order.empireId) {
+            r.empire(order.empireId).notes.add("reinforce: army not found or not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "army not found or not owned")
+            return
+        }
+        if (army.hex != empire.capitalHex) {
+            r.empire(order.empireId).notes.add("reinforce: army not at capital")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "army not at capital")
+            return
+        }
+        if (order.amount <= 0) {
+            r.empire(order.empireId).notes.add("reinforce: amount must be positive")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "amount must be positive")
+            return
+        }
+        val cost = order.amount * t.armyCostPerStrength
+        if (empire.treasury < cost) {
+            r.empire(order.empireId).notes.add("reinforce: cannot afford")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "cannot afford")
+            return
+        }
+        empire.treasury -= cost
+        army.strength += order.amount
+        r.empire(empire.id).events += ReportEvent.OrderApplied(
+            "reinforce", strength = order.amount, hex = army.hex, forceId = army.id
+        )
+    }
+
+    private fun applyBuildGarrison(s: WorldState, order: BuildGarrison, t: Tuning, r: TickReport) {
+        val empire = s.empire(order.empireId)
+        if (empire == null || empire.eliminated) {
+            r.empire(order.empireId).notes.add("build garrison: empire not found or eliminated")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "empire not found or eliminated")
+            return
+        }
+        if (order.hex !in 0 until s.size || s.owner[order.hex].toInt() != empire.id) {
+            r.empire(order.empireId).notes.add("build garrison: hex not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "hex not owned")
+            return
+        }
+        if (s.terrain[order.hex].toInt() == Terrain.WATER) {
+            r.empire(order.empireId).notes.add("build garrison: hex is water")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "hex is water")
+            return
+        }
+        if (s.garrisons.any { it.hex == order.hex }) {
+            r.empire(order.empireId).notes.add("build garrison: garrison already exists")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "garrison already exists")
+            return
+        }
+        if (order.strength <= 0) {
+            r.empire(order.empireId).notes.add("build garrison: strength must be positive")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "strength must be positive")
+            return
+        }
+        val cost = order.strength * t.garrisonCostPerStrength
+        if (empire.treasury < cost) {
+            r.empire(order.empireId).notes.add("build garrison: cannot afford")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("garrison", "cannot afford")
+            return
+        }
+        empire.treasury -= cost
+        val garrison = Garrison(s.nextEntityId++, empire.id, order.hex, order.strength)
+        s.garrisons += garrison
+        r.empire(empire.id).events += ReportEvent.OrderApplied(
+            "garrison", strength = order.strength, hex = order.hex, forceId = garrison.id
+        )
+    }
+
+    private fun applyMoveArmy(s: WorldState, order: MoveArmy, r: TickReport) {
+        val army = s.armies.firstOrNull { it.id == order.armyId }
+        if (army == null || army.empireId != order.empireId) {
+            r.empire(order.empireId).notes.add("move: army not found or not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("move", "army not found or not owned")
+            return
+        }
+        army.path.clear()
+        army.path.addAll(order.path)
+        r.empire(order.empireId).events += ReportEvent.OrderApplied(
+            "move", strength = null, hex = order.path.lastOrNull(), forceId = army.id
+        )
+    }
+
+    private fun applyDisbandArmy(s: WorldState, order: DisbandArmy, r: TickReport) {
+        val army = s.armies.firstOrNull { it.id == order.armyId }
+        if (army == null || army.empireId != order.empireId) {
+            r.empire(order.empireId).notes.add("disband army: not found or not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("disband_army", "not found or not owned")
+            return
+        }
+        s.armies.remove(army)
+        r.empire(order.empireId).events += ReportEvent.OrderApplied(
+            "disband_army", strength = army.strength, hex = army.hex, forceId = army.id
+        )
+        // A disband is a force lost too — the story tells it differently from a battle death,
+        // which is exactly why ForceLost carries a cause rather than being one flat type.
+        r.empire(order.empireId).events += ReportEvent.ForceLost(
+            ForceKind.ARMY, army.id, army.hex, cause = "disband"
+        )
+    }
+
+    private fun applyDisbandGarrison(s: WorldState, order: DisbandGarrison, r: TickReport) {
+        val garrison = s.garrisons.firstOrNull { it.id == order.garrisonId }
+        if (garrison == null || garrison.empireId != order.empireId) {
+            r.empire(order.empireId).notes.add("disband garrison: not found or not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("disband_garrison", "not found or not owned")
+            return
+        }
+        s.garrisons.remove(garrison)
+        r.empire(order.empireId).events += ReportEvent.OrderApplied(
+            "disband_garrison", strength = garrison.strength, hex = garrison.hex, forceId = garrison.id
+        )
+        r.empire(order.empireId).events += ReportEvent.ForceLost(
+            ForceKind.GARRISON, garrison.id, garrison.hex, cause = "disband"
+        )
+    }
+
+    private fun checkInvariants(s: WorldState) {
+        val liveEmpireIds = s.empires.mapTo(HashSet()) { it.id }
+
+        for (h in 0 until s.size) {
+            val owner = s.owner[h].toInt()
+            val control = s.control[h].toInt() and 0xFF
+
+            check((control > 0) == (owner != 0)) {
+                "invariant violated at hex $h: control=$control owner=$owner (control>0 must imply owner!=0 and vice versa)"
+            }
+            check(owner == 0 || owner in liveEmpireIds) {
+                "invariant violated at hex $h: owner=$owner is not 0 and not a known empire id"
+            }
+            if (s.terrain[h].toInt() == Terrain.WATER) {
+                val hasArmy = s.armies.any { it.hex == h }
+                val hasGarrison = s.garrisons.any { it.hex == h }
+                check(!hasArmy && !hasGarrison) {
+                    "invariant violated at hex $h: entity present on WATER terrain"
+                }
+            }
+        }
+
+        for (empire in s.empires) {
+            check(empire.treasury >= 0) {
+                "invariant violated for empire ${empire.id}: treasury=${empire.treasury} < 0"
+            }
+        }
+    }
+}

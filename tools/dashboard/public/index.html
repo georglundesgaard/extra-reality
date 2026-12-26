@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xr — agent orchestration</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>xr · agent orchestration</h1>
+  <div id="freshness" class="freshness">loading…</div>
+</header>
+<main>
+  <section id="stale-banner" class="banner" hidden></section>
+  <section id="lane-human" class="panel georg lane">
+    <h2>Georg (human)</h2>
+    <div class="lane-body"></div>
+  </section>
+  <section class="lanes">
+    <div class="panel lane" id="lane-implementer"><h2>Implementer</h2><div class="lane-body"></div></div>
+    <div class="panel lane" id="lane-reviewer"><h2>Reviewer</h2><div class="lane-body"></div></div>
+    <div class="panel lane" id="lane-coordinator"><h2>Coordinator</h2><div class="lane-body"></div></div>
+    <div class="panel lane" id="lane-playtester"><h2>Playtester</h2><div class="lane-body"></div></div>
+  </section>
+  <section id="warnings" class="panel" hidden><h2>Warnings</h2><div id="warnings-body"></div></section>
+  <section id="pipeline" class="panel"><h2>Task pipeline</h2><div id="pipeline-body"></div></section>
+</main>
+<script src="/app.js" type="module"></script>
+</body>
+</html>

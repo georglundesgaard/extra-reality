@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Round-6 Task 484 — the deployed server's logging config.
+
+  Without this file logback defaults the root logger to DEBUG, and on production that meant
+  `railway logs` on the xr service was a wall of `HikariPool-1 - keepalive: connection ... is alive`
+  several times a minute, with tick completions and admin audit lines buried in it.
+
+  Root at INFO keeps every line the app actually writes (er.* logs nothing below INFO: one line
+  per tick, the admin audit trail, warnings and errors). Hikari is pinned a notch further to
+  WARN — its keepalive and housekeeper chatter is DEBUG-only by design, so INFO would already
+  silence it, but pool logging is only ever interesting when something is wrong with the pool.
+
+  To debug locally at DEBUG without editing this file (it is what the Dockerfile deploys, and
+  LoggingConfigTest pins its levels):
+      ./gradlew :server:run -Dlogback.configurationFile=/path/to/logback-debug.xml
+-->
+<configuration>
+  <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder>
+      <pattern>%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level %logger{36} - %msg%n</pattern>
+    </encoder>
+  </appender>
+
+  <logger name="com.zaxxer.hikari" level="WARN"/>
+
+  <root level="INFO">
+    <appender-ref ref="STDOUT"/>
+  </root>
+</configuration>

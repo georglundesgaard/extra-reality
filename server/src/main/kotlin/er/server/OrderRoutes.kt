@@ -1,0 +1,253 @@
+package er.server
+
+import er.sim.Hexes
+import er.sim.Terrain
+import er.sim.Tuning
+import er.sim.WorldState
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.application.call
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.respond
+import io.ktor.server.response.respondText
+import io.ktor.server.routing.Route
+import io.ktor.server.routing.get
+import io.ktor.server.routing.post
+import io.ktor.server.sessions.get
+import io.ktor.server.sessions.sessions
+import kotlinx.serialization.Serializable
+
+@Serializable
+private data class ErrorResponse(val error: String)
+
+@Serializable
+data class OrderError(val index: Int, val reason: String)
+
+@Serializable
+private data class OrderErrorsResponse(val errors: List<OrderError>)
+
+@Serializable
+private data class QueuedResponse(val queuedForTick: Long)
+
+/** Upper bound on a single order's `strength`/`amount`: keeps intake sane and, combined with the
+ *  Long cost arithmetic below, forecloses any integer-overflow route to a free-cost order. */
+private const val MAX_ORDER_STRENGTH = 1_000_000
+
+/** Upper bound on `MoveArmy.path` length: an absurdly long path is never a legitimate order and
+ *  would otherwise let a client force a large, pointless in-bounds/water scan per hex. */
+private const val MAX_PATH_LENGTH = 10_000
+
+/** Upper bound on the raw request body, in bytes: a legitimate submission (<= 200 orders, each
+ *  with a small bounded path) never comes close to this; anything past it is rejected outright,
+ *  before it's even handed to the JSON decoder. */
+private const val MAX_PAYLOAD_BYTES = 262_144
+
+/** Upper bound on the number of orders in one submission: caps the per-request cost of structural
+ *  validation (and, downstream, of replaying the payload every tick) regardless of how small each
+ *  individual order's fields are. */
+private const val MAX_ORDER_COUNT = 200
+
+/**
+ * Per-order structural/ownership check against the *current* world snapshot: does the referenced
+ * army/garrison exist and belong to [empireId], is a move path in-bounds and dry land. This is
+ * intentionally best-effort — [er.sim.TickPipeline] re-checks everything (and is authoritative)
+ * at execution time, since the world can change between submission and the next tick.
+ */
+/**
+ * Whether any step of `path` — starting from the army's own hex — crosses a river with no bridge
+ * (round-8 spec §3).
+ *
+ * Consecutive pairs, because a river is a property of the EDGE between two hexes and not of either
+ * one: a path can be entirely dry land and still be uncrossable.
+ */
+private fun crossesUnbridgedRiver(s: WorldState, from: Int, path: List<Int>): Boolean {
+    var current = from
+    for (next in path) {
+        if (Hexes.edgeBetween(s, current, next) == Hexes.EDGE_RIVER) return true
+        current = next
+    }
+    return false
+}
+
+private fun validateStructural(dto: OrderDto, empireId: Int, s: WorldState, t: Tuning): String? = when (dto) {
+    is OrderDto.Move -> {
+        val army = s.armies.firstOrNull { it.id == dto.armyId }
+        when {
+            army == null -> "army ${dto.armyId} not found"
+            army.empireId != empireId -> "army ${dto.armyId} not yours"
+            dto.path.size > MAX_PATH_LENGTH -> "path too long"
+            dto.path.any { it !in 0 until s.size } -> "move path leaves the map"
+            dto.path.any { s.terrain[it].toInt() == Terrain.WATER } -> "move path crosses water"
+            // Round 7: ranges are walls. Refused here rather than left to MovementPass, which
+            // would accept the order, walk the army to the foot of the mountain and park it there
+            // for good — a plan that fails silently a tick later, which is exactly the shape #184
+            // established the client must not ship. Water keeps its own sentence above because
+            // "crosses water" is the truer thing to say about a coast.
+            dto.path.any { t.terrainMoveCost[s.terrain[it].toInt()] == -1 } ->
+                "move path crosses impassable terrain"
+            // Round 8: the same reasoning one line up, for the other wall. Checked LAST of the
+            // terrain rules so water and mountains keep their own sentences — "crosses water" is
+            // the truer thing to say about a coast, whatever the edge into it happens to hold.
+            crossesUnbridgedRiver(s, army.hex, dto.path) ->
+                "move path crosses a river without a bridge"
+            else -> null
+        }
+    }
+    is OrderDto.Recruit ->
+        if (dto.strength !in 1..MAX_ORDER_STRENGTH) "recruit strength out of range" else null
+    is OrderDto.Reinforce -> {
+        val army = s.armies.firstOrNull { it.id == dto.armyId }
+        when {
+            army == null -> "army ${dto.armyId} not found"
+            army.empireId != empireId -> "army ${dto.armyId} not yours"
+            dto.amount !in 1..MAX_ORDER_STRENGTH -> "reinforce amount out of range"
+            else -> null
+        }
+    }
+    is OrderDto.Garrison -> when {
+        dto.hex !in 0 until s.size -> "garrison hex out of bounds"
+        s.owner[dto.hex].toInt() != empireId -> "hex ${dto.hex} not yours"
+        dto.strength !in 1..MAX_ORDER_STRENGTH -> "garrison strength out of range"
+        else -> null
+    }
+    is OrderDto.DisbandArmy -> {
+        val army = s.armies.firstOrNull { it.id == dto.armyId }
+        when {
+            army == null -> "army ${dto.armyId} not found"
+            army.empireId != empireId -> "army ${dto.armyId} not yours"
+            else -> null
+        }
+    }
+    is OrderDto.DisbandGarrison -> {
+        val garrison = s.garrisons.firstOrNull { it.id == dto.garrisonId }
+        when {
+            garrison == null -> "garrison ${dto.garrisonId} not found"
+            garrison.empireId != empireId -> "garrison ${dto.garrisonId} not yours"
+            else -> null
+        }
+    }
+}
+
+/**
+ * Treasury cost of one order, using the same per-strength rates the pipeline charges at
+ * execution. Computed in [Long]: `strength * costPerStrength` as an [Int] multiplication can
+ * wrap around to a negative (or small positive) value for a large-enough `strength`, which would
+ * let an absurd recruit slip past the `cost > 0` accumulation below for free. [MAX_ORDER_STRENGTH]
+ * already forecloses this at the per-field range check, but the arithmetic is kept overflow-safe
+ * independently — the two are separate defenses, not a substitute for each other.
+ */
+private fun orderCost(dto: OrderDto, tuning: Tuning): Long = when (dto) {
+    is OrderDto.Recruit -> dto.strength.toLong() * tuning.armyCostPerStrength
+    is OrderDto.Reinforce -> dto.amount.toLong() * tuning.armyCostPerStrength
+    is OrderDto.Garrison -> dto.strength.toLong() * tuning.garrisonCostPerStrength
+    else -> 0L
+}
+
+/**
+ * Validates a whole submission: per-order structural checks, plus a running-total treasury check
+ * across all cost-bearing orders (recruit/reinforce/garrison) in submission order. An order is
+ * only flagged for cost once the *cumulative* spend up to and including it would exceed the
+ * empire's treasury — e.g. two recruits that individually fit but together overspend flag only
+ * the second, matching "total cost across the whole submission" rather than a per-order cap.
+ * Orders that already failed structurally are skipped for the cost check to avoid double-counting
+ * the same index with an unrelated reason.
+ */
+private fun validateSubmission(
+    dtos: List<OrderDto>,
+    empireId: Int,
+    s: WorldState,
+    tuning: Tuning,
+): List<OrderError> {
+    val errors = mutableListOf<OrderError>()
+    // Defence in depth for issue #381. The client disables the spend buttons for a fallen empire,
+    // but a tab left open across an elimination has neither the new meta nor any reason to stop —
+    // and elimination leaves the treasury untouched, so every cost check below passes. Refused
+    // here, the player learns now; refused only by the tick, they learn a tick later, which is
+    // the shape #186 exists to avoid. Same wording as TickPipeline's own rejection so the two
+    // surfaces say one thing.
+    //
+    // MY elimination, not anyone's: gate on "some empire is eliminated" and every survivor loses
+    // the ability to give orders the moment one player falls.
+    if (s.empire(empireId)?.eliminated == true) {
+        return dtos.indices.map { OrderError(it, "empire not found or eliminated") }
+    }
+    val treasury = (s.empire(empireId)?.treasury ?: 0).toLong()
+    var runningCost = 0L
+    dtos.forEachIndexed { index, dto ->
+        val reason = validateStructural(dto, empireId, s, tuning)
+        if (reason != null) {
+            errors += OrderError(index, reason)
+            return@forEachIndexed
+        }
+        val cost = orderCost(dto, tuning)
+        if (cost > 0L) {
+            runningCost += cost
+            if (runningCost > treasury) {
+                errors += OrderError(
+                    index,
+                    "insufficient treasury: cumulative cost $runningCost exceeds treasury $treasury",
+                )
+            }
+        }
+    }
+    return errors
+}
+
+fun Route.orderRoutes(deps: ServerDeps) {
+    post {
+        val empireId = call.currentEmpireId(deps.accounts)
+        if (empireId == null) {
+            call.respond(HttpStatusCode.Forbidden, ErrorResponse("no empire"))
+            return@post
+        }
+
+        val bodyText = call.receiveText()
+        if (bodyText.toByteArray(Charsets.UTF_8).size > MAX_PAYLOAD_BYTES) {
+            call.respond(
+                HttpStatusCode.UnprocessableEntity,
+                OrderErrorsResponse(listOf(OrderError(0, "payload too large"))),
+            )
+            return@post
+        }
+
+        val dtos = try {
+            ordersJson.decodeFromString<List<OrderDto>>(bodyText)
+        } catch (e: Exception) {
+            // Deliberately not echoing e.message: deserializer exceptions can quote raw input
+            // back, which is both unhelpful noise for a client and a way to leak internal
+            // parser/type details it has no business seeing.
+            call.respond(
+                HttpStatusCode.UnprocessableEntity,
+                OrderErrorsResponse(listOf(OrderError(0, "malformed order payload"))),
+            )
+            return@post
+        }
+
+        if (dtos.size > MAX_ORDER_COUNT) {
+            call.respond(
+                HttpStatusCode.UnprocessableEntity,
+                OrderErrorsResponse(listOf(OrderError(0, "too many orders"))),
+            )
+            return@post
+        }
+
+        val state = deps.world.state
+        val errors = validateSubmission(dtos, empireId, state, deps.cfg.tuning)
+        if (errors.isNotEmpty()) {
+            call.respond(HttpStatusCode.UnprocessableEntity, OrderErrorsResponse(errors))
+            return@post
+        }
+
+        deps.repo.replaceOrders(empireId, bodyText, state.tick)
+        call.respond(QueuedResponse(state.tick + 1))
+    }
+
+    get {
+        val empireId = call.currentEmpireId(deps.accounts)
+        if (empireId == null) {
+            call.respond(HttpStatusCode.Forbidden, ErrorResponse("no empire"))
+            return@get
+        }
+        call.respondText(deps.repo.pendingOrderFor(empireId) ?: "[]", ContentType.Application.Json)
+    }
+}

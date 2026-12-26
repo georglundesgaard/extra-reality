@@ -1,0 +1,116 @@
+# Production watchdog (round-6 Task 485).
+#
+# Every 30 minutes: probe production deterministically, and on failure upsert ONE alert issue
+# labeled `production-alert` + `needs-human`. No agent polls a healthy server; agents only
+# diagnose once an alert exists.
+#
+# Read-only against production — two GETs. The admin token is used for exactly one status read
+# (the server's audit line records the call by token id, which is expected).
+name: production-watchdog
+
+on:
+  schedule:
+    # Twice an hour, off the :00/:30 marks so this does not queue behind everyone else's cron.
+    # (2026-09-07: GitHub skipped the first four slots after the merge that added this file, and
+    # disable/enable did not help; a push touching this file is how a schedule gets re-registered.)
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: Production origin to probe (defaults to the XR_BASE_URL repository variable)
+        required: false
+      health_path:
+        description: >-
+          Health path. Only ever changed for the failure drill — pointing it at a path that
+          404s is how the alert-upsert path gets exercised without breaking production.
+        required: false
+        default: /healthz
+
+permissions:
+  issues: write
+  contents: read
+
+concurrency:
+  # A slow run must never overlap the next schedule: two runs would race on the tick-freshness
+  # state and could open a second alert issue.
+  group: production-watchdog
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      # Cross-run state for the tick-freshness rule. The key is unique per run (a cache entry is
+      # immutable once written) and `restore-keys` picks up the newest previous one; the save
+      # happens even when the check fails, or a stall would forget its own start time.
+      - name: Restore tick state
+        id: state
+        uses: actions/cache/restore@v4
+        with:
+          path: watchdog-state
+          key: watchdog-state-${{ github.run_id }}
+          restore-keys: watchdog-state-
+
+      - name: Probe production
+        id: probe
+        env:
+          XR_BASE_URL: ${{ inputs.base_url || vars.XR_BASE_URL }}
+          XR_HEALTH_PATH: ${{ inputs.health_path || '/healthz' }}
+          XR_ADMIN_TOKEN: ${{ secrets.XR_PROD_ADMIN_TOKEN }}
+          XR_TICK_MINUTES: "180"
+          XR_STATE_FILE: watchdog-state/state.json
+        run: node tools/watchdog/check.mjs
+
+      - name: Save tick state
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: watchdog-state
+          key: watchdog-state-${{ github.run_id }}
+
+      - name: Open or update the alert issue
+        if: steps.probe.outputs.status == 'fail'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: ${{ steps.probe.outputs.title }}
+          BODY: ${{ steps.probe.outputs.body }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          gh label create production-alert --color B60205 \
+            --description "Opened by the production watchdog; needs a human" --force
+          existing=$(gh issue list --label production-alert --state open \
+            --json number --jq '.[0].number // empty')
+          note="$BODY"$'\n\n'"[watchdog run]($RUN_URL)"
+          if [ -n "$existing" ]; then
+            # Never a second issue while one is open: an outage that spans hours would otherwise
+            # file one issue per half hour and bury the first report.
+            gh issue comment "$existing" --body "$note"
+            echo "appended to #$existing"
+          else
+            gh issue create --title "$TITLE" \
+              --label production-alert --label needs-human --body "$note"
+          fi
+
+      - name: Note recovery on an open alert
+        if: steps.probe.outputs.status == 'ok'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ steps.probe.outputs.body }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          existing=$(gh issue list --label production-alert --state open \
+            --json number --jq '.[0].number // empty')
+          if [ -n "$existing" ]; then
+            # Recovery is reported, never acted on: closing is Georg's, because "the check passes
+            # again" and "the incident is understood" are different facts.
+            gh issue comment "$existing" \
+              --body "Recovered at $(date -u +%Y-%m-%dT%H:%M:%SZ)."$'\n\n'"$BODY"$'\n\n'"[watchdog run]($RUN_URL)"
+          fi

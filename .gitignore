@@ -1,0 +1,9 @@
+.gradle/
+build/
+.superpowers/
+node_modules/
+.DS_Store
+client/node_modules
+client/dist
+client/*.tsbuildinfo
+deploy/.env

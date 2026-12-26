@@ -1,0 +1,77 @@
+# Extra Reality — deployment compose file. See deploy/README.md for the full runbook (first
+# boot, backups, tuning changes, dev loop, troubleshooting).
+#
+# Run from anywhere with `-f deploy/docker-compose.yml`, or `cd deploy && docker compose ...`.
+# The `game` service builds with context `..` (repo root) so the Dockerfile can COPY sim/,
+# server/, and client/.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-er}
+      POSTGRES_USER: ${POSTGRES_USER:-er}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-er}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-er} -d ${POSTGRES_DB:-er}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  game:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ER_DB_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-er}
+      ER_DB_USER: ${POSTGRES_USER:-er}
+      ER_DB_PASSWORD: ${POSTGRES_PASSWORD:-er}
+      ER_TICK_MINUTES: ${ER_TICK_MINUTES:-180}
+      ER_WORLD_SEED: ${ER_WORLD_SEED:-1}
+      ER_WORLD_WIDTH: ${ER_WORLD_WIDTH:-1200}
+      ER_WORLD_HEIGHT: ${ER_WORLD_HEIGHT:-840}
+      ER_SESSION_SECRET: ${ER_SESSION_SECRET:-dev-only-secret-change-me-before-prod}
+      # Secure governs the cookie's BROWSER-facing leg (player <-> Caddy), not the internal
+      # Caddy -> game hop, which stays plain HTTP either way. So: false only for local
+      # plain-HTTP smoke testing; true for any real deploy, where players reach Caddy over
+      # HTTPS (see the `caddy` service below and deploy/README.md's production TLS note) —
+      # regardless of the internal hop being HTTP.
+      ER_COOKIE_SECURE: ${ER_COOKIE_SECURE:-false}
+      ER_PORT: "8080"
+      # Dev/PR-preview account seeding. Empty here on purpose: uncomment the default below (or
+      # set ER_SEED_TEST_USERS in deploy/.env) ONLY for a throwaway local/preview stack. Any
+      # value creates real, permanently-logged-in-able accounts with the passwords written in
+      # plain text right here — never set it on a production deploy. See deploy/README.md.
+      # ER_SEED_TEST_USERS: ${ER_SEED_TEST_USERS:-georg:seedpw-1:Georg,opponent:seedpw-2222:Opponent}
+      ER_SEED_TEST_USERS: ${ER_SEED_TEST_USERS:-}
+    ports:
+      - "8080:8080"
+
+  # Reverse proxy + automatic TLS for real deploys. Optional locally: only started with
+  # `docker compose --profile prod up`. See deploy/Caddyfile before enabling — it ships with a
+  # plain-HTTP `:80` block active and a commented-out real-domain block.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["prod"]
+    restart: unless-stopped
+    depends_on:
+      - game
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  db-data:
+  caddy-data:
+  caddy-config:

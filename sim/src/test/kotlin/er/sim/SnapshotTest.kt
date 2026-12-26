@@ -1,0 +1,288 @@
+package er.sim
+
+import kotlin.test.Test
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SnapshotTest {
+    private fun sample(): WorldState {
+        val s = WorldState.empty(20, 10, seed = 99L)
+        s.tick = 12L; s.nextEntityId = 4
+        s.terrain.fill(Terrain.PLAINS.toByte())
+        s.owner[35] = 2; s.control[35] = 200.toByte()
+        s.empires += Empire(2, "Blå", capitalHex = 35, treasury = 1234)
+        s.armies += Army(1, 2, hex = 36, strength = 150).also { it.path.addAll(listOf(37, 38)) }
+        s.garrisons += Garrison(3, 2, hex = 35, strength = 80)
+        return s
+    }
+
+    @Test fun `encode-decode roundtrips byte-identically`() {
+        val a = sample()
+        val b = Snapshot.decode(Snapshot.encode(a))
+        assertEquals(a.tick, b.tick); assertEquals(a.seed, b.seed)
+        assertEquals(a.nextEntityId, b.nextEntityId)
+        assertContentEquals(a.terrain, b.terrain)
+        assertContentEquals(a.owner, b.owner)
+        assertContentEquals(a.control, b.control)
+        assertEquals("Blå", b.empire(2)?.name)
+        assertEquals(listOf(37, 38), b.armies.single().path.toList())
+        assertEquals(80, b.garrisons.single().strength)
+        // stable encoding: encoding the decoded state is byte-identical
+        assertContentEquals(Snapshot.encode(a), Snapshot.encode(b))
+    }
+
+    @Test fun `snapshot compresses uniform worlds well`() {
+        val s = WorldState.empty(1200, 840, 1L)
+        assertTrue(Snapshot.encode(s).size < 50_000)
+    }
+    // --- Round 7 Task 3: cities ------------------------------------------------------------
+
+    @Test fun `v2 round trip preserves every city field`() {
+        val a = sample()
+        a.cities += City(1, "Karsk", hex = 40)
+        a.cities += City(2, "Beloven", hex = 55, discovered = true, discoveredBy = 2, discoveredTick = 9L)
+
+        val b = Snapshot.decode(Snapshot.encode(a))
+
+        assertEquals(2, b.cities.size)
+        val karsk = b.city(1)!!
+        assertEquals("Karsk", karsk.name); assertEquals(40, karsk.hex)
+        assertEquals(false, karsk.discovered)
+        assertEquals(null, karsk.discoveredBy); assertEquals(null, karsk.discoveredTick)
+        val beloven = b.city(2)!!
+        assertEquals("Beloven", beloven.name); assertEquals(55, beloven.hex)
+        assertEquals(true, beloven.discovered)
+        assertEquals(2, beloven.discoveredBy); assertEquals(9L, beloven.discoveredTick)
+    }
+
+    /**
+     * Georg's rollout ruling: "New worlds only. Existing snapshots load unchanged." A world
+     * written before this round has no city block at all, so the decoder has to branch on the
+     * version rather than read past the garrisons and fail — this is the test that would catch a
+     * codec that only ever round-trips its own writes.
+     */
+    @Test fun `a v1 snapshot still decodes, with no cities`() {
+        val a = sample()
+        val v1 = encodeV1(a)
+
+        val b = Snapshot.decode(v1)
+
+        assertEquals(0, b.cities.size)
+        assertEquals(a.tick, b.tick)
+        assertContentEquals(a.terrain, b.terrain)
+        assertEquals("Blå", b.empire(2)?.name)
+        assertEquals(150, b.armies.single().strength)
+        assertEquals(80, b.garrisons.single().strength)
+    }
+
+    // --- Round 8: the edge plane ------------------------------------------------------------
+
+    @Test fun `a v3 snapshot round-trips the edge plane`() {
+        val a = sample()
+        val centre = Hexes.id(2, 2, a.width)
+        val buf = IntArray(6)
+        val n = Hexes.neighbors(centre, a.width, a.height, buf)
+        Hexes.setEdge(a, centre, buf[0], Hexes.EDGE_RIVER)
+        Hexes.setEdge(a, centre, buf[n - 1], Hexes.EDGE_BRIDGE)
+
+        val b = Snapshot.decode(Snapshot.encode(a))
+
+        assertContentEquals(a.edges, b.edges)
+        assertEquals(Hexes.EDGE_RIVER, Hexes.edgeBetween(b, centre, buf[0]))
+        assertEquals(Hexes.EDGE_BRIDGE, Hexes.edgeBetween(b, centre, buf[n - 1]))
+    }
+
+    /**
+     * A world written by round 7 has no edge block at all, so the decoder has to branch on the
+     * version rather than read the empire count out of the river bytes. Same rule the v1 case
+     * above pins, one round later.
+     */
+    @Test fun `a v2 snapshot decodes with a river-free edge plane`() {
+        val a = sample()
+        val v2 = encodeV2(a)
+
+        val b = Snapshot.decode(v2)
+
+        assertEquals(b.size, b.edges.size)
+        assertTrue(b.edges.all { it.toInt() == 0 })
+        assertEquals(a.cities.size, b.cities.size)
+        assertEquals(a.tick, b.tick)
+        assertEquals(150, b.armies.single().strength)
+    }
+
+    @Test fun `a v1 snapshot still decodes, with no cities and no rivers`() {
+        val b = Snapshot.decode(encodeV1(sample()))
+
+        assertEquals(0, b.cities.size)
+        assertEquals(b.size, b.edges.size)
+        assertTrue(b.edges.all { it.toInt() == 0 })
+    }
+
+    // --- #774: which empires the world has not been told about yet ---------------------------
+
+    @Test fun `a v4 snapshot round-trips an empire the world has not been told about`() {
+        val a = sample()
+        a.empires += Empire(3, "Ny", capitalHex = 40, treasury = 500, announced = false)
+
+        val b = Snapshot.decode(Snapshot.encode(a))
+
+        assertEquals(false, b.empire(3)?.announced, "the pending news must survive a restart")
+        assertEquals(true, b.empire(2)?.announced, "and the empires already seen stay seen")
+    }
+
+    /**
+     * A world written before this field existed has no such block, and every empire in it has
+     * long since been seen — decoding it as "nobody has been told" would announce the whole board
+     * on the next tick.
+     */
+    @Test fun `a v3 snapshot decodes with every empire already announced`() {
+        val b = Snapshot.decode(encodeV3(sample()))
+
+        assertTrue(b.empires.all { it.announced })
+        assertEquals(1, b.empires.size)
+    }
+
+    // --- #949: a stored color per empire ------------------------------------------------------
+
+    @Test fun `a v5 snapshot round-trips each empire's stored color`() {
+        val a = sample()
+        a.empires += Empire(9, "Ny", capitalHex = 40, treasury = 500, colorIndex = 6)
+
+        val b = Snapshot.decode(Snapshot.encode(a))
+
+        assertEquals(6, b.empire(9)?.colorIndex, "a stored color must survive a restart")
+        assertEquals(a.empires.first().colorIndex, b.empires.first().colorIndex)
+    }
+
+    /**
+     * A world written before colors were stored decodes every empire with the color it already
+     * had — `id % 8` — so nobody recolors on the deploy; only empires created afterwards use the
+     * new rule (Georg's ruling on #949).
+     */
+    @Test fun `a v4 snapshot decodes each empire with its id-derived color`() {
+        val a = sample()
+        a.empires += Empire(9, "Nine", capitalHex = 40, treasury = 500)
+        a.empires += Empire(12, "Twelve", capitalHex = 41, treasury = 500)
+
+        val b = Snapshot.decode(encodeV4(a))
+
+        assertEquals(1, b.empire(9)?.colorIndex)
+        assertEquals(4, b.empire(12)?.colorIndex)
+    }
+
+    /** The v4 layout, written by hand: v3 plus the news block, no colors. */
+    private fun encodeV4(s: WorldState): ByteArray {
+        val v3 = java.util.zip.GZIPInputStream(encodeV3(s).inputStream()).readBytes()
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(4)
+                dos.write(v3, 4, v3.size - 4)
+                val unannounced = s.empires.filter { !it.announced }
+                dos.writeInt(unannounced.size)
+                for (e in unannounced) dos.writeInt(e.id)
+            }
+        }
+        return buffer.toByteArray()
+    }
+
+    /** The v3 layout, written by hand — the format as round 8 left it: edges, no news block. */
+    private fun encodeV3(s: WorldState): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(3)
+                dos.writeInt(s.width); dos.writeInt(s.height)
+                dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
+                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.writeInt(s.empires.size)
+                for (e in s.empires) {
+                    dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
+                    dos.writeInt(e.treasury); dos.writeBoolean(e.eliminated)
+                }
+                dos.writeInt(s.armies.size)
+                for (a in s.armies) {
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.path.size)
+                    for (hex in a.path) dos.writeInt(hex)
+                }
+                dos.writeInt(s.garrisons.size)
+                for (g in s.garrisons) {
+                    dos.writeInt(g.id); dos.writeInt(g.empireId); dos.writeInt(g.hex); dos.writeInt(g.strength)
+                }
+                dos.writeInt(s.cities.size)
+                for (c in s.cities) {
+                    dos.writeInt(c.id); dos.writeUTF(c.name); dos.writeInt(c.hex)
+                    dos.writeBoolean(c.discovered); dos.writeInt(c.discoveredBy ?: -1); dos.writeLong(c.discoveredTick ?: -1L)
+                }
+                dos.write(s.edges)
+            }
+        }
+        return buffer.toByteArray()
+    }
+
+    /** The v2 layout, written by hand — the format as round 7 left it: cities, no edges. */
+    private fun encodeV2(s: WorldState): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(2)
+                dos.writeInt(s.width); dos.writeInt(s.height)
+                dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
+                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.writeInt(s.empires.size)
+                for (e in s.empires) {
+                    dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
+                    dos.writeInt(e.treasury); dos.writeBoolean(e.eliminated)
+                }
+                dos.writeInt(s.armies.size)
+                for (a in s.armies) {
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.path.size)
+                    for (hex in a.path) dos.writeInt(hex)
+                }
+                dos.writeInt(s.garrisons.size)
+                for (g in s.garrisons) {
+                    dos.writeInt(g.id); dos.writeInt(g.empireId); dos.writeInt(g.hex); dos.writeInt(g.strength)
+                }
+                dos.writeInt(s.cities.size)
+                for (c in s.cities) {
+                    dos.writeInt(c.id); dos.writeUTF(c.name); dos.writeInt(c.hex)
+                    dos.writeBoolean(c.discovered); dos.writeInt(c.discoveredBy ?: -1); dos.writeLong(c.discoveredTick ?: -1L)
+                }
+            }
+        }
+        return buffer.toByteArray()
+    }
+
+    /** The v1 layout, written by hand — the format as it was before cities existed. */
+    private fun encodeV1(s: WorldState): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(1)
+                dos.writeInt(s.width); dos.writeInt(s.height)
+                dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
+                dos.write(s.terrain); dos.write(s.owner); dos.write(s.control)
+                dos.writeInt(s.empires.size)
+                for (e in s.empires) {
+                    dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
+                    dos.writeInt(e.treasury); dos.writeBoolean(e.eliminated)
+                }
+                dos.writeInt(s.armies.size)
+                for (a in s.armies) {
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.path.size)
+                    for (hex in a.path) dos.writeInt(hex)
+                }
+                dos.writeInt(s.garrisons.size)
+                for (g in s.garrisons) {
+                    dos.writeInt(g.id); dos.writeInt(g.empireId); dos.writeInt(g.hex); dos.writeInt(g.strength)
+                }
+            }
+        }
+        return buffer.toByteArray()
+    }
+
+}

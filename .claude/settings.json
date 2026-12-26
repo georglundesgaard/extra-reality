@@ -1,0 +1,22 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(gh api -X PUT repos/georglundesgaard/extra-reality-screenshots/*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "jq -r '.tool_input.file_path // empty' | { read -r f; case \"$f\" in *client/src/*|*client/test/*) out=$(cd client && npx tsc --noEmit 2>&1) || { echo \"$out\" | head -30 >&2; exit 2; } ;; esac; }",
+            "timeout": 120,
+            "statusMessage": "tsc --noEmit (client)"
+          }
+        ]
+      }
+    ]
+  }
+}

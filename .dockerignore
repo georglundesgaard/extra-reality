@@ -1,0 +1,13 @@
+# Keep the deploy build context small and avoid stale host-built artifacts shadowing the
+# fresh in-container build (the compose `game` service builds with context: .. — repo root).
+.git
+.gradle
+.kotlin
+build
+*/build
+.superpowers
+docs
+node_modules
+client/node_modules
+client/dist
+deploy

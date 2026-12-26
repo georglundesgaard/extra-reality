@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "skipLibCheck": true,
+    "strict": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "outDir": "./dist",
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noImplicitReturns": true
+  },
+  // `test` is included so the client gate actually type-checks the suite. It used to cover `src`
+  // only, which meant a widened type or changed signature could leave every fixture stale with
+  // `tsc --noEmit` still green — three times in round 4 (#150, #152, #155), each surfacing as a
+  // confusing runtime failure or not at all. `vite build` discovers its inputs from index.html's
+  // module graph, not from this list, so the bundle is unaffected.
+  "include": ["src", "test"],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}
