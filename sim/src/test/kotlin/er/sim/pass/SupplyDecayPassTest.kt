@@ -31,8 +31,8 @@ class SupplyDecayPassTest {
         val t = Tuning(supplyFreeRadius = 10, decayPerTick = 40)
         val far = Hexes.id(25, 2, 60); val near = Hexes.id(5, 2, 60)
         repeat(3) { SupplyDecayPass.run(s, t, TickReport(1)) }
-        assertEquals(0, s.owner[far].toInt())      // 100 - 3*40 < 0 -> neutral
-        assertEquals(1, s.owner[near].toInt())     // inside free radius: untouched
+        assertEquals(0, s.owner[far])      // 100 - 3*40 < 0 -> neutral
+        assertEquals(1, s.owner[near])     // inside free radius: untouched
         assertEquals(100, s.control[near].toInt() and 0xFF)
     }
 
@@ -41,7 +41,7 @@ class SupplyDecayPassTest {
         s.garrisons += Garrison(2, 1, Hexes.id(20, 2, 60), 50)
         val t = Tuning(supplyFreeRadius = 10, decayPerTick = 40)
         repeat(3) { SupplyDecayPass.run(s, t, TickReport(1)) }
-        assertEquals(1, s.owner[Hexes.id(25, 2, 60)].toInt()) // within 10 of garrison
+        assertEquals(1, s.owner[Hexes.id(25, 2, 60)]) // within 10 of garrison
     }
 
     @Test fun `cut-off pocket decays even near the capital as the crow flies`() {
@@ -52,7 +52,7 @@ class SupplyDecayPassTest {
         assertEquals(Int.MAX_VALUE, d[Hexes.id(16, 2, 60)])
         val t = Tuning(supplyFreeRadius = 100, decayPerTick = 200)
         SupplyDecayPass.run(s, t, TickReport(1))
-        assertEquals(0, s.owner[Hexes.id(16, 2, 60)].toInt()) // unreachable -> decays
-        assertEquals(1, s.owner[Hexes.id(14, 2, 60)].toInt()) // still supplied side survives
+        assertEquals(0, s.owner[Hexes.id(16, 2, 60)]) // unreachable -> decays
+        assertEquals(1, s.owner[Hexes.id(14, 2, 60)]) // still supplied side survives
     }
 }

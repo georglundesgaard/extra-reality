@@ -33,7 +33,7 @@ object EmissionPass {
 
                 val pressure = (strength * (radius - dist + 1) / (radius + 1)).coerceIn(1, 255)
 
-                val ownerId = s.owner[h].toInt()
+                val ownerId = s.owner[h]
                 val control = s.control[h].toInt() and 0xFF
 
                 when {
@@ -46,7 +46,7 @@ object EmissionPass {
                     }
                     ownerId == 0 -> {
                         if (pressure > control) {
-                            s.owner[h] = empireId.toByte()
+                            s.owner[h] = empireId
                             s.control[h] = pressure.toByte()
                             r.empire(empireId).hexesGained++
                             r.touch(h, s.width)
@@ -54,7 +54,7 @@ object EmissionPass {
                     }
                     else -> {
                         if (pressure > control) {
-                            s.owner[h] = empireId.toByte()
+                            s.owner[h] = empireId
                             s.control[h] = (pressure - control).coerceIn(1, 255).toByte()
                             r.empire(empireId).hexesGained++
                             r.empire(ownerId).hexesLost++

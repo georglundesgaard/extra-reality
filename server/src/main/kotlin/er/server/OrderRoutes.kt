@@ -106,7 +106,7 @@ private fun validateStructural(dto: OrderDto, empireId: Int, s: WorldState, t: T
     }
     is OrderDto.Garrison -> when {
         dto.hex !in 0 until s.size -> "garrison hex out of bounds"
-        s.owner[dto.hex].toInt() != empireId -> "hex ${dto.hex} not yours"
+        s.owner[dto.hex] != empireId -> "hex ${dto.hex} not yours"
         dto.strength !in 1..MAX_ORDER_STRENGTH -> "garrison strength out of range"
         else -> null
     }

@@ -30,7 +30,7 @@ object CapturePass {
 
             val empireId = empire.id
             val capitalHex = empire.capitalHex
-            val capitalOwner = s.owner[capitalHex].toInt()
+            val capitalOwner = s.owner[capitalHex]
 
             // Empire is eliminated if:
             // - Its capital is NOT owned by it (capitalOwner != empireId)
@@ -47,7 +47,7 @@ object CapturePass {
                     // Revert all hexes to neutral
                     var hexesLost = 0
                     for (hex in 0 until s.size) {
-                        if (s.owner[hex].toInt() == empireId) {
+                        if (s.owner[hex] == empireId) {
                             s.owner[hex] = 0
                             s.control[hex] = 0
                             r.touch(hex, s.width)

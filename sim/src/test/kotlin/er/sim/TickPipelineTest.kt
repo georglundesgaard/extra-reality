@@ -37,7 +37,7 @@ class TickPipelineTest {
 
         val r = TickPipeline.tick(s, emptyList(), Tuning())
 
-        assertEquals(2, s.owner[cityHex].toInt(), "the fixture must actually flip the hex")
+        assertEquals(2, s.owner[cityHex], "the fixture must actually flip the hex")
         val taken = r.empire(1).events.filterIsInstance<ReportEvent.CityCaptured>().single()
         assertEquals("Karsk", taken.name)
         assertEquals(2, taken.toEmpireId)
@@ -152,7 +152,7 @@ class TickPipelineTest {
         s.owner[far] = 1; s.control[far] = 60.toByte()
         val t = Tuning(supplyFreeRadius = 5, decayPerTick = 30)
         repeat(3) { TickPipeline.tick(s, emptyList(), t) }
-        assertEquals(0, s.owner[far].toInt())
+        assertEquals(0, s.owner[far])
     }
 
     @Test fun `invariant violation throws`() {

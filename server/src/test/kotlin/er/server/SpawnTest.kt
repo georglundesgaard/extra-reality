@@ -3,6 +3,7 @@ package er.server
 import er.sim.Empire
 import er.sim.Hexes
 import er.sim.MapGen
+import er.sim.OwnerPlane
 import er.sim.Terrain
 import er.sim.TickReport
 import er.sim.Traversal
@@ -76,7 +77,7 @@ class SpawnTest {
             assertEquals("E$id", orphan.name)
             assertEquals(colors[id], orphan.colorIndex)
             assertTrue(fresh.armies.none { it.empireId == id }, "orphan $id has no forces")
-            assertTrue((0 until fresh.size).none { fresh.owner[it].toInt() == id }, "orphan $id holds no ground")
+            assertTrue((0 until fresh.size).none { fresh.owner[it] == id }, "orphan $id holds no ground")
         }
         // A linked empire eliminated in the old world comes back: a world op is a fresh war.
         assertEquals(1, fresh.armies.count { it.empireId == 3 })
@@ -159,7 +160,7 @@ class SpawnTest {
             assertEquals(empire.capitalHex, army.hex)
             assertEquals(tuning.starterArmyStrength, army.strength)
 
-            val area = (0 until s.size).count { s.owner[it].toInt() == empire.id }
+            val area = (0 until s.size).count { s.owner[it] == empire.id }
             assertTrue(area > 1000, "empire ${empire.id} blanket area was only $area")
         }
 
@@ -211,7 +212,7 @@ class SpawnTest {
         }
         return WorldState(
             width, height, terrain,
-            owner = ByteArray(width * height), control = ByteArray(width * height),
+            owner = OwnerPlane(width * height), control = ByteArray(width * height),
             empires = mutableListOf(), armies = mutableListOf(), garrisons = mutableListOf(),
             tick = 0, seed = 1L, nextEntityId = 1,
         )
@@ -289,7 +290,7 @@ class SpawnTest {
         for (row in 16 until 24) for (col in 50 until 58) terrain[row * width + col] = 1
         return WorldState(
             width, height, terrain,
-            owner = ByteArray(width * height), control = ByteArray(width * height),
+            owner = OwnerPlane(width * height), control = ByteArray(width * height),
             empires = mutableListOf(), armies = mutableListOf(), garrisons = mutableListOf(),
             tick = 0, seed = 1L, nextEntityId = 1,
         )
@@ -352,7 +353,7 @@ class SpawnTest {
 
         assertTrue("reachable" in e.message!!, "expected a reachability message, got: ${e.message}")
         assertEquals(empiresBefore, s.empires.map { it.id }, "a refused spawn must add no empire")
-        assertTrue(ownerBefore.contentEquals(s.owner), "a refused spawn must paint nothing")
+        assertTrue(ownerBefore == s.owner, "a refused spawn must paint nothing")
         assertTrue(s.armies.isEmpty(), "a refused spawn must create no army")
     }
 
@@ -401,13 +402,13 @@ class SpawnTest {
         val s = MapGen.generate(42L, 200, 140)
         val a = Spawn.spawnEmpire(s, tuning, "Alpha")
 
-        val ownedByABefore = (0 until s.size).filter { s.owner[it].toInt() == a.id }
+        val ownedByABefore = (0 until s.size).filter { s.owner[it] == a.id }
         assertTrue(ownedByABefore.isNotEmpty())
 
         Spawn.spawnEmpire(s, tuning, "Beta")
 
         for (h in ownedByABefore) {
-            assertEquals(a.id, s.owner[h].toInt(), "hex $h changed owner away from empire ${a.id} during a later spawn")
+            assertEquals(a.id, s.owner[h], "hex $h changed owner away from empire ${a.id} during a later spawn")
         }
     }
 
@@ -449,7 +450,7 @@ class SpawnTest {
         }
         caps.forEachIndexed { i, h ->
             s.empires += Empire(i + 1, "E${i + 1}", h, tuning.starterTreasury)
-            s.owner[h] = (i + 1).toByte()
+            s.owner[h] = i + 1
         }
         return s to caps
     }
@@ -457,7 +458,7 @@ class SpawnTest {
     @Test fun `a respawn succeeds on an all-but-empty world no hex of which is far from every capital`() {
         val (s, caps) = threeSpreadCapitals(2L)
         val land = (0 until s.size).count { s.terrain[it].toInt() != Terrain.WATER }
-        val owned = (0 until s.size).count { s.owner[it].toInt() != 0 }
+        val owned = (0 until s.size).count { s.owner[it] != 0 }
         assertEquals(3, owned, "the fixture owns three hexes of $land — 'too crowded' cannot be the reason")
         val worst = (0 until s.size)
             .filter { s.terrain[it].toInt() != Terrain.WATER }
@@ -482,7 +483,7 @@ class SpawnTest {
         val fresh = Spawn.spawnEmpire(s, tuning, "Returned")
 
         val nearestOwned = (0 until s.size)
-            .filter { s.owner[it].toInt() != 0 && s.owner[it].toInt() != fresh.id }
+            .filter { s.owner[it] != 0 && s.owner[it] != fresh.id }
             .minOf { Hexes.distance(fresh.capitalHex, it, s.width) }
         assertTrue(nearestOwned > 1, "planted on someone's doorstep: $nearestOwned")
     }

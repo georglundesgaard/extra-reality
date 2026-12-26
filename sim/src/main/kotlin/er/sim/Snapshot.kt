@@ -32,7 +32,7 @@ object Snapshot {
 
                 // Arrays
                 dos.write(s.terrain)
-                dos.write(s.owner)
+                dos.write(ByteArray(s.size) { h -> val realmId = s.owner[h]; realmId.toByte() })
                 dos.write(s.control)
 
                 // Empires
@@ -115,8 +115,10 @@ object Snapshot {
                 // Arrays
                 val terrain = ByteArray(width * height)
                 dis.readFully(terrain)
-                val owner = ByteArray(width * height)
-                dis.readFully(owner)
+                val ownerBytes = ByteArray(width * height)
+                dis.readFully(ownerBytes)
+                val owner = OwnerPlane(width * height)
+                for (h in ownerBytes.indices) owner[h] = ownerBytes[h].toInt() and 0xFF
                 val control = ByteArray(width * height)
                 dis.readFully(control)
 

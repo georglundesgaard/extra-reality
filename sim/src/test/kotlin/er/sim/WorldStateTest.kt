@@ -9,7 +9,7 @@ class WorldStateTest {
         val s = WorldState.empty(10, 8, seed = 42L)
         assertEquals(80, s.size)
         assertTrue(s.terrain.all { it.toInt() == Terrain.WATER })
-        assertTrue(s.owner.all { it.toInt() == 0 })
+        assertTrue(s.owner.toIntArray().all { it.toInt() == 0 })
         assertTrue(s.control.all { it.toInt() == 0 })
         assertEquals(0L, s.tick)
         assertEquals(1, s.nextEntityId)

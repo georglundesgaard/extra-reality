@@ -20,7 +20,7 @@ class CapturePassTest {
         s.owner[s.empire(1)!!.capitalHex] = 0   // capital fell
         CapturePass.run(s, Tuning(), TickReport(1))
         assertTrue(s.empire(1)!!.eliminated)
-        assertTrue((0 until s.size).none { s.owner[it].toInt() == 1 })
+        assertTrue((0 until s.size).none { s.owner[it] == 1 })
     }
 
     @Test fun `the eliminating tick carries the typed event, never a bare note`() {

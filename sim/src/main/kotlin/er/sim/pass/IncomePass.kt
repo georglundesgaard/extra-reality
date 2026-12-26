@@ -9,7 +9,7 @@ object IncomePass {
 
         // Single pass over all hexes to accumulate terrain income per empire
         for (i in 0 until s.size) {
-            val ownerId = s.owner[i].toInt()
+            val ownerId = s.owner[i]
             if (ownerId > 0) {
                 val terrainId = s.terrain[i].toInt()
                 incomePerEmpire[ownerId] += t.terrainIncome[terrainId]
@@ -23,7 +23,7 @@ object IncomePass {
         // independent of where DiscoveryPass sits in the order.
         for (city in s.cities) {
             if (!city.discovered) continue
-            val ownerId = s.owner[city.hex].toInt()
+            val ownerId = s.owner[city.hex]
             if (ownerId > 0) incomePerEmpire[ownerId] += t.cityIncome
         }
 

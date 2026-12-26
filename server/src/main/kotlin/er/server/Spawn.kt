@@ -19,16 +19,10 @@ import er.sim.WorldState
  */
 object Spawn {
     /**
-     * No entity id above this fits [WorldState.owner]/[WorldState.control]: every read site in
-     * `:sim` (`CapturePass`, `IncomePass`, `EmissionPass`, `FrontPass`, `TickPipeline`) compares
-     * `s.owner[h].toInt()` *unmasked* — a plain signed-byte-to-int conversion, not `and 0xFF` — so
-     * any id >= 128 would sign-extend to a negative `Int` the moment it's stored via
-     * `id.toByte()` and read back, and would then never equal the empire's actual positive `id`
-     * in any of those comparisons (its capital would never register as "owned by itself", so it
-     * could never recruit, and `CapturePass` would immediately — and wrongly — treat it as
-     * eliminated). 127 is the largest id representable as a positive signed byte, so it's the
-     * real cap here, not 255 (`WorldState.owner`'s nominal *unsigned* byte range, which only a
-     * couple of read sites — e.g. `WorldRoutes.areaByOwner` — actually respect).
+     * The highest empire id a spawn hands out. The bound dates from an owner plane of signed bytes,
+     * where an id of 128 or more read back negative and never matched its empire. [er.sim.OwnerPlane]
+     * holds far larger ids, but the snapshot and the chunk payload still store an owner in one byte
+     * and several per-empire arrays have 256 slots, so the bound stays until those are widened.
      */
     private const val MAX_EMPIRE_ID = 127
 
@@ -340,7 +334,7 @@ object Spawn {
         val depth = IntArray(s.size) { -1 }
         val queue = ArrayDeque<Int>()
         for (h in 0 until s.size) {
-            if (s.owner[h].toInt() != 0) {
+            if (s.owner[h] != 0) {
                 depth[h] = 0
                 mask[h] = true
                 queue.addLast(h)
@@ -383,11 +377,11 @@ object Spawn {
         val r = t.spawnBlanketRadius
         for (h in 0 until s.size) {
             if (s.terrain[h].toInt() == Terrain.WATER) continue
-            val existingOwner = s.owner[h].toInt()
+            val existingOwner = s.owner[h]
             if (existingOwner != 0 && existingOwner != id) continue
             val d = Hexes.distance(h, capitalHex, s.width)
             if (d >= r) continue
-            s.owner[h] = id.toByte()
+            s.owner[h] = id
             s.control[h] = lerpControl(d, r).toByte()
             report?.touch(h, s.width)
         }

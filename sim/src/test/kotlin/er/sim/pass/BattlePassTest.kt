@@ -21,7 +21,7 @@ class BattlePassTest {
     }
 
     private fun own(s: WorldState, x: Int, y: Int, empireId: Int) {
-        s.owner[Hexes.id(x, y, s.width)] = empireId.toByte()
+        s.owner[Hexes.id(x, y, s.width)] = empireId
     }
 
     /** The 7-hex disc around (x, y): the hex itself plus its real neighbours. */
@@ -87,7 +87,7 @@ class BattlePassTest {
 
     /** Paints every hex of the disc around (x, y) as [empireId]'s. */
     private fun ownDisc(s: WorldState, x: Int, y: Int, empireId: Int) {
-        disc(s, x, y).forEach { s.owner[it] = empireId.toByte() }
+        disc(s, x, y).forEach { s.owner[it] = empireId }
     }
 
     @Test fun `two armies facing each other across their own borders are not engaged`() {
@@ -569,7 +569,7 @@ class BattlePassTest {
         // Now the ground: with the defenders gone, the existing passes do the conquering.
         repeat(12) { TickPipeline.tick(s, emptyList(), t) }
         assertEquals(
-            1, s.owner[defenderHex].toInt(),
+            1, s.owner[defenderHex],
             "the hex the defender died on should end up the invader's"
         )
     }
@@ -584,7 +584,7 @@ class BattlePassTest {
                 for (id in s.empires.map { e -> e.id }.sorted()) events += r.empire(id).events
             }
             val snapshot = listOf(
-                s.owner.joinToString(","),
+                s.owner.toIntArray().joinToString(","),
                 s.control.joinToString(","),
                 s.armies.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.hex}:${it.strength}" },
                 s.garrisons.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.hex}:${it.strength}" }

@@ -30,7 +30,7 @@ object CityCapturePass {
         val held = HashMap<Int, Int>(s.cities.size)
         for (city in s.cities) {
             if (!city.discovered) continue
-            held[city.id] = s.owner[city.hex].toInt()
+            held[city.id] = s.owner[city.hex]
         }
         return held
     }
@@ -40,7 +40,7 @@ object CityCapturePass {
 
         for (city in s.cities) {
             val from = before[city.id] ?: continue // undiscovered when the tick began
-            val to = s.owner[city.hex].toInt()
+            val to = s.owner[city.hex]
             if (to == from) continue
 
             // One event object shared by every report, exactly as DiscoveryPass does it: it is
