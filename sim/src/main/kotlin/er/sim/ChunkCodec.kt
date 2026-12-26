@@ -4,27 +4,43 @@ object ChunkCodec {
     const val SIZE = 64
 
     /**
-     * Wire version of the chunk payload (round-8 spec §3). v1 was a 12-byte header and three bytes
-     * a hex; v2 adds a version word and the edge plane as a fourth.
+     * Wire versions of the chunk payload, written as the header's fourth word so that a client can
+     * refuse a layout it does not know instead of misreading it. v1 was a 12-byte header and three
+     * bytes a hex.
      *
-     * The word exists so a client older than this round can refuse politely rather than read
-     * terrain out of an edge byte — the client decodes BOTH for the deploy window, since a client
-     * refreshed before its server is still a client.
+     * v2 (round 8): terrain, owner, control, edges. One owner byte, so only worlds that [fitsV2].
+     * v3 (round 10): terrain, owner high byte, owner low byte, control, edges.
      */
-    const val VERSION = 2
+    private const val V2 = 2
+    private const val V3 = 3
+
+    /** The largest realm id v2's single owner byte can name. */
+    private const val V2_MAX_REALM_ID = 255
 
     fun chunksX(width: Int): Int = (width + SIZE - 1) / SIZE
     fun chunksY(height: Int): Int = (height + SIZE - 1) / SIZE
 
-    fun encode(s: WorldState, cx: Int, cy: Int): ByteArray {
-        val result = ByteArray(16 + SIZE * SIZE * 4)
+    /** Whether v2 can carry [s]: every realm id, eliminated realms included, fits one byte. */
+    fun fitsV2(s: WorldState): Boolean = s.empires.all { it.id <= V2_MAX_REALM_ID }
+
+    fun encodeV2(s: WorldState, cx: Int, cy: Int): ByteArray {
+        require(fitsV2(s)) { "chunk v2 cannot carry a realm id above $V2_MAX_REALM_ID" }
+        return encode(s, cx, cy, V2)
+    }
+
+    fun encodeV3(s: WorldState, cx: Int, cy: Int): ByteArray = encode(s, cx, cy, V3)
+
+    private fun encode(s: WorldState, cx: Int, cy: Int, version: Int): ByteArray {
+        val wideOwner = version >= V3
+        val bytesPerHex = if (wideOwner) 5 else 4
+        val result = ByteArray(16 + SIZE * SIZE * bytesPerHex)
 
         // Write header: cx, cy, tickLow, version (4 × Int32 BE)
         val tickLow = (s.tick and 0x7FFFFFFF).toInt()
         writeInt32BE(result, 0, cx)
         writeInt32BE(result, 4, cy)
         writeInt32BE(result, 8, tickLow)
-        writeInt32BE(result, 12, VERSION)
+        writeInt32BE(result, 12, version)
 
         // Write payload: for each hex in chunk, row-major
         var payloadIdx = 16
@@ -38,16 +54,15 @@ object ChunkCodec {
                     val id = Hexes.id(wx, wy, s.width)
                     val owner = s.owner[id]
                     result[payloadIdx++] = s.terrain[id]
+                    if (wideOwner) result[payloadIdx++] = (owner shr 8).toByte()
                     result[payloadIdx++] = owner.toByte()
                     result[payloadIdx++] = s.control[id]
                     result[payloadIdx++] = s.edges[id]
                 } else {
-                    // Outside world bounds - pad with WATER, 0, 0, and no edges: there is no hex
-                    // there to own one.
-                    result[payloadIdx++] = Terrain.WATER.toByte()
-                    result[payloadIdx++] = 0
-                    result[payloadIdx++] = 0
-                    result[payloadIdx++] = 0
+                    // Outside world bounds - pad with WATER and zeros (no owner, control or
+                    // edges): there is no hex there to own one.
+                    result[payloadIdx] = Terrain.WATER.toByte()
+                    payloadIdx += bytesPerHex
                 }
             }
         }
