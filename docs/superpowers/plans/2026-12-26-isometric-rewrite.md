@@ -12,24 +12,29 @@ individual units — delivered as four parts (desktop client, backend for
 game clients, web admin GUI, homepage) in a public, MIT-licensed
 repository.
 
-**Architecture:** The deterministic Kotlin `sim` and the Postgres-backed
-Ktor server stay; the server becomes a versioned game API plus an admin
-API and stops hosting a web client. A new native client renders the same
-hex world through a fixed-angle camera with zoom-banded level of detail.
-Admin GUI and homepage are two small web apps. The existing web client is
-frozen, kept as the behavioural reference until the new client reaches
-parity, then removed.
+**Architecture:** The deterministic Kotlin `sim` keeps its rules and the
+Postgres-backed Ktor server stays; the server becomes a versioned game API
+plus an admin API, and stops hosting the game client. A new native client
+renders the same hex world through a fixed-angle camera with zoom-banded
+level of detail. Admin GUI and homepage are two small web apps. The
+existing web client is frozen, kept as the behavioural reference until the
+new client reaches parity, then removed.
 
 **Tech Stack:** Kotlin + Ktor + PostgreSQL (kept). Desktop client:
 **recommended Godot 4, to be confirmed by the Phase 1 spike**. Admin GUI:
-TypeScript + Vite + Vitest + Playwright (the toolchain already here).
-Homepage: static site on GitHub Pages. CI and release builds: GitHub
-Actions.
+TypeScript + Vite + Vitest (the toolchain already here) plus a committed
+Playwright suite (new). Homepage: static site on GitHub Pages. CI and
+release builds: GitHub Actions.
 
 **Spec:** none yet. This document carries the design decisions until the
 phase specs exist; it amends the founding spec
 (`docs/superpowers/specs/2026-08-18-extra-reality-design.md`) where listed
 under *Founding-spec amendments*.
+
+*Reviewed 2026-12-26 against the code by an independent pass; the
+corrections are folded in. Statements about tools the project has not yet
+used (Godot, Electron, libGDX, platform signing) are from general
+knowledge and are marked as unverified where they matter.*
 
 ---
 
@@ -50,28 +55,29 @@ assumes.
 
 ## 2. Where the code stands
 
-Snapshot of `main` at `a36e6de` (last commit 2026-10-03). The hosted dev
-and production environments are switched off to save money, so there are
-no live players and no protocol-compatibility obligation during the
-rewrite.
+State of the code on 2026-12-26; the last feature work is from
+2026-10-03. The hosted dev and production environments are switched off
+to save money, so there are no live players and no
+protocol-compatibility obligation during the rewrite.
 
 | Part | Size | What it is | What the rewrite does to it |
 |---|---|---|---|
-| `sim/` | 3,300 lines main, 3,800 test | Pure Kotlin tick pipeline over flat arrays: `MapGen`, `Rivers`, nine passes, snapshot codec. Hex grid, odd-r rows. Forces are `Army(strength: Int)` and `Garrison(strength: Int)`. | **Kept unchanged.** The rewrite is about presentation and packaging, not rules. |
-| `server/` | 4,200 lines main, 5,000 test | Ktor: cookie-session auth, `/world/meta`, `/world/chunks/{cx}/{cy}` (64×64 binary), `/world/report/*`, `/orders`, `/respawn`, `/auth/*`, `/push/subscription`, WebSocket `/events` doorbell, bearer-gated `/admin/*` (status, accounts CRUD, world restart/regenerate), and static hosting of the built web client. | **Evolved in place** into `backend/`: versioned game API, token auth, admin API with real logins, version handshake, no static client. |
-| `client/` | 14,650 lines src, 25,000 test (about 1,575 tests) | Vite + PixiJS 8. Two render modes, far and near, switched at one zoom threshold. DOM UI (toolbar, panel, drawer, legend, log). Client-side order building, pathfinding, cost, ETA, danger, and the tick story (`ui/story.ts` 1,490 lines, `story.test.ts` 3,545 lines). PWA manifest, service worker, web push. | **Frozen now, removed at cutover.** Its tests are the written record of the UX rulings made over nine rounds; they are ported, not discarded (Phase 2). |
+| `sim/` | 3,300 lines main, 3,800 test (209 tests) | Pure Kotlin tick pipeline over flat arrays: `MapGen`, `Rivers`, nine passes, snapshot codec. Hex grid, odd-r rows. Forces are `Army(strength: Int)` and `Garrison(strength: Int)`. It moves armies along paths it is given; it contains **no pathfinder**. | **Rules unchanged.** Small additions only: a relief derivation and reference helpers for the fixtures of section 5. |
+| `server/` | 4,200 lines main incl. SQL and config, 5,000 test (199 tests) | Ktor: cookie-session auth, `/world/meta`, `/world/chunks/{cx}/{cy}` (64×64 binary), `/world/report/*`, `/orders`, `/me/respawn`, `/auth/*`, `/push/subscription`, `/healthz`, a WebSocket `/events` that sends each completed tick's whole report to every connection, bearer-gated `/admin/*` (status, accounts, world restart/regenerate), and static hosting of the built web client. Order cost is computed here, not in `sim`. | **Evolved in place** into `backend/`: versioned game API, token auth, per-empire reports, admin API with real logins, version handshake; hosts the admin GUI instead of the game client. |
+| `client/` | 14,650 lines src, 25,000 test (about 1,575 tests) | Vite + PixiJS 8. Two render modes, far and near, switched at 14 px per hex. DOM UI (toolbar, panel, drawer, legend, log). The only pathfinder (`pathfind.ts`), plus order building, cost, ETA, danger, and the tick story (`ui/story.ts` 1,490 lines, `story.test.ts` 3,545 lines). PWA manifest, service worker, web push. | **Frozen now, removed at cutover.** Its tests are the written record of the UX rulings made over nine rounds; they are ported, not discarded. |
 | `tools/dashboard` | small Node app | Agent-orchestration dashboard (dev only). | Untouched. Not the admin GUI. |
-| `deploy/`, `.railway/` | Dockerfile, compose, Railway IaC | One image: server + built web client. | Image loses the client stage; compose stays the local stack. Hosting is re-decided at cutover. |
-| CI | one scheduled workflow (now disabled) | There is **no test CI**: the only PR check was the Railway preview deploy. | Real CI on GitHub Actions (Phase 0). |
+| `deploy/`, `.railway/` | Dockerfile, compose, Railway IaC | One image: server + built web client. | The image swaps the game-client build stage for the admin GUI's; compose stays the local stack. Hosting is re-decided at cutover. |
+| CI | one scheduled workflow (disabled) | There is **no test CI**: the only PR check was the Railway preview deploy. No Playwright suite is committed; agents install it ad hoc for screenshot passes. | Real CI on GitHub Actions (Phase 0). |
 
-Three findings shape the plan:
+Four findings shape the plan:
 
-1. **The rules are duplicated in the client.** `client/src/pathfind.ts`,
-   `cost.ts`, `eta.ts` and `danger.ts` re-implement sim rules in
-   TypeScript, and `story.ts` turns report events into prose on the
-   client. A second client in a third language would triple that. The
-   backend must own what the game *says*, and shared fixtures must pin what
-   clients *compute*.
+1. **The client holds rules the backend does not.** The only pathfinder
+   is in TypeScript. `cost.ts`, `eta.ts` and `danger.ts` mirror the
+   server's order cost and the sim's movement and reach, and `story.ts`
+   turns report events into prose. A new client in another language would
+   re-implement all of it a second time, unpinned. The backend must own
+   what the game *reports*, and shared fixtures must pin what clients
+   *compute* (D10).
 2. **The agent workflow assumes a browser.** The screenshot pass and the
    playtester both drive the client with Playwright. A native client
    breaks both unless it ships its own automation hook from day one.
@@ -79,6 +85,11 @@ Three findings shape the plan:
    checking in a couple of times a day; a large share of the polish
    backlog is 320 px phone work. A desktop-only client removes that
    (decision D5).
+4. **Two things were safe only while the source was private.** Every
+   connection receives every empire's tick report, and the world seed
+   determines where the undiscovered cities are. With a documented public
+   API and public generation code, reports must be served per empire and
+   the seed must never leave the backend (section 5).
 
 ## 3. Decisions to confirm
 
@@ -87,32 +98,37 @@ Each is Georg's to overturn; the last column says what moves if he does.
 
 | # | Question | Default assumed here | If decided otherwise |
 |---|---|---|---|
-| D1 | What is an "individual unit"? The sim has only a strength number per army. | **Figures are presentation.** An army of strength *S* is drawn as a deterministic number of figures; selecting a figure selects its army. The sim is untouched. Real unit types stay Epic 5. | Unit types in the sim pull Epic 5 into the critical path: new orders, battle rules, snapshot version, and a balance round before any client work on units. |
+| D1 | What is an "individual unit"? The sim has only a strength number per army. | **Figures are presentation.** An army of strength *S* is drawn as a deterministic number of figures; selecting a figure selects its army. The sim's rules are untouched. Real unit types stay Epic 5. | Unit types in the sim pull Epic 5 into the critical path: new orders, battle rules, snapshot version, and a balance round before any client work on units. |
 | D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | A square/diamond grid rewrites `Hexes`, `Rivers`, `Corners`, `MapGen` and every snapshot. Not recommended. |
 | D3 | Client technology. | **Godot 4**, gated by the Phase 1 spike (section 4). | See section 4 for what each alternative keeps and costs. |
 | D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | Commissioned or hand-made art changes cost and schedule, not architecture. A 2D sprite look changes Phase 1's spike and Phase 5's asset pipeline. |
-| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as a mobile export of the same client (new epic), not as a second codebase. | Keeping a web client alive means maintaining two clients and keeps `client/` in every round's scope. |
-| D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to the homepage** (a small "notify me" page reusing `sw.js` and `Push.kt`); the desktop client adds OS notifications while running. Open inside this default: a page on GitHub Pages calls the backend from another origin as a logged-in player, which the cookie model does not allow today; the Phase 7 spec must settle that (token login on the page, or the backend serving that one page). | Dropping push removes `Push*.kt`, `sw.js` and the VAPID config; e-mail or a chat webhook would be new work. |
+| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | Keeping a web client alive means maintaining two clients and keeps `client/` in every round's scope. |
+| D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to a small web page**; the desktop client adds OS notifications while running. Two things are open inside this default and belong to the Phase 7 spec: the page must reach the backend as a logged-in player (today's cookies do not work across origins, so either a token login on the page or the backend serving that one page), and on an iPhone web push is, as far as is known, delivered only to a page installed on the Home Screen, which needs the manifest kept. It works only once a backend is hosted (Phase 8). | Dropping push removes `Push*.kt`, `sw.js`, the manifest and the VAPID config; e-mail or a chat webhook would be new work. |
 | D7 | Where does it run, and what may cost money? | **Nothing hosted is required until cutover.** Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. | An always-on dev world earlier restores the old playtester loop sooner, at a monthly cost. |
 | D8 | Public with full history, or a fresh repository? | **Decided by Georg, 2026-12-26: a fresh public repository with no history.** The private repository (`georglundesgaard/xr`) stays private as the record. Carried out the same day — section 8. | — |
-| D9 | Code signing for macOS and Windows. | **Ship unsigned to invited friends first**, with install notes; sign when the audience widens. | Signing needs a paid Apple Developer membership and a Windows certificate, and adds secrets to the release workflow. |
-| D10 | Who writes the player-facing text? | **The backend.** Story lines, threat sentences and blocked-order reasons are composed server-side and sent as text plus the structured facts behind them. | Client-side prose means porting `story.ts` to the client language and re-porting it for every future client. |
+| D9 | Code signing for macOS and Windows. | **No paid signing at first**: builds go to invited friends with install notes, and signing follows when the audience widens. Unverified and to be tested on a clean machine in Phase 7b: a Mac build needs at least an ad-hoc signature to run at all, and current macOS makes opening an un-notarized download a detour through System Settings. | Signing needs a paid Apple Developer membership and a Windows certificate, and adds secrets to the release workflow. |
+| D10 | Who writes the player-facing text, and who computes the planning aids? | **Split by what each needs.** The *tick story and log* are composed by the backend, per empire, when the tick commits, and stored. The *planning aids* — path, cost, ETA, danger along a route, threat at a destination, why a control is blocked — are computed in the client, because they follow the cursor and depend on the unsent draft of orders; a Kotlin reference implementation and golden fixtures pin them. | All text in the client means porting `story.ts` to the client language and re-porting it for every future client. All of it on the server means a round trip per hover with the draft queue in every request. |
+| D11 | What happens to contributions from outside? | **Open to read, closed to act on.** Anyone may open issues and PRs; agents never act on them (the trusted-authors rule), never run fork code, and Georg decides case by case whether to re-file something in his own words. | Actively inviting contributions needs a human review lane and CI that is safe for forks before the first one arrives. |
 
 ## 4. Client technology: three approaches
 
 Requirements the choice has to meet: native builds for three desktop
 operating systems; continuous zoom from the whole continent to one figure
-over a world of 175,000 hexes today and 1,000,000 by design; rich,
+over a world of 175,000 hexes (the last production world) up to
+1,000,000 (the design size, and the local stack's default); rich,
 animated detail at the near end; testable and screenshot-able by agents
 without a human at the keyboard; MIT-compatible.
 
+The cells below are from general knowledge of these tools, not from
+tests in this project.
+
 | | A. Game engine (Godot 4) | B. Web tech in a desktop shell (Electron + WebGL) | C. Kotlin/JVM (libGDX) |
 |---|---|---|---|
-| Reuses from today | Nothing in the client. Sim and server untouched. | The DOM UI, order logic and most of the existing tests; Playwright keeps working. Renderer is rewritten either way. | `sim` as a library inside the client: no duplicated path, cost or ETA rules, and an offline sandbox for free. |
-| Rendering toolkit | Scene system, GPU instancing, animation, shaders, particles, audio, asset import with LOD — built in. | Assembled from libraries; a lower ceiling and more code to own. | Low-level: scene management, LOD, animation blending are ours to write. |
-| Desktop packaging | Export templates for all three; small self-contained binaries. | Works, large bundles; a native-webview shell is smaller but uneven on Linux. | JVM bundled per platform; workable, heavier. |
-| Agent workflow | Text scene files and scripts; headless test runs. Screenshot pass and playtester need a new automation hook. | Unchanged. | Unit tests fine; screenshots need the same new hook as A. |
-| Later phone play (D5) | Same project exports to mobile. | Same code runs in a browser. | A second, different effort. |
+| Reuses from today | Nothing in the client. Sim and server untouched. | The DOM UI, order logic, pathfinder and most of the existing tests; Playwright keeps working. Renderer is rewritten either way. | `sim` as a library inside the client: movement, battle and economy rules are shared, and an offline sandbox comes cheaply. A pathfinder still has to be written and order cost moved out of `server/`. |
+| Rendering toolkit | An engine: scene system, GPU instancing, animation, shaders, particles, audio, asset import with LOD. | Assembled from libraries; more of the pipeline is ours to own. | A framework rather than an engine: 3D, instancing and animation exist, but no editor, scene system or LOD tooling. |
+| Desktop packaging | Export templates for all three systems. | Works; large bundles. | JVM bundled per platform; workable, heavier. |
+| Agent workflow | Text scene files and scripts. Unit tests need an add-on. Headless mode does not render, so capturing frames in CI needs a real or software GPU. Screenshot pass and playtester need a new automation hook. | Unchanged. | Unit tests fine; frames and automation need the same new hook as A. |
+| Later phone and browser play (D5) | Has mobile and web export targets; what they cost here is unknown. | Same code runs in a browser, phones included. | Has mobile targets; no browser path worth counting on. |
 | Main risk | A new language and toolchain for every agent; the browser-based verification habits must be rebuilt. | "Thick client" in name; richness at the unit level is the hardest thing to reach here. | Building an engine instead of a game. |
 
 **Recommendation: A.** R2–R4 are graphics requirements, and they are the
@@ -133,7 +149,7 @@ exists to replace it with one.
                  └──────────┬───────────┘        │  notify-me opt-in    │
        /api/v1  REST + WS   │                    └──────────┬───────────┘
        bearer token,        │                               │ /api/v1/push
-       version handshake    │                               │
+       version handshake    │                               │ (after Phase 8)
                  ┌──────────▼───────────────────────────────▼───────────┐
                  │  Backend  backend/                                   │
                  │  game API · narrative · order intake · tick scheduler│
@@ -141,7 +157,7 @@ exists to replace it with one.
                  └──────────┬───────────────────────────────┬───────────┘
                             │ in-process                    │ same origin
                  ┌──────────▼───────────┐        ┌──────────▼───────────┐
-                 │  sim/  (unchanged)   │        │  Admin GUI  admin/   │
+                 │  sim/ (rules as-is)  │        │  Admin GUI  admin/   │
                  └──────────┬───────────┘        │  served by backend   │
                  ┌──────────▼───────────┐        └──────────────────────┘
                  │  PostgreSQL          │
@@ -152,11 +168,11 @@ exists to replace it with one.
 
 | Directory | Contents | Gate |
 |---|---|---|
-| `sim/` | As today. | `./gradlew :sim:test` |
-| `backend/` | Today's `server/`, renamed. Game API, admin API, narrative, persistence. | `./gradlew :backend:test` |
-| `protocol/` | The contract: OpenAPI document for both APIs, the binary chunk format, and golden fixtures (requests, responses, chunks, paths with costs) generated by backend tests and consumed by client tests. | Fixture drift check in CI |
-| `game/` | The desktop client project. | Engine unit tests headless + scenario capture |
-| `admin/` | Web admin GUI. | `vitest run && tsc --noEmit && vite build` + Playwright |
+| `sim/` | As today, plus the small additions named below. | `./gradlew :sim:test` |
+| `backend/` | Today's `server/`, renamed. Game API, admin API, narrative, persistence; serves the admin GUI's static files. | `./gradlew :backend:test` |
+| `protocol/` | The contract: OpenAPI document for both APIs, the binary chunk format, and golden fixtures (requests, responses, chunks, routes with cost and arrival tick) generated by backend tests and consumed by client tests. | Fixture drift check in CI |
+| `game/` | The desktop client project. | Engine unit tests + scenario capture |
+| `admin/` | Web admin GUI. | `vitest run && tsc --noEmit && vite build` + a committed Playwright suite |
 | `site/` | Homepage. | Build + link check |
 | `client/` | Legacy web client, frozen. Deleted in Phase 8. | Today's client gate, only when touched |
 | `deploy/`, `tools/`, `docs/` | As today. | — |
@@ -164,51 +180,91 @@ exists to replace it with one.
 ### Backend for game clients
 
 - **Versioned surface.** Everything a game client calls lives under
-  `/api/v1`. The current unversioned routes stay until `client/` is
-  deleted, then go.
+  `/api/v1`. The current unversioned routes stay, untouched, until
+  `client/` is deleted, then go.
 - **Token auth.** `POST /api/v1/auth/login` returns an opaque bearer token
   backed by a server-side session row, revocable per device. Cookie
   sessions remain only for the admin GUI (same origin).
 - **Version handshake.** Clients send their version and protocol number;
   `GET /api/v1/meta` returns the minimum and latest client versions and the
-  download URL. Below the minimum, every call answers
-  `426 Upgrade Required`. A desktop client cannot be force-refreshed the
-  way a web page can, so this ships with the first API version.
-- **World data in layers.** Static per-world layers (terrain, river edges,
-  a visual elevation layer derived from the seed) are immutable and cached
-  for the life of the world. Dynamic layers (owner, control) change per
-  tick, as today. The WebSocket stays a doorbell.
+  download URL. Below the minimum, every call is refused with an explicit
+  "client too old" error (the status code is the Phase 2 spec's choice).
+  A desktop client cannot be force-refreshed the way a web page can, so
+  this ships with the first API version.
+- **World data in layers.** Static per-world layers — terrain, river
+  edges, and a relief layer — are immutable for the life of a world and
+  cached under a world-generation key. A regenerate must bump that key;
+  today's key is set once per database and regenerate leaves it alone,
+  which is safe only because chunk URLs carry the tick. Dynamic layers
+  (owner, control) change per tick, as today.
+- **Relief is derived by the backend.** `MapGen` computes an elevation
+  per hex and throws it away, and the final terrain no longer follows it
+  (ranges are laid afterwards, water has none). The relief layer is
+  therefore a function of the final terrain plus noise, added to `sim` as
+  a pure function and served as a static layer.
+- **The world seed stays in the backend.** With the generation code
+  public, the seed reveals every undiscovered city. No API returns it,
+  and anything a client derives for itself is keyed on a separate public
+  *visual seed*, never the world seed.
+- **Reports per empire.** `/api/v1` serves a report rendered for the
+  asking empire, and the WebSocket only announces that a tick has landed.
+  What a player may read about rivals is stated in the Phase 2 spec; the
+  map itself stays fully visible, as the founding spec rules.
 - **Narrative on the server (D10).** A `narrative` package turns
-  `ReportEvent`s into player-facing lines, and answers order previews
-  (blocked reasons, threat on arrival, upkeep). The cases in
-  `client/test/story.test.ts` and its neighbours are ported to Kotlin
-  first, as the failing tests.
-- **Client-computed rules are pinned.** Path preview has to follow the
-  cursor, so the client keeps a local pathfinder. `protocol/` carries
-  golden path-and-cost fixtures emitted by the sim's own `Traversal`; the
-  client's implementation must reproduce them. The backend stays
-  authoritative at order intake, as today.
+  `ReportEvent`s into the tick story and log. Three things follow from
+  how `story.ts` works today: it renders at view time from the current
+  roster, so the server must render at tick commit and store the text; it
+  must render once per empire; and its 3,545 lines of test cases are
+  built on client state and have to be rebuilt on `WorldState` as the
+  failing tests of the port. The package also takes over the
+  player-facing English the server already writes: intake rejections,
+  push lines, and the sim's movement notes.
+- **Planning aids in the client, pinned (D10).** Path, cost, ETA, route
+  danger, destination threat and blocked-control reasons are computed in
+  the client. Phase 2 adds what does not exist today: a reference
+  pathfinder in Kotlin, and fixtures that pin route cost, arrival tick,
+  danger and the blocked reasons with their wording. Arrival ticks come
+  from replaying the sim's own `MovementPass`. The fixtures pin cost and
+  arrival, not the exact hexes of a route, unless the tie-break is made
+  part of the contract.
+- **The backend stays the authority.** Intake validates ownership,
+  bounds, terrain, rivers, path length and cost; adjacency is enforced
+  when the tick moves the army. A client that computes wrongly is
+  refused, not believed.
 - **Admin API.** `/admin/api/v1`, authorised by an admin role on accounts.
-  The shared `ER_ADMIN_TOKEN` remains for scripts and the watchdog.
+  The shared `ER_ADMIN_TOKEN` routes under `/admin/*` remain for scripts
+  and the watchdog until Phase 8 moves them.
 
 ### Admin GUI
 
 A small TypeScript single-page app served by the backend at `/admin/`.
-Scope for its first version, all of which the API already supports or
-nearly so: server and tick status; accounts (create, disable, reset
-password, link to empire); world operations (restart, regenerate, with the
-confirmation the scripts have today); tick report browser; tuning in
-effect; minimum client version and announcement text. A read-only world
-map is a later addition, and a natural home for the legacy PixiJS far-mode
-renderer.
+
+| First-version feature | In the API today? |
+|---|---|
+| Server and tick status | Yes — `GET /admin/status`, `/healthz`. |
+| Accounts: list, create, disable, reset password, rename empire | Yes. |
+| World restart and regenerate, with the seed-and-backup confirmation the server enforces | Yes. |
+| Link an account to an existing empire | No — linking happens only inside create and respawn. |
+| Tick report browser | No — reports are player routes, and only the last 200 ticks are kept. |
+| Tuning in effect | No — players see 12 of the 35 tuning values; admins see nothing more. |
+| Minimum client version; an announcement shown to players | No — neither exists. |
+
+The four missing ones are Phase 2 work. A read-only world map is a later
+addition, and a natural home for the legacy PixiJS far-mode renderer.
 
 ### Homepage
 
 Static site: what the game is, screenshots and clips, downloads per
-platform (links to GitHub Releases), news (the existing
-`client/release-notes` feed moves here), credits and licenses, link to the
-repository, and the notification opt-in page (D6). Hosted on GitHub Pages
-from this repository.
+platform (links to GitHub Releases, from Phase 7b), news, credits and
+licenses, link to the repository, and the notification opt-in page (D6,
+from Phase 8). Hosted on GitHub Pages from this repository.
+
+News today is a directory of Markdown notes, `client/release-notes` (one
+note so far), bundled into the web client's News panel at build time. The
+site renders the same files. The directory moves out of `client/` only at
+cutover, because the frozen client's build and tests depend on it;
+whether the desktop client shows news itself or links to the site is the
+Phase 4 spec's call.
 
 ## 6. Rendering design
 
@@ -223,7 +279,7 @@ Neighbouring bands cross-fade.
 
 | Band | Pixels per hex | What you see |
 |---|---|---|
-| L0 Strategic | under 6 | The campaign map: the control field as flat colour, border ink, coastline, rivers and ranges as lines, capitals and cities as icons, armies as banners. Today's far mode, redrawn. |
+| L0 Strategic | under 6 | The campaign map: the control field as flat colour, border ink, coastline, rivers and ranges as lines, capitals and cities as icons, armies as banners. The job today's far mode does (below 14 px per hex), redrawn. |
 | L1 Regional | 6 – 24 | Relief: hills and ridges have height, forests are canopy masses, water has depth; cities are clusters; armies are a banner over a block. |
 | L2 Local | 24 – 96 | Individual trees, houses, walls, bridges, roads at passes; armies are formations of simple figures; garrisons are towers with a wall. |
 | L3 Unit | over 96 | Individual animated figures with equipment and empire heraldry, camp details, banners; a figure can be selected and names its army. |
@@ -233,30 +289,33 @@ Neighbouring bands cross-fade.
 1. *The blanket stays the heart.* The control field is readable in every
    band. Epic 13's rule carries over unchanged: territory darkens terrain,
    identity lives in the border ink.
-2. *Everything visual is derived, nothing is stored.* Elevation, tree
-   positions, building layouts and figure placement are deterministic
-   functions of world seed, hex index, terrain and, for figures, army id
-   and strength. Two players looking at the same hex see the same hex.
-   The sim gains no presentational state.
+2. *Everything visual is derived, nothing is stored.* Relief comes from
+   the backend as a static layer. Tree positions, building layouts and
+   figure placement are deterministic functions of the public visual
+   seed, hex index, terrain and, for figures, army id and strength. Two
+   players looking at the same hex see the same hex. The sim gains no
+   presentational state, and the world seed is never an input on the
+   client.
 3. *Figures are honest.* The number of figures is a fixed function of
    strength, so a bigger army looks bigger and a halved army visibly
    thins.
 4. *Streaming, not loading screens.* Geometry is built per 64×64 chunk,
    the unit the backend already serves, and discarded when off screen.
 
-**Budgets (to be confirmed or replaced by the spike).** 60 fps at 1080p
-on a laptop with integrated graphics at 175,000 hexes; 30 fps at
+**Budgets (guesses for the spike to confirm or replace).** 60 fps at
+1080p on a laptop with integrated graphics at 175,000 hexes; 30 fps at
 1,000,000; no frame over 100 ms when crossing a band; cold start under
 5 s; under 1.5 GB of memory.
 
 ## 7. Phases
 
 ```
-Phase 0  Public-ready + freeze ──────────────┐
-Phase 1  Client technology spike ──┐         │
-                                   ▼         ▼
+Phase 0  Launch follow-up + freeze ──(0.5: Actions on)──┐
+                                                        ▼
+Phase 1  Client technology spike ──┐
+                                   ▼
 Phase 2  Restructure + game API ───┬──► Phase 6  Admin GUI
-                                   │    Phase 7a Homepage (any time after 0)
+                                   │    Phase 7a Homepage
                                    ▼
 Phase 3  Client foundation: world + LOD
                                    ▼
@@ -264,29 +323,34 @@ Phase 4  Gameplay parity ──────────┬──► Phase 7b Rel
                                    ▼
 Phase 5  Rich detail + unit zoom
                                    ▼
-Phase 8  Cutover
+Phase 8  Cutover   (needs 5, 6 and 7b)
 ```
 
-Phases 0 and 1 are independent of each other and can run at once. Phases
-6 and 7a are side lanes for a second implementer. Each phase is one or
-two rounds of the size this repository has run before (eight tasks or
-so); round numbering continues from round 10.
+The spike needs one thing from Phase 0: Actions switched on (task 0.5),
+for its two CI criteria. Phases 6 and 7a are side lanes for a second
+implementer once Phase 2 has created their directories.
 
-### Phase 0 — Public-ready and freeze
+Sizes are not estimated here; each phase's own plan does that. For
+scale: Phases 0, 1, 6 and 7 look like a round each of the size this
+project has run before. Phases 2 to 5 do not — Phase 4 alone re-creates
+what the web client took nine rounds and a long polish backlog to reach
+— and should be expected to take several rounds each.
 
-Outcome: the repository can be made public without regret, has real CI,
-and the legacy client is formally frozen.
+### Phase 0 — Launch follow-up and freeze
+
+The repository went public on 2026-12-26 (section 8). What remains makes
+it a place to work in: real CI, contributor documents, the freeze.
 
 | Task | Deliverable |
 |---|---|
-| 0.1 License and notices | `LICENSE` (MIT) — **done with this plan**. Add a third-party notice for assets (the game-icons.net SVGs are CC BY 3.0 and are not relicensed by MIT), `license` fields in the package manifests, and a README that states today's truth (not "Live") and the new layout. |
-| 0.2 History scan | **Done 2026-12-26.** gitleaks over every commit on every ref, and over the text of all 1,084 issues and PRs and their 2,084 comments. Two findings, both the same throwaway push key pair in `PushTest.kt`, confirmed not to be the pair either hosted environment uses. Nothing to rotate. Repeat it on the day of the flip for whatever has landed since. |
+| 0.1 License and notices | `LICENSE` (MIT) — **done**. README says the game is paused — **done**. Still to do: a third-party notice for assets (the game-icons.net SVGs are CC BY 3.0 and are not relicensed by MIT), `license` fields in the package manifests, and the new layout in the README. |
+| 0.2 Secret scan | **Done 2026-12-26**, on the private history and tracker before the decision for a fresh repository, and on the published tree: clean, one throwaway test key pair in `PushTest.kt` aside, confirmed not to be the pair either hosted environment used. |
 | 0.3 Disclosure review | **Decided 2026-12-26 (D8): fresh repository.** |
-| 0.4 Agent protocol for a public repo | Author-trust rule — **in `agent-protocol.md` since 2026-12-26** ("Trusted authors"); still to do: repeat it in each role prompt, and the repository settings of section 8.3. |
-| 0.5 CI | GitHub Actions: sim and backend tests, legacy client gate, required on `main`. No secrets in PR workflows. |
-| 0.6 Contributor documents | `CONTRIBUTING.md` (how the round workflow works, that outside PRs are welcome but agents will not act on them unprompted), `SECURITY.md`. |
-| 0.7 Freeze and triage | `client/` marked frozen in `CLAUDE.md`; backlog triaged per section 10. |
-| 0.8 Go public | The fresh-repository procedure of section 8, on Georg's word. |
+| 0.4 Agent protocol for a public repo | Trusted-authors rule in `agent-protocol.md` and repository settings — **done** (8.3 step 4). Still to do: repeat the rule in each role prompt. |
+| 0.5 CI | GitHub Actions switched on under the conditions of 8.3 step 7: sim and backend tests, legacy client gate, required on `main`; no secrets in PR workflows; approval required for outside contributors. |
+| 0.6 Contributor documents | `CONTRIBUTING.md` stating D11, and `SECURITY.md`. |
+| 0.7 Freeze and backlog | `client/` marked frozen in `CLAUDE.md`; the surviving backlog re-filed per section 10. |
+| 0.8 Go public | **Done 2026-12-26.** |
 
 ### Phase 1 — Client technology spike
 
@@ -294,7 +358,9 @@ Throwaway code on a branch, no review process, time-boxed to one round.
 Candidate A first; candidate B only if A fails a criterion.
 
 Exit criteria, all measured against a real world served by the local
-backend through today's chunk endpoint:
+backend through today's chunk endpoint. That endpoint carries no relief,
+so the spike computes a stand-in from terrain class; the real layer is
+Phase 2's.
 
 1. Continuous zoom from the whole continent to one figure, through all
    four bands, within the budgets in section 6.
@@ -302,11 +368,14 @@ backend through today's chunk endpoint:
    captured frames.
 3. An army shows as figures at L3, the count follows strength, and
    clicking a figure selects the army.
-4. One unit test runs headless in CI.
-5. One scripted scenario produces the same frames twice.
+4. One unit test runs in CI without a display.
+5. One scripted scenario produces frames in CI, and it is known how
+   stable they are from run to run and machine to machine. (Whether they
+   can be identical is a finding, not an assumption.)
 6. A script outside the client can click a hex and read back what is
    selected (the playtester's future hands and eyes).
-7. CI produces a runnable build for each of the three operating systems.
+7. CI produces a runnable build for each of the three operating systems,
+   and each has been started once on a clean machine.
 8. Three real assets from the proposed art sources are in the scene, so
    the look is judged on evidence.
 
@@ -319,17 +388,19 @@ approach. The spike code is not merged.
 - Rename `server/` → `backend/`; create `protocol/`, `game/`, `admin/`,
   `site/` with their gates; update `CLAUDE.md`, the Dockerfile and
   compose.
-- `/api/v1` with token auth, the version handshake, layered world data
-  and the elevation layer.
-- Port the narrative: story, danger, blocked reasons and order preview
-  move to Kotlin, test cases first. The legacy client is switched to
-  consume the server's text, which proves the port against its existing
-  tests before the TypeScript is deleted.
-- Golden fixtures in `protocol/` for chunks, meta, reports and paths.
-- Admin API v1 with admin roles.
+- `/api/v1` with token auth, the version handshake, per-empire reports,
+  layered world data with the generation key bumped on regenerate, the
+  relief layer, and the visual seed.
+- Port the narrative to Kotlin, test cases first. The ported cases are
+  the proof of the port. The legacy client is frozen and keeps its own
+  `story.ts` on the unversioned routes until it is deleted.
+- The reference pathfinder and the golden fixtures in `protocol/` for
+  chunks, meta, reports, routes, danger and blocked reasons.
+- Admin API v1 with admin roles and the four additions of section 5.
 
 Exit: a client that knows nothing but `protocol/` can log in, load the
-world, preview and submit every order type, and read a tick's story.
+world, submit every order type, and read its own tick story; and a test
+client that implements the planning aids passes the fixtures.
 
 ### Phase 3 — Client foundation
 
@@ -339,18 +410,20 @@ ink; rivers, bridges, ranges and passes; cities, capitals, garrisons and
 armies as placeholder models; the automation bridge and scenario capture
 as first-class features.
 
-Exit: you can log in, fly over the live world at every zoom, and watch a
-tick land.
+Exit: you can log in, fly over a world on the local stack at every zoom,
+and watch a tick land.
 
 ### Phase 4 — Gameplay parity
 
-Selection; all six order types with path preview, cost, ETA and threat;
-the order queue and confirmation; tick report, log and story; empire
-panel and scoreboard; legend and help; the tutorial; respawn; password
-change; news; keyboard play. The parity checklist is written from the
-legacy client's test names, so nothing ruled on before is silently lost.
+Selection; all six order types with the planning aids (path preview,
+cost, ETA, danger, threat, blocked reasons) passing the fixtures; the
+order queue and confirmation; tick report, log and story; empire panel
+and scoreboard; legend and help; the tutorial; respawn; password change;
+news; keyboard play. The parity checklist is written from the legacy
+client's test names, so nothing ruled on before is silently lost.
 
-Exit: a full war can be played without opening the legacy client.
+Exit: a full war can be played on the local stack without opening the
+legacy client.
 
 ### Phase 5 — Rich detail and unit zoom
 
@@ -363,24 +436,28 @@ Exit: R2, R3 and R4 are true on screen, within the measured budgets.
 
 ### Phase 6 — Admin GUI
 
-After Phase 2. Scope as in section 5. Verified with Playwright against the
-local stack.
+After Phase 2. Scope as in section 5. Verified with its Playwright suite
+against the local stack.
 
 ### Phase 7 — Homepage and distribution
 
-7a (any time after Phase 0): the site, on GitHub Pages. 7b (after
-Phase 4): tagged release workflow that builds the three clients, attaches
-them to a GitHub Release, and updates the site's download links; in-client
-"update available" prompt driven by the handshake; signing per D9.
+7a (after Phase 2 has created `site/`): the site, on GitHub Pages,
+without downloads or the opt-in page at first. 7b (after Phase 4): tagged
+release workflow that builds the three clients, attaches them to a GitHub
+Release, and updates the site's download links; in-client "update
+available" prompt driven by the handshake; signing per D9, with the
+install notes tested on a clean machine per system.
 
 ### Phase 8 — Cutover
 
-Choose hosting (D7); deploy backend and admin; generate a fresh world;
-run a playtest round on the new client; delete `client/`, the static-file
-route, the unversioned API and the PWA manifest (the service worker has
-moved to `site/` under D6, or is deleted with the rest if D6 drops push); close superseded issues;
-rewrite the README and `CLAUDE.md`; re-enable the watchdog against the new
-health endpoint.
+Choose hosting (D7); deploy backend and admin; generate a fresh world
+from a new, random seed; switch on the notification opt-in page (D6);
+run a playtest round on the new client; delete `client/`, the game's
+static-file route, the unversioned API and the token-only `/admin/*`
+routes once the watchdog uses the new ones; move `release-notes` to the
+site; keep the manifest and service worker with the opt-in page, or
+delete them if D6 drops push; rewrite the README and `CLAUDE.md`;
+re-enable the watchdog against the new health endpoint.
 
 ## 8. Going public: a fresh repository
 
@@ -399,33 +476,35 @@ metadata is published.
 | Issue, PR and review history | Not published. |
 | Screenshot evidence in the private screenshots repository | Not published; the new repository gets a public one when its first UI PR needs it. |
 | Secrets in history | No history to carry them. The published tree is scanned on its own (clean on 2026-12-26, one throwaway test key pair aside). |
-| Seeded test logins written out in documents | **Still to fix** — they are in the tree (8.2, S1). |
-| Agents reading strangers' text | **Still applies** — the trusted-authors rule is in `agent-protocol.md`; the role prompts and repository settings follow in 8.3. |
-| References to the old tracker | **Still there** — about 2,700 `#NNN` references in 173 files point at issues nobody outside can read (8.2, S4). |
+| Seeded test logins written out in documents | **Fixed** before publishing (8.2, S1). |
+| Agents reading strangers' text | **Still applies** — the trusted-authors rule is in `agent-protocol.md` and the repository settings are in place; the role prompts still have to repeat the rule (8.3). |
+| References to the old tracker | **Still there** — about 2,700 `#NNN` references in 173 files point at issues nobody outside can read; `docs/HISTORY.md` says how to read them (8.2, S4). |
 
-### 8.2 Changes to the tree before it is published
+### 8.2 Changes to the tree before it was published
 
 Made as ordinary commits in the private repository first, so they were
 reviewed as a diff and the private `main` and the public first commit
 are the same tree.
 
-- **S1 Seeded logins.** The literal test passwords leave
+- **S1 Seeded logins.** The literal test passwords left
   `deploy/README.md`, `deploy/docker-compose.yml`, `agent-protocol.md`,
   the playtester spec and the usage text in `Main.kt`, replaced by a
-  placeholder form; the test fixtures are changed with them so the old
-  values appear nowhere in the tree. From here on a
-  hosted environment takes its seeded users from a secret, never from a
-  value that is written down in the repository.
-- **S2 Repository name.** The 24 references to `georglundesgaard/xr`
-  become the new name; the 7 references to the screenshots repository
-  point at its public successor.
-- **S3 Hostnames.** The five Railway hostnames leave the tree: the
-  watchdog reads its target from a repository variable, and the agent
-  documents say "the dev world" without an address.
+  placeholder form; the test fixtures were changed with them so the old
+  values appear nowhere in the tree. From here on a hosted environment
+  takes its seeded users from a secret, never from a value that is
+  written down in the repository.
+- **S2 Repository name.** Of 26 references to `georglundesgaard/xr`, 24
+  became the new name and two stay on purpose, in this section; links
+  into the private tracker became plain text; the 7 references to the
+  screenshots repository name its public successor, which does not exist
+  yet.
+- **S3 Hostnames.** The two Railway hostnames (five mentions) left the
+  tree: the watchdog reads its target from a repository variable, and the
+  agent documents say "the dev world" without an address.
 - **S4 Old issue numbers.** Left as they are, with one note in the
   README and a `docs/HISTORY.md`: numbers up to #1084 refer to the
   private development tracker. A mechanical rewrite to a prefixed form is
-  possible later but is not worth delaying the launch for, and has to
+  possible later but was not worth delaying the launch for, and has to
   avoid the hex colours that look the same.
 - **S5 Role identities.** The role e-mail aliases and SSH alias names in
   `CLAUDE.md` and the agent documents stay; they were made to be visible.
@@ -447,8 +526,8 @@ Steps 1–6 were carried out on 2026-12-26.
    token read-only; labels recreated; wiki off. After the flip: ruleset
    `protect-main` (no deletion, no force-push), secret scanning and push
    protection on.
-5. **Done.** Verified without credentials: MIT, one commit, one branch,
-   no issues.
+5. **Done.** Verified without credentials at the moment of the flip: MIT,
+   one root commit, one branch, no issues.
 6. **Done.** Public.
 7. Still to do:
    - **Fresh clones only.** A clone of the private repository carries its
@@ -471,7 +550,8 @@ Steps 1–6 were carried out on 2026-12-26.
    - `.railway/railway.ts` already names the public repository, which has
      no `production` branch. Do not run `railway config apply` before
      Phase 8.
-   - Archive the private repository.
+   - Archive the private repository on GitHub. Its `CLAUDE.md` and
+     `agent-loop` skill already say it is archived; GitHub does not yet.
 
 The name `extra-reality` matches the Gradle root project. `xr` was not
 reused: that would have meant renaming the private repository first,
@@ -483,7 +563,7 @@ at the public one.
 | Today | After |
 |---|---|
 | One client gate (`vitest`, `tsc`, `vite build`). | One gate per part (section 5 table); a PR runs the gates of the parts it touches. |
-| Screenshot pass with Playwright on UI PRs. | **Game:** scenario capture — the client runs a named scripted scenario and writes frames. **Admin and site:** Playwright, unchanged. The rule itself is unchanged: UI changes ship with frames. |
+| Screenshot pass on UI PRs, with Playwright installed ad hoc by the agent. | **Game:** scenario capture — the client runs a named scripted scenario and writes frames; where that can run (a CI runner with a GPU or software renderer, or only a developer machine) is a Phase 1 finding. **Admin and site:** Playwright, now as a committed suite. The rule itself is unchanged: UI changes ship with frames. |
 | Playtester drives a browser against the dev world. | Playtester drives the client through the automation bridge against a local stack, until there is a hosted world again. |
 | Railway preview deploy is the only PR check. | GitHub Actions is the check. Previews return, if at all, in Phase 8. |
 | `r<round>-task-<n>-<slug>` branches, verdict comments, coordinator merges. | Unchanged. |
@@ -495,19 +575,23 @@ reviewer and playtester roles go blind.
 
 ## 10. What happens to the open backlog
 
-Proposed triage, for Georg to apply in task 0.7.
+The 33 open issues and one open PR live in the private tracker, which is
+archived. Nothing is closed or kept open there; the question is what is
+written anew in the public repository. Proposed, for Georg to confirm in
+task 0.7:
 
-| Fate | Issues |
+| In the public repository | From the private tracker |
 |---|---|
-| **Superseded by the rewrite** — web-client layout work with no successor. Close when the freeze is declared. | #986 and PR #996, #1040, #950, #833, #733, #1027 |
-| **Carried forward as requirements** for the new client; close and reference from the Phase 4 spec. | #907 (find things in the log), #1036 (show what a disband saves), #674 (move several armies as one), #872 (warning before an attack arrives), #1045 (the push opt-in explains a private window; moves with the opt-in under D6, superseded if D6 drops push) |
-| **Independent of the client** — sim and balance. Stay open; schedulable at any time. | #946 (sieges stall; still needs a FrontPass ruling), #769, #463, #1031, #300, #305 |
-| **Read and close.** | Playtest reports #1080–#1083 |
-| **Epics.** | #641 and #781 close: their open calibration questions are overtaken by the new renderer. #2–#11 stay as ideas. |
+| **Not carried over** — web-client layout work that dies with the web client. | #986 and PR #996, #1040, #950, #833, #733 |
+| **Open questions carried into the Phase 2 narrative spec.** Both are about what the game says, which moves to the backend. | #769 (the siege countdown's wording when the defender outweighs the besieger; same root as #946), #1027 (when a blocked-reason sentence is shown) |
+| **Open questions carried into the Phase 4 spec.** All were still drafts, so they arrive as questions, not as settled requirements. | #907 (finding things in the log), #1036 (showing what a disband saves), #674 (moving several armies as one), #872 (warning before an attack arrives — needs server work and a ruling, since rivals' paths are private), #1045 (explaining why notifications cannot be enabled in a private window; goes with the opt-in page under D6) |
+| **Re-filed as open issues** — rules and server, independent of which client exists. | #946 (sieges stall; needs a ruling on FrontPass), #463 (garrison supply balance), #1031 (spawn placement ignores armies; server), #300 (what a losing player does), #305 (an auto-frontier order: a seventh order type, so it touches the client too), and one new issue for the balance questions left open in #641 (city income, discovery pace, bridge spacing) |
+| **Not carried over.** | Playtest reports #1080–#1083; #781 and the rendering questions of #641, overtaken by the new renderer |
+| **Future epics.** | #2–#11 are already listed in the founding spec's *Future directions* and the epics table; re-file them as issues only when one is picked up |
 
 ## Founding-spec amendments
 
-To be written into the founding spec when Phase 0 lands, each marked with
+To be written into the founding spec as part of Phase 0, each marked with
 this plan's date:
 
 - *Core decisions → Platform:* desktop client for Windows, Linux and
@@ -515,11 +599,14 @@ this plan's date:
 - *Architecture and Repository shape:* four deliverables; `server/`
   becomes `backend/`; `protocol/` is the contract.
 - *API and protocol:* versioned API, bearer tokens, version handshake,
-  layered world data; the server no longer hosts a client.
+  layered world data, per-empire reports, the WebSocket as a true
+  doorbell; the server no longer hosts the game client.
 - *Graphics and art assets:* imported CC0 and CC BY models are allowed
   for props and figures; terrain remains generated from world data; the
   "near-pixel aesthetic" survives as the L0 band, not as the whole game.
-- *Out of scope for v1:* "native apps" is removed from the list.
+- *Out of scope for v1:* the line "native mobile apps (mobile browser
+  support is in scope)" turns around — mobile browsers leave scope, and
+  native mobile stays out until an export epic takes it up.
 
 ## Risks
 
@@ -528,26 +615,33 @@ this plan's date:
    look is locked on real assets in Phase 1; Phase 5 builds from
    consistent kits; Georg reviews frames, as he does today.
 2. **Verification goes blind.** If scenario capture and the automation
-   bridge slip, reviewers approve on green tests alone, which has missed
-   visible bugs here before. Mitigation: both are exit criteria, not
-   follow-ups.
-3. **Rulings are lost in the port.** Some 1,575 client tests encode decisions
-   nobody remembers individually. Mitigation: tests are ported before
-   code, and the parity checklist is generated from test names.
-4. **Rules drift between sim and client.** Mitigation: golden fixtures;
-   the backend validates every order regardless.
-5. **A long rewrite with no players.** Nothing ships until Phase 4.
-   Mitigation: Phase 3 ends in something Georg can open and fly over;
-   richness comes after parity, not before.
+   bridge slip — or turn out not to run in CI at all — reviewers approve
+   on green tests alone, which has missed visible bugs here before.
+   Mitigation: both are exit criteria of the spike, not follow-ups.
+3. **Rulings are lost in the port.** Some 1,575 client tests encode
+   decisions nobody remembers individually, and their fixtures cannot be
+   reused as they are. Mitigation: tests are ported before code, and the
+   parity checklist is generated from test names.
+4. **Rules drift between backend and client.** Mitigation: golden
+   fixtures from a Kotlin reference; the backend refuses what it does not
+   agree with.
+5. **A long rewrite with no players.** Nothing is playable before Phase 4
+   and nothing is hosted before Phase 8. Mitigation: Phase 3 ends in
+   something Georg can open and fly over; richness comes after parity,
+   not before.
 6. **A public repository with autonomous agents.** Covered in 8.1 and
    8.3; no role loop starts on the public repository before the prompts
    carry the rule.
-7. **Phone check-ins disappear** until a mobile export exists (D5). This
-   changes how the game is played, not just where.
+7. **Phone check-ins disappear** until an export for phones exists (D5).
+   This changes how the game is played, not just where.
+8. **The seed and the reports.** Publishing the code turned two
+   conveniences into leaks (section 2, finding 4). Mitigation: both are
+   closed in Phase 2, before anything is hosted again.
 
 ## Next steps
 
-1. Georg reads section 3 and overturns any default he disagrees with.
-2. Phase 0 and Phase 1 each get a spec and a plan; their task issues are
-   created under a new milestone per round.
+1. Georg confirms or overturns the defaults in section 3 and the triage
+   in section 10.
+2. Phase 0's remaining tasks and Phase 1 each get a spec and a plan;
+   their task issues are created under a new milestone per round.
 3. Epic 14's GitHub issue is opened when the first of those plans lands.

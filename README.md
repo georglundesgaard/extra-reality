@@ -124,11 +124,12 @@ already-ignored paths; neither command touches the gates above.
 
 ## Where it stands
 
-A full multi-week war among friends on a persistent, invite-only server.
-The game is live: battles resolve, the UI shows the war, the tick log
-narrates it, and the watchdog keeps an eye on the server. From here the
-work is what the war teaches — playtest feedback triaged into rounds, and
-the long backlog of epics beyond V1.
+The first version did what it set out to do: a multi-week war among
+friends on a persistent, invite-only server, where battles resolve, the
+UI shows the war and the tick log narrates it. That server is switched
+off for now. From here the work is the rewrite described in the
+[master plan](docs/superpowers/plans/2026-12-26-isometric-rewrite.md),
+and after it the long backlog of epics beyond V1.
 
 ## History
 
