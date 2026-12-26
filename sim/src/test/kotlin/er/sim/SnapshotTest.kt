@@ -171,6 +171,105 @@ class SnapshotTest {
         assertEquals(4, b.empire(12)?.colorIndex)
     }
 
+    // --- Round 10: hex ownership in two bytes --------------------------------------------------
+
+    @Test fun `a v6 snapshot round-trips owners beyond one byte`() {
+        val s = sample()
+        val ids = intArrayOf(0, 1, 200, 257, 40_000, 65_535)
+        for (id in ids) if (id != 0) s.empires += Empire(id, "R$id", capitalHex = 0, treasury = 0)
+        for (h in ids.indices) { s.owner[h] = ids[h]; s.control[h] = if (ids[h] == 0) 0 else 50 }
+        assertEquals(s.owner, Snapshot.decode(Snapshot.encode(s)).owner)
+    }
+
+    @Test fun `a v5 snapshot decodes with its owners widened and unsigned`() {
+        val s = sample().also { it.empires += Empire(200, "R200", 0, 0); it.owner[0] = 200; it.control[0] = 50 }
+        assertEquals(200, Snapshot.decode(encodeV5(s)).owner[0])
+    }
+
+    @Test fun `the snapshot version is 6`() = assertEquals(6, Snapshot.VERSION)
+
+    /** The v5 layout: the encoder's own body as it was before v6, one byte per owner. */
+    private fun encodeV5(s: WorldState): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                // Header
+                dos.writeInt(5)
+                dos.writeInt(s.width)
+                dos.writeInt(s.height)
+                dos.writeLong(s.tick)
+                dos.writeLong(s.seed)
+                dos.writeInt(s.nextEntityId)
+
+                // Arrays
+                dos.write(s.terrain)
+                dos.write(legacyOwnerBytes(s))
+                dos.write(s.control)
+
+                // Empires
+                dos.writeInt(s.empires.size)
+                for (empire in s.empires) {
+                    dos.writeInt(empire.id)
+                    dos.writeUTF(empire.name)
+                    dos.writeInt(empire.capitalHex)
+                    dos.writeInt(empire.treasury)
+                    dos.writeBoolean(empire.eliminated)
+                }
+
+                // Armies
+                dos.writeInt(s.armies.size)
+                for (army in s.armies) {
+                    dos.writeInt(army.id)
+                    dos.writeInt(army.empireId)
+                    dos.writeInt(army.hex)
+                    dos.writeInt(army.strength)
+                    dos.writeInt(army.path.size)
+                    for (hex in army.path) {
+                        dos.writeInt(hex)
+                    }
+                }
+
+                // Garrisons
+                dos.writeInt(s.garrisons.size)
+                for (garrison in s.garrisons) {
+                    dos.writeInt(garrison.id)
+                    dos.writeInt(garrison.empireId)
+                    dos.writeInt(garrison.hex)
+                    dos.writeInt(garrison.strength)
+                }
+
+                // Cities (v2). -1 stands for a null discoverer/tick: the stream is fixed-width
+                // per field, so an absent value needs a value rather than an absent field.
+                dos.writeInt(s.cities.size)
+                for (city in s.cities) {
+                    dos.writeInt(city.id)
+                    dos.writeUTF(city.name)
+                    dos.writeInt(city.hex)
+                    dos.writeBoolean(city.discovered)
+                    dos.writeInt(city.discoveredBy ?: -1)
+                    dos.writeLong(city.discoveredTick ?: -1L)
+                }
+
+                // The edge plane (v3): one byte per hex, the three edges that hex owns.
+                dos.write(s.edges)
+
+                // News the world still owes (v4, issue #774): the ids of empires placed since the
+                // last tick, which nobody has been told about yet. Appended last, so a v3 reader
+                // that stopped after the edges is exactly what a v3 world is — one whose empires
+                // have all long since been seen.
+                val unannounced = s.empires.filter { !it.announced }
+                dos.writeInt(unannounced.size)
+                for (empire in unannounced) dos.writeInt(empire.id)
+
+                // Each empire's stored color (v5, issue #949), in the empire block's own order.
+                // Appended last, like the news block: a v4 reader stops before it, and a v4 world
+                // decodes every empire with the `id % 8` color it already had.
+                for (empire in s.empires) dos.writeInt(empire.colorIndex)
+            }
+        }
+        return buffer.toByteArray()
+    }
+
     /** The v4 layout, written by hand: v3 plus the news block, no colors. */
     private fun encodeV4(s: WorldState): ByteArray {
         val v3 = java.util.zip.GZIPInputStream(encodeV3(s).inputStream()).readBytes()

@@ -13,8 +13,10 @@ object Snapshot {
      * rollout ruling is "new worlds only — existing snapshots load unchanged": a world written
      * before this round has no city block at all, and reading past its garrisons would fail on
      * every stored tick rather than on none.
+     *
+     * v6 widens the owner plane, in place, from one byte per hex to two (round 10).
      */
-    const val VERSION = 5
+    const val VERSION = 6
     /** The oldest layout this codec can still read. */
     const val MIN_VERSION = 1
 
@@ -32,7 +34,7 @@ object Snapshot {
 
                 // Arrays
                 dos.write(s.terrain)
-                dos.write(ByteArray(s.size) { h -> val realmId = s.owner[h]; realmId.toByte() })
+                dos.write(ownerBytes(s.owner))
                 dos.write(s.control)
 
                 // Empires
@@ -115,10 +117,7 @@ object Snapshot {
                 // Arrays
                 val terrain = ByteArray(width * height)
                 dis.readFully(terrain)
-                val ownerBytes = ByteArray(width * height)
-                dis.readFully(ownerBytes)
-                val owner = OwnerPlane(width * height)
-                for (h in ownerBytes.indices) owner[h] = ownerBytes[h].toInt() and 0xFF
+                val owner = readOwners(dis, version, width * height)
                 val control = ByteArray(width * height)
                 dis.readFully(control)
 
@@ -206,5 +205,33 @@ object Snapshot {
                 )
             }
         }
+    }
+
+    /** The v6 owner plane: two bytes per hex, big-endian and unsigned. */
+    private fun ownerBytes(owner: OwnerPlane): ByteArray {
+        val bytes = ByteArray(owner.size * 2)
+        for (h in 0 until owner.size) {
+            val realmId = owner[h]
+            bytes[2 * h] = (realmId ushr 8).toByte()
+            bytes[2 * h + 1] = realmId.toByte()
+        }
+        return bytes
+    }
+
+    /** Versions 1 to 5 stored one unsigned byte per hex, where v6 stores two. */
+    private fun readOwners(dis: DataInputStream, version: Int, size: Int): OwnerPlane {
+        val owner = OwnerPlane(size)
+        if (version >= 6) {
+            val bytes = ByteArray(size * 2)
+            dis.readFully(bytes)
+            for (h in 0 until size) {
+                owner[h] = ((bytes[2 * h].toInt() and 0xFF) shl 8) or (bytes[2 * h + 1].toInt() and 0xFF)
+            }
+        } else {
+            val bytes = ByteArray(size)
+            dis.readFully(bytes)
+            for (h in 0 until size) owner[h] = bytes[h].toInt() and 0xFF
+        }
+        return owner
     }
 }
