@@ -666,6 +666,35 @@ class WorldRoutesTest {
         }
     }
 
+    /** Round 10: 257 is 1 under an 8-bit mask, so a narrow count gives realm 1 the other's land. */
+    @Test fun `meta counts land and cities apart for two realms 256 ids apart`() = testApplication {
+        val deps = testDeps()
+        seedEmpire(deps)
+        val s = deps.world.state
+        val realm1Area = (0 until s.size).count { s.owner[it] == 1 }
+        val realm257Area = realm1Area + 3
+        val land = (0 until s.size)
+            .filter { s.owner[it] == 0 && s.terrain[it].toInt() != Terrain.WATER }
+            .take(realm257Area)
+        for (h in land) s.owner[h] = 257
+        s.empires += Empire(id = 257, name = "Farland", capitalHex = land.first(), treasury = 0)
+        s.cities.clear()
+        s.cities += City(1, "Karsk", hex = land.last(), discovered = true, discoveredBy = 257, discoveredTick = 4L)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "wr-crowded-meta-user", empireId = 1)
+
+        val resp = client.get("/world/meta")
+        assertEquals(HttpStatusCode.OK, resp.status)
+        val meta = Json.parseToJsonElement(resp.bodyAsText()).jsonObject
+        val counts = meta.getValue("empires").jsonArray.map { it.jsonObject }.map { e ->
+            listOf("id", "area", "cities").map { e.getValue(it).jsonPrimitive.int }
+        }
+        assertEquals(listOf(listOf(1, realm1Area, 0), listOf(257, realm257Area, 1)), counts, "id, area, cities")
+        val city = meta.getValue("cities").jsonArray.single().jsonObject
+        assertEquals(257, city.getValue("ownerEmpireId").jsonPrimitive.int)
+    }
+
     @Test fun `a world generated before this round reports no cities rather than nothing`() = testApplication {
         // Georg's rollout ruling: existing snapshots load unchanged, so a running world with no
         // cities has to answer with empty collections — a client that branches on "is the field

@@ -188,9 +188,9 @@ class SpawnTest {
         assertFailsWith<IllegalStateException> { Spawn.spawnEmpire(s, tuning, "Nobody") }
     }
 
-    @Test fun `throws when all 127 empire ids are exhausted`() {
+    @Test fun `throws when every empire id is used`() {
         val s = WorldState.empty(5, 5, 1)
-        for (id in 1..127) {
+        for (id in 1..OwnerPlane.MAX_ID) {
             s.empires += Empire(id, "Stub$id", capitalHex = 0, treasury = 0)
         }
 
@@ -199,6 +199,31 @@ class SpawnTest {
             e.message.orEmpty().contains("exhaust", ignoreCase = true),
             "expected an id-exhaustion message, got: ${e.message}",
         )
+    }
+
+    /** A generated world whose ids 1..[lastUsed] all belong to dead realms with no capital. */
+    private fun worldWithIdsUsedUpTo(lastUsed: Int): WorldState {
+        val s = MapGen.generate(42L, 200, 140)
+        for (id in 1..lastUsed) {
+            s.empires += Empire(id, "Stub$id", capitalHex = Empire.NO_CAPITAL, treasury = 0, eliminated = true)
+        }
+        return s
+    }
+
+    /** Round 10: 128 is the first id a signed byte reads back negative. */
+    @Test fun `the 128th realm of a world owns the land it is given`() {
+        val s = worldWithIdsUsedUpTo(127)
+        val realm = Spawn.spawnEmpire(s, tuning, "Realm128")
+        assertEquals(128, realm.id)
+        assertEquals(128, s.owner[realm.capitalHex])
+    }
+
+    /** Round 10: 256 is the first id a truncated byte writes as nobody. */
+    @Test fun `the 256th realm of a world owns the land it is given`() {
+        val s = worldWithIdsUsedUpTo(255)
+        val realm = Spawn.spawnEmpire(s, tuning, "Realm256")
+        assertEquals(256, realm.id)
+        assertEquals(256, s.owner[realm.capitalHex])
     }
 
     /** A handcrafted world: a solid continent on the left, open water, and a small island —

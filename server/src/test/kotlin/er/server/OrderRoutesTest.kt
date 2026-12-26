@@ -117,6 +117,37 @@ class OrderRoutesTest {
         assertEquals(JsonArray(emptyList()), Json.parseToJsonElement(client.get("/orders").bodyAsText()))
     }
 
+    /** Round 10: 257 is 1 under an 8-bit mask, so a narrow check would let realm 1 build here. */
+    @Test fun `realm 257 may garrison its own hex and realm 1 may not`() = testApplication {
+        val deps = testDeps()
+        cleanOrders(deps)
+        seedEmpire(deps)
+        val s = deps.world.state
+        val hex = (0 until s.size).first { s.owner[it] == 0 && s.terrain[it].toInt() != Terrain.WATER }
+        s.owner[hex] = 257
+        s.empires += Empire(id = 257, name = "Farland", capitalHex = hex, treasury = 1000)
+        application { module(deps) }
+        val body = """[{"type":"garrison","hex":$hex,"strength":10}]"""
+
+        val owner = createClient { install(HttpCookies) }
+        loginAs(owner, deps, "orders-realm-257", empireId = 257)
+        val accepted = owner.post("/orders") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.OK, accepted.status, accepted.bodyAsText())
+        assertEquals(Json.parseToJsonElement(body), Json.parseToJsonElement(owner.get("/orders").bodyAsText()))
+
+        val other = createClient { install(HttpCookies) }
+        loginAs(other, deps, "orders-realm-1", empireId = 1)
+        val refused = other.post("/orders") {
+            contentType(ContentType.Application.Json)
+            setBody(body)
+        }
+        assertEquals(HttpStatusCode.UnprocessableEntity, refused.status)
+        assertEquals(listOf("hex $hex not yours"), errorReasons(refused))
+    }
+
     @Test fun `recruit costing more than treasury is rejected`() = testApplication {
         val deps = testDeps()
         cleanOrders(deps)
