@@ -224,10 +224,13 @@ object TickTiming {
     }
 }
 
-/** Per-empire hex counts for every one-byte owner id in one pass over [WorldState.owner]. */
+/** A zeroed counter per empire, indexed by empire id, so sized by the largest; 0 is nobody. */
+private fun perEmpireCounts(s: WorldState): IntArray = IntArray((s.empires.maxOfOrNull { it.id } ?: 0) + 1)
+
+/** Hex counts indexed by empire id, in one pass over [WorldState.owner]. */
 private fun areaByOwner(s: WorldState): IntArray {
-    val counts = IntArray(256)
-    for (h in 0 until s.size) counts[s.owner[h] and 0xFF]++
+    val counts = perEmpireCounts(s)
+    for (h in 0 until s.size) counts[s.owner[h]]++
     return counts
 }
 
@@ -249,11 +252,11 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 id = c.id,
                 name = c.name,
                 hex = c.hex,
-                ownerEmpireId = s.owner[c.hex] and 0xFF,
+                ownerEmpireId = s.owner[c.hex],
                 discoveredTick = c.discoveredTick ?: 0L,
             )
         }
-        val citiesHeld = IntArray(256)
+        val citiesHeld = perEmpireCounts(s)
         for (c in cities) citiesHeld[c.ownerEmpireId]++
 
         val empires = s.empires.map { e ->
@@ -262,9 +265,9 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 name = e.name,
                 eliminated = e.eliminated,
                 capitalHex = e.capitalHex,
-                area = areas[e.id and 0xFF],
+                area = areas[e.id],
                 color = EMPIRE_PALETTE[Math.floorMod(e.colorIndex, EMPIRE_PALETTE.size)],
-                cities = citiesHeld[e.id and 0xFF],
+                cities = citiesHeld[e.id],
             )
         }
 
