@@ -30,7 +30,9 @@ release builds: GitHub Actions.
 **Spec:** none for the rewrite itself yet; this document carries the
 design decisions until the phase specs exist. The living world (D12–D23)
 has its design in
-`docs/superpowers/specs/2026-12-26-living-world-ai-rulers-design.md`.
+`docs/superpowers/specs/2026-12-26-living-world-ai-rulers-design.md`,
+and Phase 1b (D24–D30) in
+`docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`.
 This document amends the founding spec
 (`docs/superpowers/specs/2026-08-18-extra-reality-design.md`) where listed
 under *Founding-spec amendments*.
@@ -137,6 +139,22 @@ and what each phase spec must settle; this table is the index.
 | D22 | A regency ends after 90 days (adjustable); the realm becomes an ordinary AI realm. A player can abdicate, with the same effect. | 2, 2b |
 | D23 | The rulers start on Claude Opus 5.6 with 20 realms; adjusted later if needed. | 2b |
 
+### Decisions on unit types and supply (Georg, 2026-12-26)
+
+Made in the Phase 1b brainstorm. The design is in
+`docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
+(Epic 5); this table is the index.
+
+| # | Ruling | Lands in |
+|---|---|---|
+| D24 | Unit types are roles on the map — pace, fighting, reach over land — not counters between types. | 1b |
+| D25 | Three types: infantry, cavalry and siege troops. | 1b, 5 |
+| D26 | Armies can be split and merged in the field, by two new orders. | 1b, 4 |
+| D27 | Supply is a connection and a stock: full while the army is joined to the capital through its realm's land, draining when cut off. The capital is the only source; garrisons hold the land along a line. | 1b |
+| D28 | A cut-off army lasts two days (sixteen ticks), then loses a tenth each tick. | 1b |
+| D29 | An army at the front is supplied: connected land within eight hexes is enough. | 1b |
+| D30 | An army that marches faster than it claims land lives on its stock; no trail of land follows it. | 1b, 1c |
+
 ## 4. Client technology: three approaches
 
 Requirements the choice has to meet: native builds for three desktop
@@ -209,8 +227,10 @@ measurement, and may still overturn it.
 
 - **Versioned surface.** Everything a game client calls lives under
   `/api/v1`. The current unversioned routes stay until `client/` is
-  deleted, then go; whether they keep serving the frozen client once
-  unit types land is Phase 1b's question.
+  deleted, then go. Until then they keep serving the frozen client on
+  a compatibility default: what it recruits is infantry, it sees an
+  army's size as its strength, and it works only for a world whose
+  realm ids fit one byte.
 - **Token auth.** `POST /api/v1/auth/login` returns an opaque bearer token
   backed by a server-side session row, revocable per device. Cookie
   sessions remain only for the admin GUI (same origin).
@@ -448,44 +468,39 @@ approach. The spike code is not merged.
 
 ### Phase 1b — Unit types and supply in the sim (Epic 5)
 
-Georg's ruling D1: unit types are real, and they come before the client
-work on units. **An army holds a count per unit type.** This phase is
-Epic 5 with its own brainstorm → spec → plan; the ruling fixes the shape
-of the model, and the spec has to settle the rest:
+Designed 2026-12-26:
+`docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
+(rulings D24–D30). In short:
 
-- Which types, and what each trades. The founding spec's sketch is the
-  starting point: infantry (slow, strong pressure), cavalry (fast, wide
-  emission, weak pressure), scouts.
-- How strength, speed, emission and pressure derive from a composition,
-  and how battle and attrition losses fall across the types.
-- Cost and upkeep per type; how recruiting and reinforcing name a type;
-  whether armies can be split and merged by type.
-- Whether garrisons get types, or stay as they are (the founding spec
-  sketches fortress upgrades as a separate idea).
-- The snapshot codec version and the report events that carry
-  composition.
-- **Supply (D14).** Armies have supplies they can run out of: an army
-  cut off from its own land weakens, and supply lines can be attacked
-  and must be protected. The spec settles where supply comes from and
-  how it reaches an army, how fast a cut-off army weakens, and whether
-  supplies can be captured.
-- **Hex ownership widens from one byte to two.** Today the real limit is
-  127 realms over a world's whole life (ids are never reused, and almost
-  every pass reads the owner as a signed byte). A campaign without end
-  with up to 100 AI realms passes that within weeks. Every pass that
-  compares an owner is touched, so it rides with this phase's snapshot
-  bump and lands before `/api/v1` fixes the chunk format.
-- What happens to the frozen web client: either it keeps running on a
-  compatibility default (everything it recruits is the base type, and it
-  shows totals), or it stops being a runnable reference here.
+- **Three unit types as roles** (D24, D25): infantry wins battles,
+  cavalry is fast, claims land widely and cuts supply lines, siege
+  troops are slow and break garrisons. An army holds a count per type
+  (D1); pace is that of its slowest type, and fighting, reach and
+  pressure are sums over its types. Garrisons stay untyped.
+- **Eight orders, up from six** (D26): recruiting and reinforcing name
+  counts per type, and armies can be split and merged in the field.
+- **Supply** (D14, D27–D30): an army is supplied while land joined to
+  its capital lies within eight hexes of it. Cut off, a sixteen-tick
+  stock drains, and then the army shrinks by a tenth a tick. The capital
+  is the only source. An army that sprints ahead of the land it claims
+  is on its stock.
+- **Hex ownership widens from one byte to two**, which lifts the limit
+  of 127 realms over a world's life to 65,535. Snapshot version 6.
+- **The frozen web client keeps running** as a developer reference on a
+  compatibility default, for worlds whose realm ids fit one byte.
+- A world of pure infantry plays exactly as today once unit types land;
+  supply then changes it on purpose.
 
 Balance is the hard part, and there are no players and no client to
-playtest with until Phase 4. The rules are therefore pinned by scripted
-wars in sim tests, and the tuning values stay open for a playtest round
-after parity.
+playtest with until Phase 4. The rules are pinned by eleven scripted
+wars in sim tests that assert orderings, not exact numbers, and every
+tuning value is a starting value for a playtest round after parity.
 
-Exit: the sim and order intake carry composition end to end, the scripted
-wars pass, and the spec says what `/api/v1` must expose.
+Three rounds: ownership, unit types, supply.
+
+Exit: the sim and order intake carry composition and supply end to end,
+the scripted wars pass, and `/api/v1` can be specified from section 9 of
+the design.
 
 ### Phase 1c — Steward (Epic 15)
 
@@ -581,7 +596,7 @@ and watch a tick land.
 
 ### Phase 4 — Gameplay parity
 
-Selection; every order type (the six of today as Phase 1b leaves them)
+Selection; every order type (eight after Phase 1b, with splitting and merging)
 with the planning aids (path preview,
 cost, ETA, danger, threat, blocked reasons) passing the fixtures; the
 order queue and confirmation; tick report, log and story; empire panel
@@ -774,7 +789,9 @@ To be written into the founding spec as part of Phase 0, each marked with
 this plan's date:
 
 - *Core decisions → Forces:* armies gain a composition by unit type
-  (D1); "Unit types & doctrine" leaves *Future directions*.
+  (D1): infantry, cavalry and siege troops, as roles and not as counters
+  (D24, D25); "Unit types & doctrine" leaves *Future directions*, where
+  scouts and fortress upgrades stay.
 - *Core decisions → Platform:* desktop client for Windows, Linux and
   macOS replaces the browser client; mobile browsers leave scope (D5).
 - *Architecture and Repository shape:* four deliverables; `server/`
@@ -793,7 +810,7 @@ this plan's date:
   link (D12, D18, D20).
 - *Rules:* "no diplomacy mechanics in v1 — diplomacy happens outside the
   game" becomes letters inside the game, still without mechanics (D15);
-  armies gain supply (D14).
+  armies gain supply (D14, D27–D30).
 - *Accounts:* "username + password, no registration or email flows"
   becomes sign-up by invitation link, and an e-mail address that the
   player adds and verifies to be notified and to reset a password
@@ -852,9 +869,9 @@ this plan's date:
 
 ## Next steps
 
-1. Phase 0's remaining tasks, Phase 1 (the spike) and Phase 1b (unit
-   types and supply) each get a brainstorm, a spec and a plan; their task issues are
-   created under a new milestone per round.
+1. Phase 1b has its design; its implementation plan is next. Phase 0's
+   remaining tasks and Phase 1 (the spike) each get a brainstorm, a spec
+   and a plan. Task issues are created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
    Phase 4 specs.

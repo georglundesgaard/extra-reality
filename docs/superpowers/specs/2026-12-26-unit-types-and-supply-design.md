@@ -78,6 +78,8 @@ Numbered on from the master plan's D23.
 | D26 | **Armies can be split and merged in the field**, by two new orders. |
 | D27 | **Supply is a connection and a stock.** An army's stock stays full while the army stands on its realm's land and that land connects to the capital. Cut off, the stock drains each tick; empty, the army weakens each tick; reconnected, it fills again. **The capital is the only source.** Garrisons hold the land along a line; they do not produce supplies. |
 | D28 | **A cut-off army lasts two days.** The stock is sixteen ticks at the default eight ticks a day; after that the army loses a tenth each tick. Starting values. |
+| D29 | **An army at the front is supplied.** An army is connected when connected land of its realm lies within eight hexes of it, even if the hex under it is not yet its own. This refines D27's "stands on its realm's land". |
+| D30 | **An army that marches faster than it claims land lives on its stock.** No trail of claimed land follows a marching army. |
 
 Approved as proposed, in the same conversation: a mixed army moves at
 the pace of its slowest type; fighting and control are the sum of what
@@ -115,16 +117,9 @@ ruled on and can overturn.
     round rewrites the existing scenarios that supply changes, and there
     is no switch that turns supply off.
 
-### Proposed, awaiting Georg
-
-Two points where D27's wording meets the land rules as they are. Both
-decide what "cut off" means in practice.
-
-1. **An army at the front is supplied** when connected land of its realm
-   lies within eight hexes, even if the hex under it is not yet its own
-   (section 6.2).
-2. **An army that marches faster than it claims land lives on its
-   stock** (section 6.4).
+D29 and D30 were ruled after an independent review of this document
+against the code showed two places where D27's wording met the land
+rules as they are. Sections 6.2 and 6.4 give the reasoning.
 
 ## 4. Approaches
 
@@ -296,10 +291,9 @@ its **supply reach** of the hex it stands on: eight hexes, a tuning
 value, counted as plain hex distance. Standing on connected land is the
 case of distance zero.
 
-**The reach is proposed, awaiting Georg.** D27 as worded says the army
-stands on its own land. Read literally, that makes every attack a
-sprint on the stock, because an army does not own the ground it attacks
-across. An army entering land an enemy holds firmly claims nothing on
+**Why a reach (D29).** D27 as first worded said the army stands on its
+own land. Read literally, that makes every attack a sprint on the
+stock, because an army does not own the ground it attacks across. An army entering land an enemy holds firmly claims nothing on
 arrival: a hundred infantry standing still on undefended land at
 control 200 take the hex under them after four ticks and open a path
 eight hexes long only after fifteen, and beside a garrison of their own
@@ -354,7 +348,7 @@ This is about land nobody holds, or holds weakly. On land an enemy
 holds firmly the army claims little or nothing on arrival, and the
 supply reach of section 6.2 is what decides.
 
-**Proposed: this is the rule, not a flaw in it.** The stock is two
+**This is the rule, not a flaw in it (D30).** The stock is two
 things at once — the time a player has to answer a cut, and the distance
 an army can sprint ahead of the land it secures. A fast advance spends
 stock; a consolidating advance keeps it; a deep campaign needs garrisons
@@ -363,19 +357,13 @@ when it raids and must come home or be joined by slower troops. It is
 the tension the land rule was written for — you cannot hold what you
 sprint across — applied to armies.
 
-**The alternative** is that an army lays a trail of claimed land along
-the path it walks, so the line follows it automatically and only an
-enemy or decay can break it. That is friendlier and removes the
-distinction between racing and advancing; it also lets a single fast
-army draw long thin claims across the map, which the land rules have so
-far avoided.
-
-The alternative would need rules of its own — how wide the trail is,
-how strongly it is held, and whether it takes land from an enemy — and
-it changes the land in every existing scenario with a moving army, so
-it also ends parity for unit types.
-
-Whichever is ruled, a scripted test pins it (section 11).
+**The alternative, not chosen,** was that an army lays a trail of
+claimed land along the path it walks, so the line follows it
+automatically and only an enemy or decay can break it. That is
+friendlier and removes the distinction between racing and advancing. It
+also lets a single fast army draw long thin claims across the map, needs
+rules of its own for how wide and how strongly held the trail is, and
+changes the land in every existing scenario with a moving army.
 
 How easily a line can be cut is the first thing the scripted wars will
 show. Land an army claimed in passing is thinly held, and thinnest
@@ -538,11 +526,10 @@ Each runs twice and must give the same war.
    enough back that no connected land is left within its reach. The
    besieger's stock drains for sixteen ticks, then it shrinks; a relief
    that retakes the strip restores it and the stock refills.
-7. **The front and the sprint.** As Georg rules on sections 6.2 and
-   6.4: an army besieging at the edge of its realm stays supplied and
-   one deep behind the lines does not; an army crossing unowned land at
-   full pace is cut off and one advancing at a consolidating pace is
-   not.
+7. **The front and the sprint** (D29, D30). An army besieging at the
+   edge of its realm stays supplied and one deep behind the lines does
+   not; an army crossing unowned land at full pace is cut off and one
+   advancing at a consolidating pace is not.
 8. **The long line.** A line running beyond anchor reach breaks from
    decay alone without a garrison, and holds with one.
 9. **The fallen capital.** A realm that loses its capital with armies
