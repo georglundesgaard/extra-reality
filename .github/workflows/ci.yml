@@ -1,0 +1,64 @@
+# CI (master plan Phase 0, task 0.5).
+#
+# The gates every PR has to pass, run on GitHub instead of on whoever opened it. Two jobs, one
+# per part of the tree that has a gate today: the Kotlin side (sim + server; the server tests
+# start Postgres through Testcontainers, which the hosted runner's Docker serves) and the frozen
+# web client.
+#
+# This repository is public, so the workflow is written for an untrusted reader: `pull_request`
+# only (never `pull_request_target`), a read-only token, no secrets, and only GitHub's own
+# actions. A fork's PR does not run at all until Georg approves it (repository setting).
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: sim and server tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # JDK 21 is what deploy/Dockerfile builds the server with; the Gradle version comes from
+      # the wrapper.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Sim and server tests
+        run: ./gradlew :sim:test :server:test --no-daemon
+
+  client:
+    name: legacy client gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: client
+    steps:
+      - uses: actions/checkout@v4
+
+      # Node 22 is what deploy/Dockerfile builds the client with.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - run: npm ci
+      - run: npx vitest run
+      - run: npx tsc --noEmit
+      - run: npx vite build

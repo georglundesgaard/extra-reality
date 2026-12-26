@@ -22,6 +22,7 @@ publish history that was deliberately left out.
 - Client gate (run after every change): `cd client && npx vitest run && npx tsc --noEmit && npx vite build`
 - Server/sim tests: `./gradlew :server:test :sim:test` (Docker required; Colima needs `TESTCONTAINERS_RYUK_DISABLED=true`, already set in the build)
 - Local dev stack recipe: `deploy/README.md` → "Dev loop"
+- CI (`.github/workflows/ci.yml`) runs both gates on every PR and on `main`; a PR merges only with CI green at its head
 - Mutation testing (diagnostic, not a gate, on demand): `./gradlew :sim:pitest` and `cd client && npm run mutate` — see README's "Mutation testing"
 
 ## How this repo is developed
@@ -55,6 +56,8 @@ eligibility. Ready-made `/loop` prompts per role:
 **Starting a role:** type `/agent-loop <role>` (or say "run agent loop:
 <role>") in that clone's session — the `agent-loop` project skill loads
 the role's canonical prompt and cadence and starts the loop.
+A round can also be run from one session with the roles as sub-agents —
+see the protocol's "Running a round with sub-agents".
 
 Conventions: TDD everywhere; UI changes get a screenshot pass (green
 tests have missed visible bugs before) whose frames are pushed to

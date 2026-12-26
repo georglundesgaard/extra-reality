@@ -1,6 +1,6 @@
 # Production watchdog (round-6 Task 485).
 #
-# Every 30 minutes: probe production deterministically, and on failure upsert ONE alert issue
+# Manual only for now (see `on:` below). When scheduled, every 30 minutes: probe production deterministically, and on failure upsert ONE alert issue
 # labeled `production-alert` + `needs-human`. No agent polls a healthy server; agents only
 # diagnose once an alert exists.
 #
@@ -9,11 +9,10 @@
 name: production-watchdog
 
 on:
-  schedule:
-    # Twice an hour, off the :00/:30 marks so this does not queue behind everyone else's cron.
-    # (2026-09-07: GitHub skipped the first four slots after the merge that added this file, and
-    # disable/enable did not help; a push touching this file is how a schedule gets re-registered.)
-    - cron: "7,37 * * * *"
+  # No schedule while nothing is hosted (2026-12-26): the worlds are switched off, XR_BASE_URL is
+  # unset, and a scheduled run would file an alert every half hour. Phase 8 of the rewrite puts
+  # the schedule back — it was `cron: "7,37 * * * *"`, twice an hour off the :00/:30 marks. A push
+  # touching this file is how GitHub registers a schedule again (2026-09-07).
   workflow_dispatch:
     inputs:
       base_url:

@@ -214,6 +214,10 @@ and merges what no longer needs a human.
 2. Its latest verdict comment is **Approve** AND the sha in that
    comment's header equals the PR's current head sha.
 3. Label `approved` is present and `needs-human` is absent.
+4. CI is green at the PR's current head sha: both jobs of the `ci`
+   workflow, `sim and server tests` and `legacy client gate` (Phase 0
+   task 0.5, 2026-12-26). CI repeats the gates on GitHub's machine; it
+   does not replace the reviewer's own run or judgment.
 
 **Merge mechanics** (stacked-PR pattern; see the round-1 incident): for
 each eligible PR in stack order — retarget to `main`
@@ -296,6 +300,28 @@ driving a browser (Playwright against the real client).
    reseed (the reseed is Georg's).
 7. Never: write code, set labels beyond `feedback`/`needs-human`, review
    PRs, merge, or file anything labeled `task`.
+
+## Running a round with sub-agents (Georg, 2026-12-26)
+
+A round may be run from one session that dispatches the roles as
+sub-agents, instead of as loops in separate sessions. GitHub stays the
+record: the same issues, claim comments, PRs, verdict comments, labels
+and merge rules as above. What differs:
+
+- **A fresh clone per role.** Each role sub-agent works in its own
+  fresh clone of this repository, checked and bound to its role
+  identity as the `agent-loop` skill's steps 3 and 4 do (root commit,
+  origin, name, e-mail, push alias). Never a worktree or a copy of
+  another clone, and never a clone of the private predecessor.
+- **One task at a time:** an implementer, then a fresh reviewer, then
+  the merge, then the next task. The reviewer is given the PR number,
+  the plan and this protocol — not the implementer's account of its own
+  work — and runs the gates itself.
+- **The dispatching session is the coordinator.** What a sub-agent
+  reports back to the session is not a verdict. Before merging, the
+  session reads the PR and applies the merge eligibility rules to what
+  is on GitHub.
+- A task assigned to Georg stays Georg's.
 
 ## Georg (human)
 

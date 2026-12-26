@@ -83,7 +83,7 @@ and [`CLAUDE.md`](CLAUDE.md).
 | `client/` | Vite + PixiJS map client (TypeScript, WebGL) |
 | `deploy/` | Dockerfile + compose stack, production promotion and watchdog runbooks — see [`deploy/README.md`](deploy/README.md) |
 | `.railway/` | Railway infrastructure as code for the `dev` and `production` environments |
-| `.github/workflows/` | The production watchdog (scheduled health + tick-freshness probe) |
+| `.github/workflows/` | CI (sim and server tests, the web client's gate) and the production watchdog (health + tick-freshness probe; manual only while nothing is hosted) |
 | `tools/` | Agent-orchestration dashboard (dev only) and the watchdog probe script |
 | `docs/superpowers/` | Design specs, implementation plans, and the agent workflow docs |
 | `.claude/` | The `agent-loop` skill and the `review-deep` multi-agent PR review workflow |
