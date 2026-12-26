@@ -123,7 +123,7 @@ class OwnerPlane(val size: Int) {
 
 The storage is private and is the implementer's choice.
 
-- [ ] **Step 1: Write the failing test** — `OwnerPlaneTest`:
+- [x] **Step 1: Write the failing test** — `OwnerPlaneTest`:
 
 ```kotlin
 @Test fun `a hex holds any realm id from nobody to the ceiling`() {
@@ -146,9 +146,9 @@ The storage is private and is the implementer's choice.
 }
 ```
 
-- [ ] **Step 2: Run it** — `./gradlew :sim:test --tests '*OwnerPlaneTest*'`.
+- [x] **Step 2: Run it** — `./gradlew :sim:test --tests '*OwnerPlaneTest*'`.
   Expected: does not compile, `OwnerPlane` unresolved.
-- [ ] **Step 3: Implement `OwnerPlane`; change `WorldState.owner` to it**
+- [x] **Step 3: Implement `OwnerPlane`; change `WorldState.owner` to it**
   (constructor and `WorldState.empty`). Bring every main and test call
   site into accessor form. Writes lose `.toByte()`; reads lose
   `.toInt()`. **Leave every `and 0xFF` and every `IntArray(256)` where it
@@ -156,11 +156,11 @@ The storage is private and is the implementer's choice.
   `ChunkCodec` narrow each owner to one byte on write, and `Snapshot`
   widens each byte as unsigned on read, so neither format changes in
   this task.
-- [ ] **Step 4: Run the gate.** Expected: all green, the new tests
+- [x] **Step 4: Run the gate.** Expected: all green, the new tests
   included. Then
   `grep -rnE "owner\[[^]]*\]\.to(Int|Byte)\(\)" sim/src server/src` —
   expected: no output.
-- [ ] **Step 5: Commit** — `refactor(sim): hex ownership behind OwnerPlane`.
+- [x] **Step 5: Commit** — `refactor(sim): hex ownership behind OwnerPlane`.
 
 The PR description states the parity claim: which existing test files
 changed, and that each change is one of the forms in "Test edits".
@@ -192,7 +192,7 @@ fun capitalOf(s: WorldState, realmId: Int): Int
 Why these ids: 200 is misread by a signed byte, 257 collides with 1
 under an 8-bit mask, 40,000 is misread by a signed 16-bit value.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 @Test fun `each realm is paid for its own land and nobody else's`() {
@@ -215,19 +215,19 @@ under an 8-bit mask, 40,000 is misread by a signed 16-bit value.
 }
 ```
 
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :sim:test --tests '*CrowdedWorldTest*'`. Expected: the
   income test fails with `ArrayIndexOutOfBoundsException` at index 257;
   the at-home test fails its first assertion; the twenty-tick test fails
   with the same exception.
-- [ ] **Step 3: Make them pass.** Size `IncomePass`'s income array and
+- [x] **Step 3: Make them pass.** Size `IncomePass`'s income array and
   `FrontPass`'s enemy sums as `IntArray(largest realm id in s.empires + 1)`;
   delete `MAX_EMPIRES`. Remove `and 0xFF` from the two owner reads in
   `BattlePass`.
-- [ ] **Step 4: Run the gate.** Expected: all green. Then
+- [x] **Step 4: Run the gate.** Expected: all green. Then
   `grep -rnE "IntArray\(256\)|MAX_EMPIRES" sim/src/main` — expected: no
   output.
-- [ ] **Step 5: Commit** — `fix(sim): per-realm sums no longer assume 256 realms`.
+- [x] **Step 5: Commit** — `fix(sim): per-realm sums no longer assume 256 realms`.
 
 ### Task 3: Snapshot version 6
 
@@ -241,7 +241,7 @@ under an 8-bit mask, 40,000 is misread by a signed 16-bit value.
   had. Nothing else in the layout changes. Versions 1 to 5 read one
   unsigned byte per hex.
 
-- [ ] **Step 1: Write the failing tests.** Before touching the encoder,
+- [x] **Step 1: Write the failing tests.** Before touching the encoder,
   copy its current body into `SnapshotTest` as `encodeV5`, beside the
   existing `encodeV1`…`encodeV4`.
 
@@ -272,14 +272,14 @@ under an 8-bit mask, 40,000 is misread by a signed 16-bit value.
 }
 ```
 
-- [ ] **Step 2: Run them.** Expected: the round trip fails on the owner
+- [x] **Step 2: Run them.** Expected: the round trip fails on the owner
   planes (257 comes back as 1); the version test fails `expected 6`; the
   mid-way war fails because owners 257 and 40,000 do not survive the
   save. The v5 test passes already and must keep passing.
-- [ ] **Step 3: Implement version 6** in `encode` and `decode`.
-- [ ] **Step 4: Run the gate.** Expected: all green, the existing
+- [x] **Step 3: Implement version 6** in `encode` and `decode`.
+- [x] **Step 4: Run the gate.** Expected: all green, the existing
   version 1 to 5 tests included.
-- [ ] **Step 5: Commit** — `feat(sim): snapshot v6 — two-byte owner plane`.
+- [x] **Step 5: Commit** — `feat(sim): snapshot v6 — two-byte owner plane`.
 
 ### Task 4: Chunk version 3, and the old route's refusal
 
@@ -311,7 +311,7 @@ object ChunkCodec {
   version 3 for any world, with the caching rules of the old route and
   an ETag that differs from the old route's for the same chunk.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // ChunkCodecTest
@@ -340,12 +340,12 @@ object ChunkCodec {
   `Cache-Control`; the v3 URL answers 200 with `16 + 64 * 64 * 5` bytes.
   On a world of ids up to 255, the two URLs give different ETags for
   chunk 0,0.
-- [ ] **Step 2: Run them.** Expected: do not compile, `encodeV3` and
+- [x] **Step 2: Run them.** Expected: do not compile, `encodeV3` and
   `fitsV2` unresolved.
-- [ ] **Step 3: Implement.** Rename `encode` to `encodeV2` and update its
+- [x] **Step 3: Implement.** Rename `encode` to `encodeV2` and update its
   callers; the existing chunk tests change that name and nothing else.
-- [ ] **Step 4: Run the gate.** Expected: all green.
-- [ ] **Step 5: Commit** — `feat: chunk v3 with two-byte owners; v2 stays for one-byte worlds`.
+- [x] **Step 4: Run the gate.** Expected: all green.
+- [x] **Step 5: Commit** — `feat: chunk v3 with two-byte owners; v2 stays for one-byte worlds`.
 
 ### Task 5: The server counts and allocates beyond one byte
 
@@ -366,7 +366,7 @@ may let a world get there.
 - Produces: `Spawn`'s ceiling is `OwnerPlane.MAX_ID`. `/world/meta`
   reports `area` and `cities` per realm for any id.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `SpawnTest`: rename `throws when all 127 empire ids are exhausted`
     to `throws when every empire id is used` and fill ids
     `1..OwnerPlane.MAX_ID` — the round's one changed expectation.
@@ -382,19 +382,19 @@ may let a world get there.
     `ownerEmpireId == 257`.
   - `OrderRoutesTest`, new: realm 257 may queue a garrison on a hex it
     owns; realm 1 is refused the same hex with `hex … not yours`.
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :server:test --tests '*SpawnTest*' --tests '*WorldRoutesTest*' --tests '*OrderRoutesTest*'`.
   Expected: the two new Spawn tests fail on capacity exhausted; the
   meta test fails with realm 1 credited with realm 257's land and city.
   The renamed exhaustion test and the order test pass already and stay
   as guards.
-- [ ] **Step 3: Implement.** Raise the ceiling; correct the comment
+- [x] **Step 3: Implement.** Raise the ceiling; correct the comment
   above `lowestUnusedEmpireId`, which still explains the 127 limit.
   Index the two per-realm counts by realm id, sized as in Task 2.
-- [ ] **Step 4: Run the gate.** Expected: all green. Then
+- [x] **Step 4: Run the gate.** Expected: all green. Then
   `grep -rn "0xFF" server/src/main` — expected: no line that reads an
   owner or indexes by a realm id.
-- [ ] **Step 5: Commit** — `fix(server): realm ids beyond one byte in spawn and meta`.
+- [x] **Step 5: Commit** — `fix(server): realm ids beyond one byte in spawn and meta`.
 
 ### Task 6: Round close (Georg and Georg's session)
 
