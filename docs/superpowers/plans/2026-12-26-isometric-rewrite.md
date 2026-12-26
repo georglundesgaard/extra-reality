@@ -10,10 +10,11 @@
 isometric world that gains detail continuously as you zoom, down to
 individual units — delivered as four parts (desktop client, backend for
 game clients, web admin GUI, homepage) in a public, MIT-licensed
-repository.
+repository. The world it shows lives on its own: every realm has a
+steward, AI rulers fill the map, and players come and go (Epic 15).
 
 **Architecture:** The deterministic Kotlin `sim` keeps its tick pipeline
-and gains unit types; the Postgres-backed Ktor server stays; the server becomes a versioned game API
+and gains unit types, supply and a steward; the Postgres-backed Ktor server stays; the server becomes a versioned game API
 plus an admin API, and stops hosting the game client. A new native client
 renders the same hex world through a fixed-angle camera with zoom-banded
 level of detail. Admin GUI and homepage are two small web apps. The
@@ -26,8 +27,11 @@ TypeScript + Vite + Vitest (the toolchain already here) plus a committed
 Playwright suite (new). Homepage: static site on GitHub Pages. CI and
 release builds: GitHub Actions.
 
-**Spec:** none yet. This document carries the design decisions until the
-phase specs exist; it amends the founding spec
+**Spec:** none for the rewrite itself yet; this document carries the
+design decisions until the phase specs exist. The living world (D12–D23)
+has its design in
+`docs/superpowers/specs/2026-12-26-living-world-ai-rulers-design.md`.
+This document amends the founding spec
 (`docs/superpowers/specs/2026-08-18-extra-reality-design.md`) where listed
 under *Founding-spec amendments*.
 
@@ -103,13 +107,35 @@ not**, and D1 moves the most.
 | D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | `Hexes`, `Rivers`, `Corners`, `MapGen` and the snapshots are untouched by the camera. |
 | D3 | Client technology. | **Godot 4**, gated by the Phase 1 spike (section 4). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The spike can still overturn it. |
 | D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | 3D, not sprites. The kits must cover one figure per unit type (D1). |
-| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | One client to maintain. Phone check-ins are gone until that epic. |
-| D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to a small web page**; the desktop client adds OS notifications while running. | Two things stay open for the Phase 7 spec: the page must reach the backend as a logged-in player (today's cookies do not work across origins, so either a token login on the page or the backend serving that one page), and on an iPhone web push is, as far as is known, delivered only to a page installed on the Home Screen, which needs the manifest kept. It works only once a backend is hosted (Phase 8). |
-| D7 | Where does it run, and what may cost money? | **Nothing hosted until cutover.** | Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. |
+| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | One client to maintain. Phone check-ins are gone until that epic. Phones do get notifications before they get a client, through ntfy (D17). |
+| D6 | How do players hear about events when the client is closed? | **Superseded by D17.** Web push is dropped; e-mail, the desktop client with OS notifications, and push to phones through ntfy replace it. (The first ruling was to keep web push behind an opt-in page.) | No opt-in page, no service worker and no VAPID keys in `/api/v1`. Delivery works only once a backend is hosted (Phase 8). |
+| D7 | Where does it run, and what may cost money? | **Nothing hosted until cutover.** | Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. From Phase 8 there are running costs beyond hosting: the Claude API under a monthly cap (D18) and a mail sender. Until then rulers are scripted and mail goes to a local catcher. |
 | D8 | Public with full history, or a fresh repository? | **A fresh public repository with no history.** (The recommendation was to publish with history.) | The private repository (`georglundesgaard/xr`) stays private as the record. Carried out the same day — section 8. |
 | D9 | Code signing for macOS and Windows. | **No paid signing at first.** Builds go to invited friends with install notes; signing follows when the audience widens. | Unverified and to be tested on a clean machine in Phase 7b: a Mac build needs at least an ad-hoc signature to run at all, and current macOS makes opening an un-notarized download a detour through System Settings. |
 | D10 | Who writes the player-facing text, and who computes the planning aids? | **Split.** The backend composes the tick story and log, per empire. The client computes the planning aids. | Path, cost, ETA, danger along a route, threat at a destination and why a control is blocked follow the cursor and depend on the unsent draft of orders, so they live in the client; a Kotlin reference implementation and golden fixtures pin them. |
 | D11 | What happens to contributions from outside? | **Open to read, closed to act on.** | Anyone may open issues and PRs; agents never act on them (the trusted-authors rule), never run fork code, and Georg decides case by case whether to re-file something in his own words. |
+
+### Decisions on the living world (Georg, 2026-12-26)
+
+Made the same day, after the plan above was reviewed. The design is in
+`docs/superpowers/specs/2026-12-26-living-world-ai-rulers-design.md`
+(Epic 15). It carries the reasoning, the calls made on Georg's behalf,
+and what each phase spec must settle; this table is the index.
+
+| # | Ruling | Lands in |
+|---|---|---|
+| D12 | The world is filled with many distinct AI players, each with a goal and a strategy; the thinking may be done by the Claude API. | 1c, 2b |
+| D13 | Defence first: every realm keeps three standing duties — sufficient defence, supplied armies, armies strengthened when needed. | 1c |
+| D14 | Armies have supplies they can run out of. A new rule in the sim. | 1b |
+| D15 | Rulers write letters to players and to each other. No effect in the rules. | 2b, 4 |
+| D16 | A realm whose player stops coming gets a Claude regent and can be taken back. A new player founds a realm or inherits a random AI realm. | 2, 2b |
+| D17 | Web push is dropped. Notifications by e-mail, in the desktop client with an OS notification, and by push to phones (ntfy first). SMS later if needed. Supersedes D6. | 1, 2c, 4 |
+| D18 | The number of AI rulers is set in the admin GUI, 20 by default, up to 100. A monthly cap on Claude API spend, 80 USD by default; the admin is notified as it approaches. | 2b, 6 |
+| D19 | Two layers: a steward in ordinary code gives the orders every tick; a ruler is a single Claude call that revises a goal and strategy seldom. The tick never touches the network. | 1c, 2b |
+| D20 | New players come in through a private, reusable invitation link; the admin is notified of every new account. | 2, 6 |
+| D21 | The steward is on by default for human realms too; a player can switch it off or exempt single armies. | 1c, 4 |
+| D22 | A regency ends after 90 days (adjustable); the realm becomes an ordinary AI realm. A player can abdicate, with the same effect. | 2, 2b |
+| D23 | The rulers start on Claude Opus 5.6 with 20 realms; adjusted later if needed. | 2b |
 
 ## 4. Client technology: three approaches
 
@@ -148,18 +174,18 @@ measurement, and may still overturn it.
                  │  Desktop client      │        │  Homepage (static)   │
                  │  game/               │        │  site/               │
                  │  Windows·Linux·macOS │        │  downloads · news ·  │
-                 └──────────┬───────────┘        │  notify-me opt-in    │
-       /api/v1  REST + WS   │                    └──────────┬───────────┘
-       bearer token,        │                               │ /api/v1/push
-       version handshake    │                               │ (after Phase 8)
-                 ┌──────────▼───────────────────────────────▼───────────┐
+                 └──────────┬───────────┘        │  privacy note        │
+       /api/v1  REST + WS   │                    └──────────────────────┘
+       bearer token,        │
+       version handshake    │               e-mail · ntfy · Claude API
+                 ┌──────────▼────────────────────────────▲──────────────┐
                  │  Backend  backend/                                   │
                  │  game API · narrative · order intake · tick scheduler│
-                 │  admin API (/admin/api/v1, admin logins)             │
+                 │  rulers · letters · notifier · admin API             │
                  └──────────┬───────────────────────────────┬───────────┘
                             │ in-process                    │ same origin
                  ┌──────────▼───────────┐        ┌──────────▼───────────┐
-                 │  sim/ (+ unit types) │        │  Admin GUI  admin/   │
+                 │  sim/ units + steward│        │  Admin GUI  admin/   │
                  └──────────┬───────────┘        │  served by backend   │
                  ┌──────────▼───────────┐        └──────────────────────┘
                  │  PostgreSQL          │
@@ -221,11 +247,12 @@ measurement, and may still overturn it.
   built on client state and have to be rebuilt on `WorldState` as the
   failing tests of the port. The package also takes over the
   player-facing English the server already writes: intake rejections,
-  push lines, and the sim's movement notes.
+  notification lines, and the sim's movement notes.
 - **Planning aids in the client, pinned (D10).** Path, cost, ETA, route
   danger, destination threat and blocked-control reasons are computed in
-  the client. Phase 2 adds what does not exist today: a reference
-  pathfinder in Kotlin, and fixtures that pin route cost, arrival tick,
+  the client. What does not exist today is added in two steps: a
+  pathfinder in Kotlin in Phase 1c (the steward needs it first), and in
+  Phase 2 the fixtures that pin route cost, arrival tick,
   danger and the blocked reasons with their wording. Arrival ticks come
   from replaying the sim's own `MovementPass`. The fixtures pin cost and
   arrival, not the exact hexes of a route, unless the tie-break is made
@@ -237,6 +264,16 @@ measurement, and may still overturn it.
 - **Admin API.** `/admin/api/v1`, authorised by an admin role on accounts.
   The shared `ER_ADMIN_TOKEN` routes under `/admin/*` remain for scripts
   and the watchdog until Phase 8 moves them.
+- **The living world (Epic 15).** Its design is in
+  `docs/superpowers/specs/2026-12-26-living-world-ai-rulers-design.md`.
+  In short: a *steward*, a pure function in `sim`, turns a realm's goal
+  and strategy into orders every tick, for human and AI realms alike; a
+  *ruler* in the backend revises that goal and strategy seldom, through
+  a single Claude call whose answer is stored as data, under a monthly
+  spend cap; rulers and players exchange *letters* that the rules ignore;
+  a *notifier* reaches players by e-mail, in the client and on their
+  phones. Accounts gain an e-mail address, which is personal data. The
+  tick never waits for a network call.
 
 ### Admin GUI
 
@@ -251,16 +288,22 @@ A small TypeScript single-page app served by the backend at `/admin/`.
 | Tick report browser | No — reports are player routes, and only the last 200 ticks are kept. |
 | Tuning in effect | No — players see 12 of the 35 tuning values; admins see nothing more. |
 | Minimum client version; an announcement shown to players | No — neither exists. |
+| The invitation link: show and replace (D20) | No — accounts are created by an admin only. |
+| AI rulers: how many, which model, the monthly cap and the spend so far, a pause switch (D18) | No — there is no AI. |
+| Ruler list with persona and last revision; reading letters for moderation (D15) | No. |
 
-The four missing ones are Phase 2 work. A read-only world map is a later
+The four missing ones are Phase 2 work; the last three rows belong to
+Epic 15 and come with Phases 2, 2b and 2c. A read-only world map is a later
 addition, and a natural home for the legacy PixiJS far-mode renderer.
 
 ### Homepage
 
 Static site: what the game is, screenshots and clips, downloads per
 platform (links to GitHub Releases, from Phase 7b), news, credits and
-licenses, link to the repository, and the notification opt-in page (D6,
-from Phase 8). Hosted on GitHub Pages from this repository.
+licenses, link to the repository, and a privacy note saying in plain
+words what leaves the game (letters and realm names to the Claude API,
+e-mail addresses to the mail sender). Hosted on GitHub Pages from this
+repository.
 
 News today is a directory of Markdown notes, `client/release-notes` (one
 note so far), bundled into the web client's News panel at build time. The
@@ -316,32 +359,41 @@ Neighbouring bands cross-fade.
 ```
 Phase 0  Launch follow-up + freeze ──(0.5: Actions on)──┐
                                                         ▼
-Phase 1  Client technology spike ──┐    Phase 1b Unit types in the sim
-                                   ▼        │    (Epic 5; alongside Phase 1)
+Phase 1  Client technology spike ──┐    Phase 1b Unit types + supply
+                                   │        │    (Epic 5; alongside Phase 1)
+                                   │        ▼
+                                   │    Phase 1c Steward (pathfinder first)
+                                   ▼        │
 Phase 2  Restructure + game API ◄───────────┘
-         ──────────────────────────┬──► Phase 6  Admin GUI
+         ──────────────────────────┬──► Phase 2b Rulers + the living world
+                                   │    Phase 2c Notifications
+                                   │    Phase 6  Admin GUI
                                    │    Phase 7a Homepage
                                    ▼
 Phase 3  Client foundation: world + LOD
                                    ▼
-Phase 4  Gameplay parity ──────────┬──► Phase 7b Release pipeline
+Phase 4  Gameplay parity, goals, letters ──► Phase 7b Release pipeline
                                    ▼
 Phase 5  Rich detail + unit zoom
                                    ▼
-Phase 8  Cutover   (needs 5, 6 and 7b)
+Phase 8  Cutover   (needs 2b, 2c, 5, 6 and 7b)
 ```
 
 The spike needs one thing from Phase 0: Actions switched on (task 0.5),
 for its two CI criteria. Phase 1b touches only `sim/` and the server's
 order intake, so it can run alongside the spike; it must land before
-Phase 2 fixes the API. Phases 6 and 7a are side lanes for a second
-implementer once Phase 2 has created their directories.
+Phase 2 fixes the API. Phase 1c follows 1b, because the steward plans
+with unit types and supply; its first task is the Kotlin pathfinder,
+which Phase 2 also needs. Phases 2b, 2c, 6 and 7a are side lanes for a
+second implementer once Phase 2 has landed; 2b also needs 1c.
 
 Sizes are not estimated here; each phase's own plan does that. For
 scale: Phases 0, 1, 1b, 6 and 7 look like a round each of the size this
-project has run before (1b possibly two, with its balance work). Phases 2 to 5 do not — Phase 4 alone re-creates
-what the web client took nine rounds and a long polish backlog to reach
-— and should be expected to take several rounds each.
+project has run before (1b possibly two, with its balance work and now
+the supply rule). Phases 2 to 5 do not — Phase 4 alone re-creates what
+the web client took nine rounds and a long polish backlog to reach —
+and should be expected to take several rounds each. Phases 1c, 2b and
+2c are new and not sized.
 
 ### Phase 0 — Launch follow-up and freeze
 
@@ -387,12 +439,14 @@ Phase 2's.
    and each has been started once on a clean machine.
 8. Three real assets from the proposed art sources are in the scene, so
    the look is judged on evidence.
+9. The client raises an OS notification on each of the three operating
+   systems, or it is known what that would take (D17).
 
 Output: a decision record in `docs/superpowers/specs/` confirming or
 replacing D3 and D4, the measured budgets, the frames, and the automation
 approach. The spike code is not merged.
 
-### Phase 1b — Unit types in the sim (Epic 5)
+### Phase 1b — Unit types and supply in the sim (Epic 5)
 
 Georg's ruling D1: unit types are real, and they come before the client
 work on units. **An army holds a count per unit type.** This phase is
@@ -410,6 +464,17 @@ of the model, and the spec has to settle the rest:
   sketches fortress upgrades as a separate idea).
 - The snapshot codec version and the report events that carry
   composition.
+- **Supply (D14).** Armies have supplies they can run out of: an army
+  cut off from its own land weakens, and supply lines can be attacked
+  and must be protected. The spec settles where supply comes from and
+  how it reaches an army, how fast a cut-off army weakens, and whether
+  supplies can be captured.
+- **Hex ownership widens from one byte to two.** Today the real limit is
+  127 realms over a world's whole life (ids are never reused, and almost
+  every pass reads the owner as a signed byte). A campaign without end
+  with up to 100 AI realms passes that within weeks. Every pass that
+  compares an owner is touched, so it rides with this phase's snapshot
+  bump and lands before `/api/v1` fixes the chunk format.
 - What happens to the frozen web client: either it keeps running on a
   compatibility default (everything it recruits is the base type, and it
   shows totals), or it stops being a runnable reference here.
@@ -422,6 +487,27 @@ after parity.
 Exit: the sim and order intake carry composition end to end, the scripted
 wars pass, and the spec says what `/api/v1` must expose.
 
+### Phase 1c — Steward (Epic 15)
+
+After Phase 1b. A pure function in `sim` that turns a realm's
+*directive* — a goal and a strategy — into orders, for human and AI
+realms alike (D13, D19, D21).
+
+- A pathfinder and a threat assessment in Kotlin, in `sim`. Neither
+  exists outside the web client today. The pathfinder is the first task,
+  so that Phase 2 can build its fixtures on it.
+- Directives: the goals *Hold*, *Grow*, *Take*, *War* and *Build up*,
+  and a strategy of a few settings. The spec fixes the exact fields,
+  because Phase 2 puts them in `/api/v1`.
+- The three standing duties before any goal: defence, supply, strength.
+- How the steward and orders given by hand interleave.
+- Scripted wars of steward against steward, which are also the balance
+  signal Phase 1b lacks (risk 8).
+
+Exit: two stewards with different directives fight a scripted war to a
+conclusion in a sim test, with no network and no client, and the same
+inputs give the same war.
+
 ### Phase 2 — Restructure and the backend for game clients
 
 - Rename `server/` → `backend/`; create `protocol/`, `game/`, `admin/`,
@@ -433,13 +519,54 @@ wars pass, and the spec says what `/api/v1` must expose.
 - Port the narrative to Kotlin, test cases first. The ported cases are
   the proof of the port. The legacy client is frozen and keeps its own
   `story.ts` on the unversioned routes until it is deleted.
-- The reference pathfinder and the golden fixtures in `protocol/` for
-  chunks, meta, reports, routes, danger and blocked reasons.
+- The golden fixtures in `protocol/` for chunks, meta, reports, routes,
+  danger and blocked reasons, generated from the pathfinder and threat
+  assessment Phase 1c built in `sim`.
+- Sign-up through the private invitation link with a username and a
+  password, the choice at first login between founding a realm and
+  inheriting one, and abdication (D20, D16, D22). E-mail addresses come
+  with Phase 2c. Until Phase 2b there are no AI realms to inherit, and
+  an abdicated realm is kept by its steward alone.
+- Directives in `/api/v1`, in the shape Phase 1c's spec fixed. From
+  here on `/api/v1` grows by additions only; a breaking change needs
+  `/api/v2`.
 - Admin API v1 with admin roles and the four additions of section 5.
 
 Exit: a client that knows nothing but `protocol/` can log in, load the
 world, submit every order type, and read its own tick story; and a test
 client that implements the planning aids passes the fixtures.
+
+### Phase 2b — Rulers and the living world (Epic 15)
+
+After Phases 1c and 2. Backend only.
+
+- `Ruler` with two implementations: a scripted one for tests, local
+  development and any world without an API key, and one that calls
+  Claude through the official Java SDK with a fixed output schema.
+- An early measurement task: real token counts and cost for the starting
+  model (Claude Opus 5.6, D23) and one cheaper candidate.
+- The spend meter and the monthly cap (D18). Every failure of a ruler
+  call, the cap included, means the last stored directive stays.
+- Personas, the chronicle, letters and their routes in `/api/v1`.
+- The AI population, the regent, the end of a regency and inheritance
+  (D16, D22).
+
+Exit: a local world of scripted rulers runs for a simulated month with
+realms falling and being replaced, a regent taking over and handing
+back, and letters delivered; and the same world with the Claude ruler
+stops thinking at the cap and keeps ticking.
+
+### Phase 2c — Notifications (Epic 15)
+
+A side lane after Phase 2. `Notifier` with e-mail and ntfy behind it;
+e-mail addresses on accounts with verification and password reset; the
+per-player choice of which event goes to which channel; the digest; the
+admin notices (new account, spend warnings). Verified against a mail
+catcher in the compose stack — real delivery waits for Phase 8.
+
+Exit: every notification event reaches a local inbox and an ntfy
+subscription, an address can be deleted on request, and no address
+appears in a log or a fixture.
 
 ### Phase 3 — Client foundation
 
@@ -462,8 +589,14 @@ and scoreboard; legend and help; the tutorial; respawn; password change;
 news; keyboard play. The parity checklist is written from the legacy
 client's test names, so nothing ruled on before is silently lost.
 
+Beyond parity, from Epic 15: the goal and strategy panel with the
+steward's switch and per-army exemption (D21), the letters inbox, the
+chronicle, notification settings, and in-client and OS notifications
+(D17).
+
 Exit: a full war can be played on the local stack without opening the
-legacy client.
+legacy client, and a realm can be left on a goal and found looked after
+a simulated week later.
 
 ### Phase 5 — Rich detail and unit zoom
 
@@ -477,13 +610,13 @@ Exit: R2, R3 and R4 are true on screen, within the measured budgets.
 
 ### Phase 6 — Admin GUI
 
-After Phase 2. Scope as in section 5. Verified with its Playwright suite
+After Phase 2; the Epic 15 rows after 2b and 2c. Scope as in section 5. Verified with its Playwright suite
 against the local stack.
 
 ### Phase 7 — Homepage and distribution
 
 7a (after Phase 2 has created `site/`): the site, on GitHub Pages,
-without downloads or the opt-in page at first. 7b (after Phase 4): tagged
+without downloads at first; the privacy note follows Phase 2b. 7b (after Phase 4): tagged
 release workflow that builds the three clients, attaches them to a GitHub
 Release, and updates the site's download links; in-client "update
 available" prompt driven by the handshake; signing per D9, with the
@@ -492,12 +625,13 @@ install notes tested on a clean machine per system.
 ### Phase 8 — Cutover
 
 Choose hosting (D7); deploy backend and admin; generate a fresh world
-from a new, random seed; switch on the notification opt-in page (D6);
+from a new, random seed; set up the mail sender and the Claude API key
+with its cap (D17, D18);
 run a playtest round on the new client; delete `client/`, the game's
 static-file route, the unversioned API and the token-only `/admin/*`
 routes once the watchdog uses the new ones; move `release-notes` to the
-site; keep the manifest and service worker with the opt-in page, or
-delete them if D6 drops push; rewrite the README and `CLAUDE.md`;
+site; delete the manifest, the service worker, the VAPID keys and the
+push route with the client (D17); rewrite the README and `CLAUDE.md`;
 re-enable the watchdog against the new health endpoint.
 
 ## 8. Going public: a fresh repository
@@ -654,6 +788,18 @@ this plan's date:
 - *Out of scope for v1:* the line "native mobile apps (mobile browser
   support is in scope)" turns around — mobile browsers leave scope, and
   native mobile stays out until an export epic takes it up.
+- *Scale:* "5–20 empires, invite-only" becomes a world of many AI realms
+  (20 by default, up to 100) that players join by a private invitation
+  link (D12, D18, D20).
+- *Rules:* "no diplomacy mechanics in v1 — diplomacy happens outside the
+  game" becomes letters inside the game, still without mechanics (D15);
+  armies gain supply (D14).
+- *Accounts:* "username + password, no registration or email flows"
+  becomes sign-up by invitation link, and an e-mail address that the
+  player adds and verifies to be notified and to reset a password
+  (D17, D20).
+- *Winning:* still no victory. Elimination stays real; a realm can also
+  be left to a regent, abdicated, or inherited (D16, D22).
 
 ## Risks
 
@@ -680,7 +826,9 @@ this plan's date:
    8.3; no role loop starts on the public repository before the prompts
    carry the rule.
 7. **Phone check-ins disappear** until an export for phones exists (D5).
-   This changes how the game is played, not just where.
+   This changes how the game is played, not just where. Notifications
+   reach phones through ntfy (D17), and the steward (D21) is what makes
+   not checking in survivable.
 8. **New rules with nobody to play them.** Unit types change combat and
    economy while there are no players and no client. Mitigation: scripted
    wars in the sim pin the behaviour; tuning stays open until a playtest
@@ -689,12 +837,27 @@ this plan's date:
 9. **The seed and the reports.** Publishing the code turned two
    conveniences into leaks (section 2, finding 4). Mitigation: both are
    closed in Phase 2, before anything is hosted again.
+10. **A language model in the loop.** Cost that nobody has measured,
+    refusals, letters as a way to try to steer a ruler, and output no
+    unit test can judge. Mitigation: the model only ever picks a goal and
+    a strategy from a fixed schema and the steward does the rest within
+    the rules; the cap is enforced by the backend; a scripted ruler
+    stands in everywhere a test or a local stack runs; cost is measured
+    as the first thing Phase 2b does.
+11. **Three new rule systems before any player.** Unit types, supply and
+    stewards all change how a war goes, and Phase 4 is the first time a
+    person plays. Mitigation: steward-against-steward wars in sim tests
+    are the only balance signal until then, so they are an exit
+    criterion of Phase 1c, not a nice-to-have.
 
 ## Next steps
 
 1. Phase 0's remaining tasks, Phase 1 (the spike) and Phase 1b (unit
-   types) each get a brainstorm, a spec and a plan; their task issues are
+   types and supply) each get a brainstorm, a spec and a plan; their task issues are
    created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
    Phase 4 specs.
+4. Phases 1c, 2b and 2c (Epic 15) follow the living-world design. Phase
+   1c's spec must exist before Phase 2's, because it fixes the shape of
+   a directive.
