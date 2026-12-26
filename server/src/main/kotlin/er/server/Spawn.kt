@@ -4,6 +4,7 @@ import er.sim.Army
 import er.sim.Empire
 import er.sim.EmpireColors
 import er.sim.Hexes
+import er.sim.OwnerPlane
 import er.sim.Terrain
 import er.sim.Traversal
 import er.sim.TickReport
@@ -18,13 +19,8 @@ import er.sim.WorldState
  * write into (the CLI wraps the mutation in its own synthetic tick before saving).
  */
 object Spawn {
-    /**
-     * The highest empire id a spawn hands out. The bound dates from an owner plane of signed bytes,
-     * where an id of 128 or more read back negative and never matched its empire. [er.sim.OwnerPlane]
-     * holds far larger ids, but the snapshot and the chunk payload still store an owner in one byte
-     * and several per-empire arrays have 256 slots, so the bound stays until those are widened.
-     */
-    private const val MAX_EMPIRE_ID = 127
+    /** The highest empire id a spawn hands out: the largest the owner plane can hold. */
+    private const val MAX_EMPIRE_ID = OwnerPlane.MAX_ID
 
     /** `control` at the capital hex itself; falls linearly to [EDGE_CONTROL] at the blanket edge. */
     private const val CAPITAL_CONTROL = 200
@@ -93,15 +89,15 @@ object Spawn {
     /**
      * Lowest positive id not already held by a live-or-eliminated empire, capped at
      * [MAX_EMPIRE_ID] — deliberately *not* [WorldState.nextEntityId] (that counter is shared with
-     * armies/garrisons and grows unbounded over a game's lifetime; empire ids are the
-     * [WorldState.owner]/[WorldState.control] byte-array namespace and must stay small).
+     * armies/garrisons and grows unbounded over a game's lifetime; an empire id must fit the
+     * two bytes [WorldState.owner] keeps per hex, and per-empire arrays are sized by the largest).
      *
      * Ids are **never reused**, even after an empire is eliminated: `WorldState.empire(id)` looks
      * up by id against the full `empires` list (eliminated ones included, never removed — see
      * `CapturePass`), so reassigning a dead empire's old id to a new one would make that lookup
      * silently resolve to the stale eliminated `Empire` object wherever old references to it
-     * linger. This caps this world's *cumulative* empire count over its whole lifetime at 127 —
-     * ample headroom for this MVP's invite-only player base.
+     * linger. So [MAX_EMPIRE_ID] caps a world's *cumulative* empire count over its whole lifetime,
+     * every respawn included.
      */
     private fun lowestUnusedEmpireId(s: WorldState): Int {
         val used = s.empires.mapTo(HashSet()) { it.id }
