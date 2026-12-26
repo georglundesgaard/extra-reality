@@ -4,8 +4,8 @@ import er.sim.*
 
 object IncomePass {
     fun run(s: WorldState, t: Tuning, r: TickReport) {
-        // Accumulator for per-empire income (indexed by empire ID, up to 256 empires)
-        val incomePerEmpire = IntArray(256)
+        // Accumulator for per-empire income (indexed by empire ID, so sized by the largest)
+        val incomePerEmpire = IntArray((s.empires.maxOfOrNull { it.id } ?: 0) + 1)
 
         // Single pass over all hexes to accumulate terrain income per empire
         for (i in 0 until s.size) {

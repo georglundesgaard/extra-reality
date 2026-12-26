@@ -10,9 +10,6 @@ import java.util.SplittableRandom
  * bottoms out, flips ownership. Neutral (unowned) borders are not fronts.
  */
 object FrontPass {
-    // Max empire ids we support for the strongest-enemy accumulator, mirrors IncomePass.
-    private const val MAX_EMPIRES = 256
-
     fun run(s: WorldState, t: Tuning, r: TickReport) {
         val neighborBuffer = IntArray(6)
 
@@ -48,7 +45,8 @@ object FrontPass {
         val radius = t.frontNeighborhoodRadius
         val amp = t.frontNoiseAmplitude
 
-        val enemySums = IntArray(MAX_EMPIRES)
+        // Indexed by empire id, so sized by the largest; mirrors IncomePass.
+        val enemySums = IntArray((s.empires.maxOfOrNull { it.id } ?: 0) + 1)
         val touchedIds = ArrayList<Int>()
 
         class Delta(val hex: Int, val newOwner: Int, val newControl: Int, val flip: Boolean, val oldOwner: Int)
