@@ -1,7 +1,7 @@
 # Living World — Stewards, AI Rulers, Letters and Notifications (Epic 15)
 
 **Date:** 2026-12-26
-**Status:** design, awaiting Georg's approval
+**Status:** design, approved by Georg 2026-12-26
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`). This document
 sits at the same altitude as that plan: it fixes decisions and
