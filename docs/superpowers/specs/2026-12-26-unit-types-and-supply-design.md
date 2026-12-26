@@ -419,11 +419,14 @@ Owner ids become unsigned 16-bit: 0 is nobody, realms are 1 to 65,535.
 
 ### 7.2 Stored and sent
 
-- **Snapshot version 6.** The owner plane is two bytes per hex. An army
-  record holds its counts (a type count, then one count per type, so a
-  fourth type needs no new version), its stock, and whether it was
-  connected last tick. Versions 1 to 5 still load: owners widen, an
-  army's strength becomes that many infantry with a full stock.
+- **Snapshot versions 6, 7 and 8**, one per round, because the rounds
+  land separately and a world saved between them must still load.
+  Version 6 makes the owner plane two bytes per hex. Version 7 gives an
+  army record its counts (a type count, then one count per type, so a
+  fourth type needs no new version). Version 8 adds its stock and
+  whether it was connected last tick. Every older version still loads:
+  owners widen, an army's strength becomes that many infantry, and its
+  stock is full.
 - **Chunk wire version 3** carries a two-byte owner. Its exact layout is
   Phase 2's to fix as part of `/api/v1`; this phase needs it only to
   carry a world with ids above 255 end to end in server tests.
@@ -511,8 +514,8 @@ the sim and may not deserve the same alarm.
 
 Three rounds, each leaving the sim and server tests green.
 
-1. **Ownership.** The accessor, the 16-bit owner, snapshot version 6's
-   owner plane, the allocator's ceiling. No rule changes; the existing
+1. **Ownership.** The accessor, the 16-bit owner, snapshot version 6,
+   the allocator's ceiling. No rule changes; the existing
    tests are the proof, plus a world with a realm id above 255.
 2. **Unit types.** Composition on the army, the type table, the derived
    values in each pass, battle by target kind, proportional losses,

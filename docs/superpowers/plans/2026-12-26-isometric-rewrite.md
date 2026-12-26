@@ -485,7 +485,8 @@ Designed 2026-12-26:
   is the only source. An army that sprints ahead of the land it claims
   is on its stock.
 - **Hex ownership widens from one byte to two**, which lifts the limit
-  of 127 realms over a world's life to 65,535. Snapshot version 6.
+  of 127 realms over a world's life to 65,535. One snapshot version
+  per round: 6, 7 and 8.
 - **The frozen web client keeps running** as a developer reference on a
   compatibility default, for worlds whose realm ids fit one byte.
 - A world of pure infantry plays exactly as today once unit types land;
@@ -496,7 +497,9 @@ playtest with until Phase 4. The rules are pinned by eleven scripted
 wars in sim tests that assert orderings, not exact numbers, and every
 tuning value is a starting value for a playtest round after parity.
 
-Three rounds: ownership, unit types, supply.
+Three rounds: ownership, unit types, supply. The first has its plan,
+`docs/superpowers/plans/2026-12-26-unit-types-round-10-ownership.md`;
+the other two are planned against the code the round before leaves.
 
 Exit: the sim and order intake carry composition and supply end to end,
 the scripted wars pass, and `/api/v1` can be specified from section 9 of
