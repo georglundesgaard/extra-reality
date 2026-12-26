@@ -36,9 +36,11 @@ that `/api/v1` is fixed once.
 - A supply rule in which lines can be cut and must be protected, and in
   which a player who visits once a day has time to answer a cut.
 - Room for far more than 127 realms over a world's life.
-- **A world of pure infantry plays exactly as the game plays today.**
-  Every new number is defined relative to today's single strength
-  number, so the existing sim tests keep their expected values.
+- **Unit types change nothing for a world of pure infantry.** Every new
+  number is defined relative to today's single strength number, so when
+  unit types land the existing sim tests keep their expected values.
+  Supply is the deliberate exception: it changes how every army lives,
+  infantry included (section 10).
 
 **Non-goals**
 
@@ -58,7 +60,8 @@ that `/api/v1` is fixed once.
 - A rule whose effect a player cannot predict from what the map shows.
 - Floating point, or any result that depends on iteration order. The sim
   stays deterministic and integer-only.
-- A pure-infantry world that behaves differently from today.
+- A pure-infantry world that behaves differently from today for any
+  reason other than the supply rule.
 - Balance presented as settled. No player has seen these rules; the
   numbers here are starting values.
 
@@ -90,7 +93,8 @@ ruled on and can overturn.
 
 1. **Counts on the army, properties in the tuning** (section 4).
 2. **The starting numbers** in section 5.2, including that infantry
-   keeps every value today's army has.
+   keeps every value today's army has, and that siege troops are priced
+   so that bringing them is worth it.
 3. **A split order carries an optional path**, so a detachment marches
    in the tick it is created (section 5.6).
 4. **Both halves of a split must hold at least ten units** (section
@@ -107,13 +111,20 @@ ruled on and can overturn.
    on a compatibility default, while a world's realm ids fit one byte
    (section 7.3).
 10. **Build order:** ownership, then unit types, then supply (section
-    10).
+    10). Parity with today is the gate for the second round; the third
+    round rewrites the existing scenarios that supply changes, and there
+    is no switch that turns supply off.
 
 ### Proposed, awaiting Georg
 
-**An army that marches faster than it claims land lives on its stock.**
-Section 6.4 explains why this follows from the rules as they are, what
-it means for play, and the alternative.
+Two points where D27's wording meets the land rules as they are. Both
+decide what "cut off" means in practice.
+
+1. **An army at the front is supplied** when connected land of its realm
+   lies within eight hexes, even if the hex under it is not yet its own
+   (section 6.2).
+2. **An army that marches faster than it claims land lives on its
+   stock** (section 6.4).
 
 ## 4. Approaches
 
@@ -158,15 +169,26 @@ replaces it.
 |---|---|---|---|
 | Move points per tick | 30 | 45 | 15 |
 | Battle against armies, % | 100 | 60 | 20 |
-| Battle against garrisons, % | 100 | 50 | 300 |
+| Battle against garrisons, % | 100 | 50 | 500 |
 | Reach, % | 100 | 300 | 0 |
 | Pressure, % | 100 | 50 | 20 |
-| Cost per unit | 10 | 20 | 30 |
+| Cost per unit | 10 | 20 | 20 |
 | Upkeep per 100 units per tick | 2 | 4 | 4 |
 
 The infantry column is today's army, value for value. The other two
 columns are a first guess at D25 and will move; what must hold is the
 ordering each row expresses, and section 11 pins those orderings.
+
+The siege column is set by one constraint. Losses fall per unit, so a
+type that costs more per unit loses more of its worth to every blow. A
+first draft at 300 % and cost 30 gave siege troops the same power
+against a garrison per coin as infantry and a third of the bodies, and
+an army that brought them never did better than infantry alone. At
+500 % and cost 20, an attacker that spends a third of its treasury on
+siege troops takes a garrison at least as fast as infantry of the same
+cost wherever the garrison can be taken at all, and clearly faster
+where it is a real obstacle — 8 ticks against 13 for 3,000 treasury
+against a garrison of 200 — and loses more units doing it.
 
 ### 5.3 What an army derives from its composition
 
@@ -200,9 +222,12 @@ all the forces it is fighting in proportion to their size (a garrison's
 size is its strength): the share landing on target `k` is
 `floor(blow against k × size of k / total size of all targets)`.
 Today's top-up by largest remainder, which makes the shares sum exactly
-to the blow, applies when the blow is the same against every target —
-today that means one opposing realm; now it means one opposing realm
-and one kind of target. Otherwise the floors stand, as they do today
+to the blow, applies when every target belongs to one realm. That stays
+the condition, with one addition: the blow must also be numerically the
+same against every target. For infantry it always is, whatever mix of
+armies and garrisons it faces, so today's results are unchanged. For an
+army whose power against garrisons differs from its power against
+armies, facing both at once, the floors stand — as they do today
 against several realms.
 
 **Losses fall across the types in proportion.** A loss of `L` units
@@ -258,15 +283,33 @@ connects it.
 
 ### 6.2 Connected
 
-An army is **connected** when the hex it stands on belongs to its realm
-and a chain of neighbouring hexes, all belonging to that realm, leads
-from it to the realm's capital, which the realm must still hold. There
-is no distance limit. Rivers and mountains do not break the chain — they
-are walls for armies, not for control — but water does, since water is
-never owned.
+A realm's **connected land** is every hex it owns that a chain of
+neighbouring hexes, all its own, joins to its capital, which it must
+still hold. There is no distance limit. Rivers and mountains do not
+break the chain — they are walls for armies, not for control — but water
+does, since water is never owned. This is one flood fill per realm from
+the capital over its own land, the same walk the land rule does, seeded
+from the capital alone.
 
-This is one flood fill per realm from the capital over its own land, the
-same walk the land rule does, seeded from the capital alone.
+An army is **connected** when connected land of its realm lies within
+its **supply reach** of the hex it stands on: eight hexes, a tuning
+value, counted as plain hex distance. Standing on connected land is the
+case of distance zero.
+
+**The reach is proposed, awaiting Georg.** D27 as worded says the army
+stands on its own land. Read literally, that makes every attack a
+sprint on the stock, because an army does not own the ground it attacks
+across. An army entering land an enemy holds firmly claims nothing on
+arrival: a hundred infantry standing still on undefended land at
+control 200 take the hex under them after four ticks and open a path
+eight hexes long only after fifteen, and beside a garrison of their own
+size they never take even their own hex. With the reach, an army
+fighting at the edge of its realm is supplied, and "cut off" means what
+it says — behind enemy lines, or with the land behind it taken. Without
+it, the two-day stock is the length of every offensive, and a siege
+that lasts longer starves the besieger with nobody having cut anything.
+The reach also gives the client something to draw: a realm's supplied
+zone is its connected land and a fringe eight hexes wide.
 
 It is read once per tick, after every pass that moves land (emission,
 fronts, land decay) and before the pass that removes dead forces and
@@ -288,7 +331,10 @@ eliminates realms.
 
 A realm whose capital has fallen while armies remain in the field has no
 connected armies. Today such a realm lingers for as long as an army
-survives; under this rule it has about two days.
+survives. Under this rule its armies have their stock and then shrink
+by a tenth a tick, which ends a hundred units after about 52 ticks from
+the cut and a thousand after about 75 — a week or so, not for ever. The
+elimination rule itself is unchanged.
 
 ### 6.4 Marching faster than the land follows
 
@@ -303,6 +349,10 @@ one whose radius reaches 15, keeps a continuous strip behind it.
 Land decay then acts on that strip: once the line runs beyond the reach
 of an anchor it thins and breaks within a few ticks unless a garrison
 holds it.
+
+This is about land nobody holds, or holds weakly. On land an enemy
+holds firmly the army claims little or nothing on arrival, and the
+supply reach of section 6.2 is what decides.
 
 **Proposed: this is the rule, not a flaw in it.** The stock is two
 things at once — the time a player has to answer a cut, and the distance
@@ -320,7 +370,19 @@ distinction between racing and advancing; it also lets a single fast
 army draw long thin claims across the map, which the land rules have so
 far avoided.
 
+The alternative would need rules of its own — how wide the trail is,
+how strongly it is held, and whether it takes land from an enemy — and
+it changes the land in every existing scenario with a moving army, so
+it also ends parity for unit types.
+
 Whichever is ruled, a scripted test pins it (section 11).
+
+How easily a line can be cut is the first thing the scripted wars will
+show. Land an army claimed in passing is thinly held, and thinnest
+where two tick-end discs meet; land near a garrison is held at full
+control. Cavalry at half pressure should cut the first and not the
+second. If it cannot cut even a thin line, its pressure is the value to
+move.
 
 ## 7. Realm ids and hex ownership
 
@@ -336,8 +398,10 @@ Owner ids become unsigned 16-bit: 0 is nobody, realms are 1 to 65,535.
 - Every read and write of a hex's owner goes through one accessor that
   returns a plain integer, so no call site can read it signed again. How
   the plane is stored in memory is the builder's choice.
-- The fixed 256-slot per-realm accumulators in the income and front
-  passes are sized from the realms present.
+- The fixed 256-slot per-realm accumulators are sized from the realms
+  present: in the income and front passes, and in the server's world
+  routes, where two more are indexed through a one-byte mask and would
+  silently credit one realm with another's land and cities.
 - The id allocator's ceiling rises to 65,535; ids are still never
   reused.
 
@@ -442,7 +506,10 @@ Three rounds, each leaving the sim and server tests green.
    values in each pass, battle by target kind, proportional losses,
    recruit and reinforce by type, split and merge, snapshot and reports,
    server intake and the compatibility default.
-3. **Supply.** Connection, stock, starvation, the events.
+3. **Supply.** Connection, stock, starvation, the events. This round
+   changes existing scenarios on purpose — a long march into enemy land
+   now costs something — and rewrites their expectations. A test that
+   is not about supply may set the stock high enough not to matter.
 
 The scripted wars of section 11 are written with the round whose rules
 they pin.
@@ -455,27 +522,32 @@ fixed orders, and assertions about orderings and outcomes rather than
 about exact numbers, so the tuning can move without rewriting them.
 Each runs twice and must give the same war.
 
-1. **Parity.** A world of infantry only, played through the existing
-   scenarios, matches today's results exactly.
+1. **Parity.** With unit types in and supply not yet, a world of
+   infantry only, played through the existing scenarios, matches today's
+   results exactly.
 2. **The race.** Cavalry reaches a distant point before infantry, and
    infantry before siege troops; a mixed army arrives with its slowest.
 3. **The land grab.** For the same treasury, cavalry claims more empty
    land in a fixed number of ticks than infantry does.
 4. **The field.** For the same treasury, infantry destroys cavalry in
    open battle.
-5. **The wall.** A garrison outlasts an attacker of infantry alone, and
-   falls sooner to an attacker of the same cost that includes siege
-   troops. Cavalry alone does worst.
-6. **The cut.** Cavalry takes the land behind a besieging army. The
+5. **The wall.** Against one garrison and for one treasury, an attacker
+   with siege troops takes it in fewer ticks than infantry alone, and
+   cavalry alone fails where both succeed.
+6. **The cut.** Cavalry takes the land behind a besieging army, far
+   enough back that no connected land is left within its reach. The
    besieger's stock drains for sixteen ticks, then it shrinks; a relief
    that retakes the strip restores it and the stock refills.
-7. **The sprint.** As Georg rules on section 6.4: an army crossing
-   unowned land at full pace is cut off and one advancing at a
-   consolidating pace is not — or, under the alternative, neither is.
+7. **The front and the sprint.** As Georg rules on sections 6.2 and
+   6.4: an army besieging at the edge of its realm stays supplied and
+   one deep behind the lines does not; an army crossing unowned land at
+   full pace is cut off and one advancing at a consolidating pace is
+   not.
 8. **The long line.** A line running beyond anchor reach breaks from
    decay alone without a garrison, and holds with one.
 9. **The fallen capital.** A realm that loses its capital with armies
-   still in the field starves and is eliminated.
+   still in the field starves and is eliminated, within the number of
+   ticks section 6.3 gives.
 10. **Conservation.** Splitting and merging in any order conserve units
     per type; a split with a path moves in the same tick.
 11. **A crowded world.** A realm with an id above 255 fights a war, and
