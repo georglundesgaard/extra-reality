@@ -30,9 +30,9 @@ means; scripted war 11 in section 11 is this round's acceptance test.
 
 - TDD: failing test first, watched failing for the stated reason.
 - Gate after every change: `./gradlew :sim:test :server:test` (Docker
-  required). GitHub Actions is still off on this repository (master plan
-  Phase 0, task 0.5), so the implementer and the reviewer each run the
-  gate locally and quote its summary line in the PR and in the verdict.
+  required). CI runs the same gate, and the client's, on every PR; a PR
+  merges only with CI green at its head. The reviewer still runs the
+  gate independently.
 - **No rule changes.** In an existing test, an edit may change only the
   *form* of an owner access (section "Test edits" below). No expected
   value changes anywhere, with one named exception: the Spawn test for

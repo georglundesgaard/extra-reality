@@ -425,8 +425,8 @@ it a place to work in: real CI, contributor documents, the freeze.
 | 0.1 License and notices | `LICENSE` (MIT) — **done**. README says the game is paused — **done**. Still to do: a third-party notice for assets (the game-icons.net SVGs are CC BY 3.0 and are not relicensed by MIT), `license` fields in the package manifests, and the new layout in the README. |
 | 0.2 Secret scan | **Done 2026-12-26**, on the private history and tracker before the decision for a fresh repository, and on the published tree: clean, one throwaway test key pair in `PushTest.kt` aside, confirmed not to be the pair either hosted environment used. |
 | 0.3 Disclosure review | **Decided 2026-12-26 (D8): fresh repository.** |
-| 0.4 Agent protocol for a public repo | Trusted-authors rule in `agent-protocol.md` and repository settings — **done** (8.3 step 4). Still to do: repeat the rule in each role prompt. |
-| 0.5 CI | GitHub Actions switched on under the conditions of 8.3 step 7: sim and backend tests, legacy client gate, required on `main`; no secrets in PR workflows; approval required for outside contributors. |
+| 0.4 Agent protocol for a public repo | **Done 2026-12-26.** Trusted-authors rule in `agent-protocol.md`, in each role prompt, and in the repository settings (8.3 step 4). |
+| 0.5 CI | **Done 2026-12-26**, one point aside. GitHub Actions is on, limited to GitHub's own actions: `ci.yml` runs the sim and server tests and the legacy client gate on every PR and on `main`, with a read-only token and no secrets; every outside contributor's PR needs approval before it runs. CI green at the head is a merge condition in the protocol. Still open: making the check *required* by the ruleset, which would also stop direct pushes of documents to `main` — Georg's call. |
 | 0.6 Contributor documents | `CONTRIBUTING.md` stating D11, and `SECURITY.md`. |
 | 0.7 Freeze and backlog | `client/` marked frozen in `CLAUDE.md`; the surviving backlog re-filed per section 10. |
 | 0.8 Go public | **Done 2026-12-26.** |
@@ -731,11 +731,11 @@ Steps 1–6 were carried out on 2026-12-26.
    - Re-file the surviving backlog (section 10) in fresh words under the
      trusted account, with the old-to-new table in `docs/HISTORY.md`;
      recreate milestones as rounds are planned.
-   - Repeat the trusted-authors rule in each role prompt.
-   - Actions stays off until task 0.5 adds CI. When it is switched on:
-     approval required for outside contributors, and the watchdog
-     workflow disabled or given `XR_BASE_URL` first — otherwise its
-     schedule starts with nothing to probe and files alerts.
+   - **Done 2026-12-26.** The trusted-authors rule is repeated in each
+     role prompt.
+   - **Done 2026-12-26.** Actions is on with CI (task 0.5): approval
+     required for every outside contributor, and the watchdog workflow
+     has lost its schedule until something is hosted again.
    - The `XR_BASE_URL` and `XR_DEV_URL` repository variables are unset;
      nothing is hosted.
    - The public screenshots repository named in the documents does not
