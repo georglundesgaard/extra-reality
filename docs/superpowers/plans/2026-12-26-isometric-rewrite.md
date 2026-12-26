@@ -94,7 +94,7 @@ Each is Georg's to overturn; the last column says what moves if he does.
 | D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as a mobile export of the same client (new epic), not as a second codebase. | Keeping a web client alive means maintaining two clients and keeps `client/` in every round's scope. |
 | D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to the homepage** (a small "notify me" page reusing `sw.js` and `Push.kt`); the desktop client adds OS notifications while running. Open inside this default: a page on GitHub Pages calls the backend from another origin as a logged-in player, which the cookie model does not allow today; the Phase 7 spec must settle that (token login on the page, or the backend serving that one page). | Dropping push removes `Push*.kt`, `sw.js` and the VAPID config; e-mail or a chat webhook would be new work. |
 | D7 | Where does it run, and what may cost money? | **Nothing hosted is required until cutover.** Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. | An always-on dev world earlier restores the old playtester loop sooner, at a monthly cost. |
-| D8 | Public with full history, or a fresh repository? | **Decided by Georg, 2026-12-26: a fresh public repository with no history.** This repository stays private as the record. Procedure in section 8. | — |
+| D8 | Public with full history, or a fresh repository? | **Decided by Georg, 2026-12-26: a fresh public repository with no history.** The private repository (`georglundesgaard/xr`) stays private as the record. Carried out the same day — section 8. | — |
 | D9 | Code signing for macOS and Windows. | **Ship unsigned to invited friends first**, with install notes; sign when the audience widens. | Signing needs a paid Apple Developer membership and a Windows certificate, and adds secrets to the release workflow. |
 | D10 | Who writes the player-facing text? | **The backend.** Story lines, threat sentences and blocked-order reasons are composed server-side and sent as text plus the structured facts behind them. | Client-side prose means porting `story.ts` to the client language and re-porting it for every future client. |
 
@@ -384,10 +384,11 @@ health endpoint.
 
 ## 8. Going public: a fresh repository
 
-Georg's ruling (D8): the public repository starts from one commit. This
+Georg's ruling (D8): the public repository,
+`georglundesgaard/extra-reality`, starts from one commit. The private
 repository, `georglundesgaard/xr`, stays private and keeps its name, its
-906 commits and its 1,084 issues and PRs; it is archived read-only once
-work has moved. Nothing of its history, its tracker or its commit
+commits and its 1,084 issues and PRs; it is archived read-only once work
+has moved. Nothing of its history, its tracker or its commit
 metadata is published.
 
 ### 8.1 What the fresh start settles, and what it does not
@@ -404,8 +405,9 @@ metadata is published.
 
 ### 8.2 Changes to the tree before it is published
 
-Made as ordinary commits here first, so they are reviewed as a diff and
-the private `main` and the public first commit are the same tree.
+Made as ordinary commits in the private repository first, so they were
+reviewed as a diff and the private `main` and the public first commit
+are the same tree.
 
 - **S1 Seeded logins.** The literal test passwords leave
   `deploy/README.md`, `deploy/docker-compose.yml`, `agent-protocol.md`,
@@ -430,28 +432,51 @@ the private `main` and the public first commit are the same tree.
 
 ### 8.3 Procedure
 
-1. Commit S1–S3 and the S4 note here; run the gates.
-2. Scan the resulting tree with the secret scanner and search it for
-   e-mail addresses, hostnames and the old passwords.
-3. Create `georglundesgaard/extra-reality` as a **private** repository
-   and push one root commit holding that tree, authored with the
-   no-reply address.
-4. Settings before anyone can see it: no force-push or deletion on
-   `main`; Actions with read-only token and approval required for outside
-   contributors; the watchdog workflow disabled; labels and milestones
-   recreated.
-5. Verify on GitHub: license detected as MIT, one commit, no issues.
-6. Make it public.
-7. Afterwards: re-file the surviving backlog (section 10) in fresh words
-   under the trusted account, with an old-to-new table in
-   `docs/HISTORY.md`; point the agent clones at the new repository;
-   archive this one. Hosting is reconnected to the new repository in
-   Phase 8, not before.
+Steps 1–6 were carried out on 2026-12-26.
 
-The new repository's name is a proposal: `extra-reality` matches the
-Gradle root project and is free. Reusing the name `xr` would mean
-renaming this repository first, after which every existing clone's
-`origin` would silently point at the public one.
+1. **Done.** S1–S3 and the S4 note committed in the private repository;
+   gates green (server 199 tests, sim 209, watchdog 11, dashboard 102).
+2. **Done.** The resulting tree scanned with the secret scanner and
+   searched for e-mail addresses, hostnames, the old passwords, the
+   production world seed and the launch players' names: clean, the
+   throwaway test key pair aside.
+3. **Done.** `georglundesgaard/extra-reality` created private and given
+   one root commit, `b9758fa`, holding exactly the private `main` tree
+   and authored with the no-reply address.
+4. **Done.** Actions switched off for the whole repository; workflow
+   token read-only; labels recreated; wiki off. After the flip: ruleset
+   `protect-main` (no deletion, no force-push), secret scanning and push
+   protection on.
+5. **Done.** Verified without credentials: MIT, one commit, one branch,
+   no issues.
+6. **Done.** Public.
+7. Still to do:
+   - **Fresh clones only.** A clone of the private repository carries its
+     whole history, and any branch pushed from one to the public
+     repository publishes that history. Never add the public repository
+     as a remote in an old clone. The `agent-loop` skill refuses to start
+     unless the clone's root commit is `b9758fa`.
+   - Re-file the surviving backlog (section 10) in fresh words under the
+     trusted account, with the old-to-new table in `docs/HISTORY.md`;
+     recreate milestones as rounds are planned.
+   - Repeat the trusted-authors rule in each role prompt.
+   - Actions stays off until task 0.5 adds CI. When it is switched on:
+     approval required for outside contributors, and the watchdog
+     workflow disabled or given `XR_BASE_URL` first — otherwise its
+     schedule starts with nothing to probe and files alerts.
+   - The `XR_BASE_URL` and `XR_DEV_URL` repository variables are unset;
+     nothing is hosted.
+   - The public screenshots repository named in the documents does not
+     exist yet; create it with the first UI PR.
+   - `.railway/railway.ts` already names the public repository, which has
+     no `production` branch. Do not run `railway config apply` before
+     Phase 8.
+   - Archive the private repository.
+
+The name `extra-reality` matches the Gradle root project. `xr` was not
+reused: that would have meant renaming the private repository first,
+after which every existing clone's `origin` would silently have pointed
+at the public one.
 
 ## 9. Workflow changes
 

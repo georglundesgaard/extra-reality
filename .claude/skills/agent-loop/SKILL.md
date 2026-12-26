@@ -17,7 +17,16 @@ role from `docs/superpowers/agent-prompts.md`.
 2. Sanity-check the environment before starting: `git fetch origin` works
    and `gh auth status` succeeds. If either fails, report the problem and
    stop instead of starting a broken loop.
-3. Bind the role's git identity to this clone (each role has its own
+3. **Refuse a clone of the private predecessor.** Run
+   `git rev-list --max-parents=0 HEAD` and `git remote get-url origin`.
+   The first must print exactly
+   `b9758fa0a6fc9df297bbcf5b665409db36b5dbcf` (this repository's
+   single root commit) and the second must name
+   `georglundesgaard/extra-reality`. If either differs, stop and say so:
+   this is a clone of the old private repository, whose history must
+   never be pushed here. Do not "fix" it by changing a remote — the role
+   needs a fresh clone.
+4. Bind the role's git identity to this clone (each role has its own
    SSH key and email alias, so commits and pushes are attributable):
 
    ```
@@ -36,13 +45,13 @@ role from `docs/superpowers/agent-prompts.md`.
    **Exception — playtester:** it pushes nothing (issues via `gh` only),
    so a failed auth check there is a warning, not a stop: undo the
    push-URL change, keep the name/email binding, and start the loop.
-4. Read the role's cadence from the canonical file **on `origin/main`**
+5. Read the role's cadence from the canonical file **on `origin/main`**
    — `git show origin/main:docs/superpowers/agent-prompts.md` — from the
    role block's `/loop <interval>` prefix (current defaults: implementer
    5m, reviewer 5m, coordinator 10m, playtester 30m). Never read the
    working-tree copy: a task-branch checkout may silently carry a stale
    version.
-5. Invoke the `loop` skill with that interval and this POINTER prompt
+6. Invoke the `loop` skill with that interval and this POINTER prompt
    (fill in the role) — do NOT paste the role's prompt block itself:
 
    > You are the <ROLE> agent for georglundesgaard/extra-reality, working in this
@@ -54,7 +63,7 @@ role from `docs/superpowers/agent-prompts.md`.
    > you remember from earlier iterations. (3) Execute one iteration per
    > that block.
 
-6. Bind the role's model to this clone, so the next session here starts
+7. Bind the role's model to this clone, so the next session here starts
    on it without anyone remembering `/model`. Read it from the same
    `origin/main` copy of `agent-prompts.md` (the "Suggested models" line)
    and merge it into the clone's `.claude/settings.local.json`
@@ -75,7 +84,7 @@ role from `docs/superpowers/agent-prompts.md`.
    `jq .advisorModel ~/.claude/settings.json`: if set, every clone and
    project inherits it (there is no "off" value a clone could override
    it with) — warn the user; `/advisor off` in any session clears it.
-7. Confirm to the user: role, interval, model, advisor, and that the
+8. Confirm to the user: role, interval, model, advisor, and that the
    loop is running; remind them `/loop stop` ends it. Compare the
    suggested model and advisor (the "Suggested advisors" line) with this
    session's — you cannot run `/advisor` yourself, so ask the user to

@@ -4,6 +4,11 @@ Slow-tick hex strategy game — a full war among friends. Kotlin sim +
 Ktor server (Postgres), TypeScript/PixiJS client. The world advances on
 a fixed tick (`ER_TICK_MINUTES`); players queue orders between ticks.
 
+**Fresh clones only.** This repository started from one commit
+(`b9758fa`, see `docs/HISTORY.md`). A clone of its private predecessor
+must never push here or gain this repository as a remote — that would
+publish history that was deliberately left out.
+
 ## Layout
 
 - `sim/` — pure world simulation (tick pipeline, terrain, orders)
