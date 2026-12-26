@@ -38,6 +38,14 @@ jobs:
           java-version: "21"
           cache: gradle
 
+      # Testcontainers 1.20.6 speaks Docker API 1.32 by default, and the runner's Docker Engine
+      # (29 and later) refuses anything below 1.44 — the server tests then fail with "could not
+      # find a valid Docker environment". Telling docker-java which version to speak is the
+      # workaround for the 1.x line; the fix proper is Testcontainers 2.x, which renames its
+      # modules and is a change of its own.
+      - name: Pin the Docker API version Testcontainers speaks
+        run: echo "api.version=1.44" > "$HOME/.docker-java.properties"
+
       - name: Sim and server tests
         run: ./gradlew :sim:test :server:test --no-daemon
 
