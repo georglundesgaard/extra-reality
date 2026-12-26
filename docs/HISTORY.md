@@ -29,4 +29,13 @@ be followed by someone with access to both.
 
 | Private tracker | This repository | Subject |
 |---|---|---|
-| — | — | (filled in as issues are re-filed) |
+| #946 | #1 | Sieges stall when a defender stands near, not on, the besieged hex |
+| #463 | #2 | A few garrisons put a whole empire in supply |
+| #1031 | #3 | Restart placement ignores armies |
+| #300 | #4 | What a losing player does before elimination |
+| #305 | #5 | A standing auto-frontier order |
+| #641 (open calibration list) | #6 | City income, discovery pace, bridge spacing |
+
+The rewrite plan's section 10 lists what was deliberately not carried
+over, and which open questions travel into later specs instead of into
+issues.

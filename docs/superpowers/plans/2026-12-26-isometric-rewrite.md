@@ -12,8 +12,8 @@ individual units — delivered as four parts (desktop client, backend for
 game clients, web admin GUI, homepage) in a public, MIT-licensed
 repository.
 
-**Architecture:** The deterministic Kotlin `sim` keeps its rules and the
-Postgres-backed Ktor server stays; the server becomes a versioned game API
+**Architecture:** The deterministic Kotlin `sim` keeps its tick pipeline
+and gains unit types; the Postgres-backed Ktor server stays; the server becomes a versioned game API
 plus an admin API, and stops hosting the game client. A new native client
 renders the same hex world through a fixed-angle camera with zoom-banded
 level of detail. Admin GUI and homepage are two small web apps. The
@@ -21,7 +21,7 @@ existing web client is frozen, kept as the behavioural reference until the
 new client reaches parity, then removed.
 
 **Tech Stack:** Kotlin + Ktor + PostgreSQL (kept). Desktop client:
-**recommended Godot 4, to be confirmed by the Phase 1 spike**. Admin GUI:
+**Godot 4 (Georg's choice), still to be confirmed by the Phase 1 spike**. Admin GUI:
 TypeScript + Vite + Vitest (the toolchain already here) plus a committed
 Playwright suite (new). Homepage: static site on GitHub Pages. CI and
 release builds: GitHub Actions.
@@ -49,9 +49,9 @@ knowledge and are marked as unverified where they matter.*
 | R5 | The game is split into four parts: a thick client (Windows, Linux, Mac), a backend for game clients, a web-based admin GUI, and a homepage. |
 | R6 | The repository goes public, under an MIT license. |
 
-Everything else in this document is a proposal. Section 3 lists the
-decisions that are Georg's to confirm, each with the default this plan
-assumes.
+Section 3 records the decisions Georg made the same day on the questions
+those six rulings left open. Everything else in this document is a
+proposal.
 
 ## 2. Where the code stands
 
@@ -62,7 +62,7 @@ protocol-compatibility obligation during the rewrite.
 
 | Part | Size | What it is | What the rewrite does to it |
 |---|---|---|---|
-| `sim/` | 3,300 lines main, 3,800 test (209 tests) | Pure Kotlin tick pipeline over flat arrays: `MapGen`, `Rivers`, nine passes, snapshot codec. Hex grid, odd-r rows. Forces are `Army(strength: Int)` and `Garrison(strength: Int)`. It moves armies along paths it is given; it contains **no pathfinder**. | **Rules unchanged.** Small additions only: a relief derivation and reference helpers for the fixtures of section 5. |
+| `sim/` | 3,300 lines main, 3,800 test (209 tests) | Pure Kotlin tick pipeline over flat arrays: `MapGen`, `Rivers`, nine passes, snapshot codec. Hex grid, odd-r rows. Forces are `Army(strength: Int)` and `Garrison(strength: Int)`. It moves armies along paths it is given; it contains **no pathfinder**. | **Gains unit types** (D1, Phase 1b): an army holds a count per type. The tick pipeline and everything else stay, plus small additions: a relief derivation and reference helpers for the fixtures of section 5. |
 | `server/` | 4,200 lines main incl. SQL and config, 5,000 test (199 tests) | Ktor: cookie-session auth, `/world/meta`, `/world/chunks/{cx}/{cy}` (64×64 binary), `/world/report/*`, `/orders`, `/me/respawn`, `/auth/*`, `/push/subscription`, `/healthz`, a WebSocket `/events` that sends each completed tick's whole report to every connection, bearer-gated `/admin/*` (status, accounts, world restart/regenerate), and static hosting of the built web client. Order cost is computed here, not in `sim`. | **Evolved in place** into `backend/`: versioned game API, token auth, per-empire reports, admin API with real logins, version handshake; hosts the admin GUI instead of the game client. |
 | `client/` | 14,650 lines src, 25,000 test (about 1,575 tests) | Vite + PixiJS 8. Two render modes, far and near, switched at 14 px per hex. DOM UI (toolbar, panel, drawer, legend, log). The only pathfinder (`pathfind.ts`), plus order building, cost, ETA, danger, and the tick story (`ui/story.ts` 1,490 lines, `story.test.ts` 3,545 lines). PWA manifest, service worker, web push. | **Frozen now, removed at cutover.** Its tests are the written record of the UX rulings made over nine rounds; they are ported, not discarded. |
 | `tools/dashboard` | small Node app | Agent-orchestration dashboard (dev only). | Untouched. Not the admin GUI. |
@@ -91,24 +91,25 @@ Four findings shape the plan:
    API and public generation code, reports must be served per empire and
    the seed must never leave the backend (section 5).
 
-## 3. Decisions to confirm
+## 3. Decisions (Georg, 2026-12-26)
 
-Defaults below are this plan's assumptions, chosen so work can start.
-Each is Georg's to overturn; the last column says what moves if he does.
+Each question was put to Georg with the alternatives and this plan's
+recommendation. Nine rulings follow the recommendation; **D1 and D8 do
+not**, and D1 moves the most.
 
-| # | Question | Default assumed here | If decided otherwise |
+| # | Question | Ruling | What it means |
 |---|---|---|---|
-| D1 | What is an "individual unit"? The sim has only a strength number per army. | **Figures are presentation.** An army of strength *S* is drawn as a deterministic number of figures; selecting a figure selects its army. The sim's rules are untouched. Real unit types stay Epic 5. | Unit types in the sim pull Epic 5 into the critical path: new orders, battle rules, snapshot version, and a balance round before any client work on units. |
-| D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | A square/diamond grid rewrites `Hexes`, `Rivers`, `Corners`, `MapGen` and every snapshot. Not recommended. |
-| D3 | Client technology. | **Godot 4**, gated by the Phase 1 spike (section 4). | See section 4 for what each alternative keeps and costs. |
-| D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | Commissioned or hand-made art changes cost and schedule, not architecture. A 2D sprite look changes Phase 1's spike and Phase 5's asset pipeline. |
-| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | Keeping a web client alive means maintaining two clients and keeps `client/` in every round's scope. |
-| D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to a small web page**; the desktop client adds OS notifications while running. Two things are open inside this default and belong to the Phase 7 spec: the page must reach the backend as a logged-in player (today's cookies do not work across origins, so either a token login on the page or the backend serving that one page), and on an iPhone web push is, as far as is known, delivered only to a page installed on the Home Screen, which needs the manifest kept. It works only once a backend is hosted (Phase 8). | Dropping push removes `Push*.kt`, `sw.js`, the manifest and the VAPID config; e-mail or a chat webhook would be new work. |
-| D7 | Where does it run, and what may cost money? | **Nothing hosted is required until cutover.** Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. | An always-on dev world earlier restores the old playtester loop sooner, at a monthly cost. |
-| D8 | Public with full history, or a fresh repository? | **Decided by Georg, 2026-12-26: a fresh public repository with no history.** The private repository (`georglundesgaard/xr`) stays private as the record. Carried out the same day — section 8. | — |
-| D9 | Code signing for macOS and Windows. | **No paid signing at first**: builds go to invited friends with install notes, and signing follows when the audience widens. Unverified and to be tested on a clean machine in Phase 7b: a Mac build needs at least an ad-hoc signature to run at all, and current macOS makes opening an un-notarized download a detour through System Settings. | Signing needs a paid Apple Developer membership and a Windows certificate, and adds secrets to the release workflow. |
-| D10 | Who writes the player-facing text, and who computes the planning aids? | **Split by what each needs.** The *tick story and log* are composed by the backend, per empire, when the tick commits, and stored. The *planning aids* — path, cost, ETA, danger along a route, threat at a destination, why a control is blocked — are computed in the client, because they follow the cursor and depend on the unsent draft of orders; a Kotlin reference implementation and golden fixtures pin them. | All text in the client means porting `story.ts` to the client language and re-porting it for every future client. All of it on the server means a round trip per hover with the draft queue in every request. |
-| D11 | What happens to contributions from outside? | **Open to read, closed to act on.** Anyone may open issues and PRs; agents never act on them (the trusted-authors rule), never run fork code, and Georg decides case by case whether to re-file something in his own words. | Actively inviting contributions needs a human review lane and CI that is safe for forks before the first one arrives. |
+| D1 | What is an "individual unit"? The sim had only a strength number per army. | **Real unit types in the rules, before the client work on units. An army holds a count per type.** (The recommendation was figures as presentation only.) | Epic 5 joins the critical path as Phase 1b. Strength, speed and the rest derive from an army's composition; the figures on screen show exactly that composition. New orders, battle rules, snapshot version and balance work come before `/api/v1` is fixed. |
+| D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | `Hexes`, `Rivers`, `Corners`, `MapGen` and the snapshots are untouched by the camera. |
+| D3 | Client technology. | **Godot 4**, gated by the Phase 1 spike (section 4). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The spike can still overturn it. |
+| D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | 3D, not sprites. The kits must cover one figure per unit type (D1). |
+| D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | One client to maintain. Phone check-ins are gone until that epic. |
+| D6 | How do players hear about attacks when the client is closed? | **Keep web push, move the opt-in to a small web page**; the desktop client adds OS notifications while running. | Two things stay open for the Phase 7 spec: the page must reach the backend as a logged-in player (today's cookies do not work across origins, so either a token login on the page or the backend serving that one page), and on an iPhone web push is, as far as is known, delivered only to a page installed on the Home Screen, which needs the manifest kept. It works only once a backend is hosted (Phase 8). |
+| D7 | Where does it run, and what may cost money? | **Nothing hosted until cutover.** | Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. |
+| D8 | Public with full history, or a fresh repository? | **A fresh public repository with no history.** (The recommendation was to publish with history.) | The private repository (`georglundesgaard/xr`) stays private as the record. Carried out the same day — section 8. |
+| D9 | Code signing for macOS and Windows. | **No paid signing at first.** Builds go to invited friends with install notes; signing follows when the audience widens. | Unverified and to be tested on a clean machine in Phase 7b: a Mac build needs at least an ad-hoc signature to run at all, and current macOS makes opening an un-notarized download a detour through System Settings. |
+| D10 | Who writes the player-facing text, and who computes the planning aids? | **Split.** The backend composes the tick story and log, per empire. The client computes the planning aids. | Path, cost, ETA, danger along a route, threat at a destination and why a control is blocked follow the cursor and depend on the unsent draft of orders, so they live in the client; a Kotlin reference implementation and golden fixtures pin them. |
+| D11 | What happens to contributions from outside? | **Open to read, closed to act on.** | Anyone may open issues and PRs; agents never act on them (the trusted-authors rule), never run fork code, and Georg decides case by case whether to re-file something in his own words. |
 
 ## 4. Client technology: three approaches
 
@@ -124,7 +125,7 @@ tests in this project.
 
 | | A. Game engine (Godot 4) | B. Web tech in a desktop shell (Electron + WebGL) | C. Kotlin/JVM (libGDX) |
 |---|---|---|---|
-| Reuses from today | Nothing in the client. Sim and server untouched. | The DOM UI, order logic, pathfinder and most of the existing tests; Playwright keeps working. Renderer is rewritten either way. | `sim` as a library inside the client: movement, battle and economy rules are shared, and an offline sandbox comes cheaply. A pathfinder still has to be written and order cost moved out of `server/`. |
+| Reuses from today | Nothing in the client. Sim and server are not affected by this choice. | The DOM UI, order logic, pathfinder and most of the existing tests; Playwright keeps working. Renderer is rewritten either way. | `sim` as a library inside the client: movement, battle and economy rules are shared, and an offline sandbox comes cheaply. A pathfinder still has to be written and order cost moved out of `server/`. |
 | Rendering toolkit | An engine: scene system, GPU instancing, animation, shaders, particles, audio, asset import with LOD. | Assembled from libraries; more of the pipeline is ours to own. | A framework rather than an engine: 3D, instancing and animation exist, but no editor, scene system or LOD tooling. |
 | Desktop packaging | Export templates for all three systems. | Works; large bundles. | JVM bundled per platform; workable, heavier. |
 | Agent workflow | Text scene files and scripts. Unit tests need an add-on. Headless mode does not render, so capturing frames in CI needs a real or software GPU. Screenshot pass and playtester need a new automation hook. | Unchanged. | Unit tests fine; frames and automation need the same new hook as A. |
@@ -136,8 +137,9 @@ reason for the rewrite; an engine is the tool built for them. B is the
 fallback if the spike shows the workflow cost of A is too high. C is
 attractive for rule-sharing but spends the rewrite on infrastructure.
 
-This is a judgement from the requirements, not a measurement. Phase 1
-exists to replace it with one.
+This is a judgement from the requirements, not a measurement. Georg
+chose A (D3); Phase 1 exists to replace the judgement with a
+measurement, and may still overturn it.
 
 ## 5. Target architecture
 
@@ -157,7 +159,7 @@ exists to replace it with one.
                  └──────────┬───────────────────────────────┬───────────┘
                             │ in-process                    │ same origin
                  ┌──────────▼───────────┐        ┌──────────▼───────────┐
-                 │  sim/ (rules as-is)  │        │  Admin GUI  admin/   │
+                 │  sim/ (+ unit types) │        │  Admin GUI  admin/   │
                  └──────────┬───────────┘        │  served by backend   │
                  ┌──────────▼───────────┐        └──────────────────────┘
                  │  PostgreSQL          │
@@ -168,7 +170,7 @@ exists to replace it with one.
 
 | Directory | Contents | Gate |
 |---|---|---|
-| `sim/` | As today, plus the small additions named below. | `./gradlew :sim:test` |
+| `sim/` | As today, plus unit types (Phase 1b) and the small additions named below. | `./gradlew :sim:test` |
 | `backend/` | Today's `server/`, renamed. Game API, admin API, narrative, persistence; serves the admin GUI's static files. | `./gradlew :backend:test` |
 | `protocol/` | The contract: OpenAPI document for both APIs, the binary chunk format, and golden fixtures (requests, responses, chunks, routes with cost and arrival tick) generated by backend tests and consumed by client tests. | Fixture drift check in CI |
 | `game/` | The desktop client project. | Engine unit tests + scenario capture |
@@ -180,8 +182,9 @@ exists to replace it with one.
 ### Backend for game clients
 
 - **Versioned surface.** Everything a game client calls lives under
-  `/api/v1`. The current unversioned routes stay, untouched, until
-  `client/` is deleted, then go.
+  `/api/v1`. The current unversioned routes stay until `client/` is
+  deleted, then go; whether they keep serving the frozen client once
+  unit types land is Phase 1b's question.
 - **Token auth.** `POST /api/v1/auth/login` returns an opaque bearer token
   backed by a server-side session row, revocable per device. Cookie
   sessions remain only for the admin GUI (same origin).
@@ -296,9 +299,10 @@ Neighbouring bands cross-fade.
    players looking at the same hex see the same hex. The sim gains no
    presentational state, and the world seed is never an input on the
    client.
-3. *Figures are honest.* The number of figures is a fixed function of
-   strength, so a bigger army looks bigger and a halved army visibly
-   thins.
+3. *Figures are honest.* An army's figures show its composition: the
+   number of figures of each type is a fixed function of the army's count
+   of that type (D1), so a bigger army looks bigger, a halved army
+   visibly thins, and cavalry on screen is cavalry in the rules.
 4. *Streaming, not loading screens.* Geometry is built per 64×64 chunk,
    the unit the backend already serves, and discarded when off screen.
 
@@ -312,9 +316,10 @@ Neighbouring bands cross-fade.
 ```
 Phase 0  Launch follow-up + freeze ──(0.5: Actions on)──┐
                                                         ▼
-Phase 1  Client technology spike ──┐
-                                   ▼
-Phase 2  Restructure + game API ───┬──► Phase 6  Admin GUI
+Phase 1  Client technology spike ──┐    Phase 1b Unit types in the sim
+                                   ▼        │    (Epic 5; alongside Phase 1)
+Phase 2  Restructure + game API ◄───────────┘
+         ──────────────────────────┬──► Phase 6  Admin GUI
                                    │    Phase 7a Homepage
                                    ▼
 Phase 3  Client foundation: world + LOD
@@ -327,12 +332,14 @@ Phase 8  Cutover   (needs 5, 6 and 7b)
 ```
 
 The spike needs one thing from Phase 0: Actions switched on (task 0.5),
-for its two CI criteria. Phases 6 and 7a are side lanes for a second
+for its two CI criteria. Phase 1b touches only `sim/` and the server's
+order intake, so it can run alongside the spike; it must land before
+Phase 2 fixes the API. Phases 6 and 7a are side lanes for a second
 implementer once Phase 2 has created their directories.
 
 Sizes are not estimated here; each phase's own plan does that. For
-scale: Phases 0, 1, 6 and 7 look like a round each of the size this
-project has run before. Phases 2 to 5 do not — Phase 4 alone re-creates
+scale: Phases 0, 1, 1b, 6 and 7 look like a round each of the size this
+project has run before (1b possibly two, with its balance work). Phases 2 to 5 do not — Phase 4 alone re-creates
 what the web client took nine rounds and a long polish backlog to reach
 — and should be expected to take several rounds each.
 
@@ -367,7 +374,9 @@ Phase 2's.
 2. The control field is readable in every band — judged by Georg from
    captured frames.
 3. An army shows as figures at L3, the count follows strength, and
-   clicking a figure selects the army.
+   clicking a figure selects the army. (Unit types do not exist yet when
+   the spike runs; it uses a stand-in composition of two figure types to
+   show that mixed armies read.)
 4. One unit test runs in CI without a display.
 5. One scripted scenario produces frames in CI, and it is known how
    stable they are from run to run and machine to machine. (Whether they
@@ -383,13 +392,43 @@ Output: a decision record in `docs/superpowers/specs/` confirming or
 replacing D3 and D4, the measured budgets, the frames, and the automation
 approach. The spike code is not merged.
 
+### Phase 1b — Unit types in the sim (Epic 5)
+
+Georg's ruling D1: unit types are real, and they come before the client
+work on units. **An army holds a count per unit type.** This phase is
+Epic 5 with its own brainstorm → spec → plan; the ruling fixes the shape
+of the model, and the spec has to settle the rest:
+
+- Which types, and what each trades. The founding spec's sketch is the
+  starting point: infantry (slow, strong pressure), cavalry (fast, wide
+  emission, weak pressure), scouts.
+- How strength, speed, emission and pressure derive from a composition,
+  and how battle and attrition losses fall across the types.
+- Cost and upkeep per type; how recruiting and reinforcing name a type;
+  whether armies can be split and merged by type.
+- Whether garrisons get types, or stay as they are (the founding spec
+  sketches fortress upgrades as a separate idea).
+- The snapshot codec version and the report events that carry
+  composition.
+- What happens to the frozen web client: either it keeps running on a
+  compatibility default (everything it recruits is the base type, and it
+  shows totals), or it stops being a runnable reference here.
+
+Balance is the hard part, and there are no players and no client to
+playtest with until Phase 4. The rules are therefore pinned by scripted
+wars in sim tests, and the tuning values stay open for a playtest round
+after parity.
+
+Exit: the sim and order intake carry composition end to end, the scripted
+wars pass, and the spec says what `/api/v1` must expose.
+
 ### Phase 2 — Restructure and the backend for game clients
 
 - Rename `server/` → `backend/`; create `protocol/`, `game/`, `admin/`,
   `site/` with their gates; update `CLAUDE.md`, the Dockerfile and
   compose.
 - `/api/v1` with token auth, the version handshake, per-empire reports,
-  layered world data with the generation key bumped on regenerate, the
+  army composition and typed orders (from Phase 1b), layered world data with the generation key bumped on regenerate, the
   relief layer, and the visual seed.
 - Port the narrative to Kotlin, test cases first. The ported cases are
   the proof of the port. The legacy client is frozen and keeps its own
@@ -415,7 +454,8 @@ and watch a tick land.
 
 ### Phase 4 — Gameplay parity
 
-Selection; all six order types with the planning aids (path preview,
+Selection; every order type (the six of today as Phase 1b leaves them)
+with the planning aids (path preview,
 cost, ETA, danger, threat, blocked reasons) passing the fixtures; the
 order queue and confirmation; tick report, log and story; empire panel
 and scoreboard; legend and help; the tutorial; respawn; password change;
@@ -428,7 +468,8 @@ legacy client.
 ### Phase 5 — Rich detail and unit zoom
 
 The asset pipeline (import, LOD variants, attribution manifest enforced in
-CI); props and buildings for L2; figures, animation and heraldry for L3;
+CI); props and buildings for L2; a figure per unit type, animation and
+heraldry for L3;
 battles, sieges and marches shown in the world rather than only in the
 log; water, light and ambience; sound.
 
@@ -576,24 +617,30 @@ reviewer and playtester roles go blind.
 ## 10. What happens to the open backlog
 
 The 33 open issues and one open PR live in the private tracker, which is
-archived. Nothing is closed or kept open there; the question is what is
-written anew in the public repository. Proposed, for Georg to confirm in
-task 0.7:
+archived. Nothing is closed or kept open there; the question was what is
+written anew in the public repository. Georg approved this triage on
+2026-12-26, and the six issues were filed the same day
+(`docs/HISTORY.md` has the old-to-new table).
 
 | In the public repository | From the private tracker |
 |---|---|
 | **Not carried over** — web-client layout work that dies with the web client. | #986 and PR #996, #1040, #950, #833, #733 |
-| **Open questions carried into the Phase 2 narrative spec.** Both are about what the game says, which moves to the backend. | #769 (the siege countdown's wording when the defender outweighs the besieger; same root as #946), #1027 (when a blocked-reason sentence is shown) |
-| **Open questions carried into the Phase 4 spec.** All were still drafts, so they arrive as questions, not as settled requirements. | #907 (finding things in the log), #1036 (showing what a disband saves), #674 (moving several armies as one), #872 (warning before an attack arrives — needs server work and a ruling, since rivals' paths are private), #1045 (explaining why notifications cannot be enabled in a private window; goes with the opt-in page under D6) |
-| **Re-filed as open issues** — rules and server, independent of which client exists. | #946 (sieges stall; needs a ruling on FrontPass), #463 (garrison supply balance), #1031 (spawn placement ignores armies; server), #300 (what a losing player does), #305 (an auto-frontier order: a seventh order type, so it touches the client too), and one new issue for the balance questions left open in #641 (city income, discovery pace, bridge spacing) |
+| **Open questions for the Phase 2 narrative spec.** Both are about what the game says, which moves to the backend. | #769 (the siege countdown's wording when the defender outweighs the besieger; same root as the stalled sieges), #1027 (when a blocked-reason sentence is shown) |
+| **Open questions for the Phase 4 spec.** All were still drafts, so they arrive as questions, not as settled requirements. | #907 (finding things in the log), #1036 (showing what a disband saves), #674 (moving several armies as one), #872 (warning before an attack arrives — needs server work and a ruling, since rivals' paths are private), #1045 (explaining why notifications cannot be enabled in a private window; goes with the opt-in page under D6) |
+| **Filed as open issues** — rules and server, independent of which client exists. | #946 → **#1** (sieges stall; needs a ruling on FrontPass), #463 → **#2** (garrison supply balance), #1031 → **#3** (restart placement ignores armies), #300 → **#4** (what a losing player does), #305 → **#5** (an auto-frontier order: a seventh order type, so it touches the client too), and the balance questions left open in #641 → **#6** (city income, discovery pace, bridge spacing) |
 | **Not carried over.** | Playtest reports #1080–#1083; #781 and the rendering questions of #641, overtaken by the new renderer |
-| **Future epics.** | #2–#11 are already listed in the founding spec's *Future directions* and the epics table; re-file them as issues only when one is picked up |
+| **Future epics.** | #2–#11 of the private tracker are the founding spec's *Future directions* and the epics table; they are filed as issues only when one is picked up. Epic 5 is picked up now, as Phase 1b. |
+
+In that table, numbers in bold are issues of this repository; all others
+are the private tracker's.
 
 ## Founding-spec amendments
 
 To be written into the founding spec as part of Phase 0, each marked with
 this plan's date:
 
+- *Core decisions → Forces:* armies gain a composition by unit type
+  (D1); "Unit types & doctrine" leaves *Future directions*.
 - *Core decisions → Platform:* desktop client for Windows, Linux and
   macOS replaces the browser client; mobile browsers leave scope (D5).
 - *Architecture and Repository shape:* four deliverables; `server/`
@@ -634,14 +681,20 @@ this plan's date:
    carry the rule.
 7. **Phone check-ins disappear** until an export for phones exists (D5).
    This changes how the game is played, not just where.
-8. **The seed and the reports.** Publishing the code turned two
+8. **New rules with nobody to play them.** Unit types change combat and
+   economy while there are no players and no client. Mitigation: scripted
+   wars in the sim pin the behaviour; tuning stays open until a playtest
+   round after parity; the model is the smallest one that is real (a
+   count per type), not regiments with their own state.
+9. **The seed and the reports.** Publishing the code turned two
    conveniences into leaks (section 2, finding 4). Mitigation: both are
    closed in Phase 2, before anything is hosted again.
 
 ## Next steps
 
-1. Georg confirms or overturns the defaults in section 3 and the triage
-   in section 10.
-2. Phase 0's remaining tasks and Phase 1 each get a spec and a plan;
-   their task issues are created under a new milestone per round.
-3. Epic 14's GitHub issue is opened when the first of those plans lands.
+1. Phase 0's remaining tasks, Phase 1 (the spike) and Phase 1b (unit
+   types) each get a brainstorm, a spec and a plan; their task issues are
+   created under a new milestone per round.
+2. Epic 14's GitHub issue is opened when the first of those plans lands.
+3. The open questions of section 10 are picked up by the Phase 2 and
+   Phase 4 specs.
