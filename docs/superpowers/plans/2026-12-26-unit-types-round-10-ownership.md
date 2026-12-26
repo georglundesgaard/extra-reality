@@ -36,7 +36,7 @@ means; scripted war 11 in section 11 is this round's acceptance test.
 - **No rule changes.** In an existing test, an edit may change only the
   *form* of an owner access (section "Test edits" below). No expected
   value changes anywhere, with one named exception: the Spawn test for
-  id exhaustion at 127 (Task 4).
+  id exhaustion at 127 (Task 5).
 - Realm ids are `0` for nobody and `1..65_535` for realms. Ids are still
   never reused.
 - Integer-only and deterministic, as everywhere in `sim/`. No per-hex
@@ -54,17 +54,17 @@ pass. Each has its test in the task named.
 
 1. **A leftover 8-bit mask**, which shows only when two realms differ by
    256: realm 257 is credited to realm 1. The acceptance world holds
-   both (Tasks 2 and 4).
+   both (Tasks 2 and 5).
 2. **A signed 16-bit read**, which shows only from id 32,768 up. The
-   acceptance world holds realm 40,000 (Tasks 1, 2, 3, 5).
+   acceptance world holds realm 40,000 (Tasks 1, 2, 3, 4).
 3. **A world saved before this round** must load with every owner
    intact, including an owner byte above 127 read as unsigned (Task 3).
 4. **The frozen client asking for chunks of a world past 255** must get
    a clear refusal and never a wrong map, and the refusal must not be
-   cached as `immutable` (Task 5).
+   cached as `immutable` (Task 4).
 5. **The 128th and the 256th realm of a world** — the two ids where a
    signed byte and a truncated byte go wrong on write — must own the
-   land they are given (Task 4).
+   land they are given (Task 5).
 
 ## File structure
 
@@ -82,13 +82,14 @@ pass. Each has its test in the task named.
 
 ### Test edits
 
-Roughly 126 lines in existing tests touch `owner`. `s.owner[h] = 1` and
-`s.owner[h]` keep compiling. The forms that do not, and what each
-becomes:
+126 lines in existing tests touch `owner`, and all of them were
+classified for this table. `s.owner[h] = 1` (about 80 lines) keeps compiling
+as it is. The forms that change, and what each becomes:
 
 | Today | Becomes |
 |---|---|
 | `s.owner[h].toInt()` | `s.owner[h]` |
+| `s.owner[h] = id.toByte()` | `s.owner[h] = id` |
 | `owner = ByteArray(n)` in a `WorldState(...)` call | `owner = OwnerPlane(n)` |
 | `a.owner.contentEquals(b.owner)`, `assertContentEquals(a.owner, b.owner)` | `a.owner == b.owner`, `assertEquals(a.owner, b.owner)` |
 | `s.owner.all { … }`, `s.owner.joinToString(…)` | the same on `s.owner.toIntArray()` |
@@ -173,8 +174,10 @@ changed, and that each change is one of the forms in "Test edits".
 
 **Interfaces:**
 - Consumes: `OwnerPlane` from Task 1.
-- Produces: the fixture below, reused by Tasks 3 and 4 (the server tests
-  build the same world through their own helpers).
+- Produces: the fixture below, reused by Task 3. On today's code with
+  ids 1 to 4 in place of these, the fixture gives income 3 to each realm
+  and keeps all four at 120 hexes through twenty ticks, so a different
+  result here is the ids' doing.
 
 ```kotlin
 /** 40×12 plains. Four realms side by side, each a band ten hexes wide. */
@@ -278,51 +281,7 @@ under an 8-bit mask, 40,000 is misread by a signed 16-bit value.
   version 1 to 5 tests included.
 - [ ] **Step 5: Commit** — `feat(sim): snapshot v6 — two-byte owner plane`.
 
-### Task 4: The server counts and allocates beyond one byte
-
-**Files:**
-- Modify: `server/src/main/kotlin/er/server/Spawn.kt` (`MAX_EMPIRE_ID`),
-  `WorldRoutes.kt` (`areaByOwner`, `citiesHeld`, the two `e.id and 0xFF`
-  indexes, the city's `ownerEmpireId`)
-- Test: `server/src/test/kotlin/er/server/SpawnTest.kt`,
-  `WorldRoutesTest.kt`, `OrderRoutesTest.kt`
-
-**Interfaces:**
-- Consumes: `OwnerPlane.MAX_ID`.
-- Produces: `Spawn`'s ceiling is `OwnerPlane.MAX_ID`. `/world/meta`
-  reports `area` and `cities` per realm for any id.
-
-- [ ] **Step 1: Write the failing tests.**
-  - `SpawnTest`: rename `throws when all 127 empire ids are exhausted`
-    to `throws when every empire id is used` and fill ids
-    `1..OwnerPlane.MAX_ID` — the round's one changed expectation.
-  - `SpawnTest`, new, on `MapGen.generate(42L, 200, 140)` with
-    eliminated stub empires (`capitalHex = Empire.NO_CAPITAL`) holding
-    the ids: with 1..127 taken, `spawnEmpire` returns an empire with id
-    128 and `s.owner[it.capitalHex] == 128`; with 1..255 taken, id 256
-    and `s.owner[it.capitalHex] == 256`.
-  - `WorldRoutesTest`, new: a world holding realms 1 and 257, with a
-    different number of hexes each and one discovered city on realm
-    257's land. `GET /world/meta` gives each realm its own `area`,
-    realm 257 `cities == 1` and realm 1 `cities == 0`, and the city's
-    `ownerEmpireId == 257`.
-  - `OrderRoutesTest`, new: realm 257 may queue a garrison on a hex it
-    owns; realm 1 is refused the same hex with `hex … not yours`.
-- [ ] **Step 2: Run them** —
-  `./gradlew :server:test --tests '*SpawnTest*' --tests '*WorldRoutesTest*' --tests '*OrderRoutesTest*'`.
-  Expected: the two new Spawn tests fail on capacity exhausted; the
-  meta test fails with realm 1 credited with realm 257's land and city.
-  The renamed exhaustion test and the order test pass already and stay
-  as guards.
-- [ ] **Step 3: Implement.** Raise the ceiling; correct the comment
-  above `lowestUnusedEmpireId`, which still explains the 127 limit.
-  Index the two per-realm counts by realm id, sized as in Task 2.
-- [ ] **Step 4: Run the gate.** Expected: all green. Then
-  `grep -rn "0xFF" server/src/main` — expected: no line that reads an
-  owner or indexes by a realm id.
-- [ ] **Step 5: Commit** — `fix(server): realm ids beyond one byte in spawn and meta`.
-
-### Task 5: Chunk version 3, and the old route's refusal
+### Task 4: Chunk version 3, and the old route's refusal
 
 **Files:**
 - Modify: `sim/src/main/kotlin/er/sim/ChunkCodec.kt`,
@@ -375,7 +334,8 @@ object ChunkCodec {
 }
 ```
 
-  `WorldRoutesTest`, new, on the world of Task 4: the old chunk URL
+  `WorldRoutesTest`, new, on a world holding realms 1 and 257, placed
+  directly in the test's world state: the old chunk URL
   answers 409 with `chunk_v3_required` in the body and no `immutable` in
   `Cache-Control`; the v3 URL answers 200 with `16 + 64 * 64 * 5` bytes.
   On a world of ids up to 255, the two URLs give different ETags for
@@ -386,6 +346,55 @@ object ChunkCodec {
   callers; the existing chunk tests change that name and nothing else.
 - [ ] **Step 4: Run the gate.** Expected: all green.
 - [ ] **Step 5: Commit** — `feat: chunk v3 with two-byte owners; v2 stays for one-byte worlds`.
+
+### Task 5: The server counts and allocates beyond one byte
+
+This task comes last on purpose. Until Task 4 has merged, the old chunk
+route would draw a wrong map for a world past 255, so nothing before it
+may let a world get there.
+
+
+**Files:**
+- Modify: `server/src/main/kotlin/er/server/Spawn.kt` (`MAX_EMPIRE_ID`),
+  `WorldRoutes.kt` (`areaByOwner`, `citiesHeld`, the two `e.id and 0xFF`
+  indexes, the city's `ownerEmpireId`)
+- Test: `server/src/test/kotlin/er/server/SpawnTest.kt`,
+  `WorldRoutesTest.kt`, `OrderRoutesTest.kt`
+
+**Interfaces:**
+- Consumes: `OwnerPlane.MAX_ID`.
+- Produces: `Spawn`'s ceiling is `OwnerPlane.MAX_ID`. `/world/meta`
+  reports `area` and `cities` per realm for any id.
+
+- [ ] **Step 1: Write the failing tests.**
+  - `SpawnTest`: rename `throws when all 127 empire ids are exhausted`
+    to `throws when every empire id is used` and fill ids
+    `1..OwnerPlane.MAX_ID` — the round's one changed expectation.
+  - `SpawnTest`, new, on `MapGen.generate(42L, 200, 140)` with
+    eliminated stub empires (`capitalHex = Empire.NO_CAPITAL`) holding
+    the ids: with 1..127 taken, `spawnEmpire` returns an empire with id
+    128 and `s.owner[it.capitalHex] == 128`; with 1..255 taken, id 256
+    and `s.owner[it.capitalHex] == 256`.
+  - `WorldRoutesTest`, new: a world holding realms 1 and 257, with a
+    different number of hexes each and one discovered city on realm
+    257's land. `GET /world/meta` gives each realm its own `area`,
+    realm 257 `cities == 1` and realm 1 `cities == 0`, and the city's
+    `ownerEmpireId == 257`.
+  - `OrderRoutesTest`, new: realm 257 may queue a garrison on a hex it
+    owns; realm 1 is refused the same hex with `hex … not yours`.
+- [ ] **Step 2: Run them** —
+  `./gradlew :server:test --tests '*SpawnTest*' --tests '*WorldRoutesTest*' --tests '*OrderRoutesTest*'`.
+  Expected: the two new Spawn tests fail on capacity exhausted; the
+  meta test fails with realm 1 credited with realm 257's land and city.
+  The renamed exhaustion test and the order test pass already and stay
+  as guards.
+- [ ] **Step 3: Implement.** Raise the ceiling; correct the comment
+  above `lowestUnusedEmpireId`, which still explains the 127 limit.
+  Index the two per-realm counts by realm id, sized as in Task 2.
+- [ ] **Step 4: Run the gate.** Expected: all green. Then
+  `grep -rn "0xFF" server/src/main` — expected: no line that reads an
+  owner or indexes by a realm id.
+- [ ] **Step 5: Commit** — `fix(server): realm ids beyond one byte in spawn and meta`.
 
 ### Task 6: Round close (Georg and Georg's session)
 
