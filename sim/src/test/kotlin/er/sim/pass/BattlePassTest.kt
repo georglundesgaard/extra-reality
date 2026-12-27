@@ -633,6 +633,73 @@ class BattlePassTest {
         assertTrue(s.garrisons.isEmpty(), "left standing with ${s.garrisons.firstOrNull()?.strength}")
     }
 
+    @Test fun `shares go by size, not by power, also when a target is not infantry`() {
+        // A blow of 100 over 200 bodies is half each. Shared by power (60 and 100) the cavalry
+        // would keep 62 and the infantry 38.
+        val s = clash(
+            UnitTypes.counts(infantry = 100),
+            armies = listOf(UnitTypes.counts(cavalry = 100), UnitTypes.counts(infantry = 100)),
+        )
+        BattlePass.run(s, flatTuning(attritionDivisor = 1), TickReport(s.tick))
+        assertEquals(listOf(0, 50, 0), countsOf(s, 11))
+        assertEquals(listOf(50, 0, 0), countsOf(s, 12))
+    }
+
+    @Test fun `whether the blow is one blow is asked after the factors`() {
+        // 107 against the army and 106 against the garrison, and 53 against both on 50% ground:
+        // one blow, so the unit the floors of 31 and 21 leave over still lands, on the garrison.
+        val s = clash(
+            UnitTypes.counts(infantry = 101, cavalry = 10),
+            armies = listOf(UnitTypes.counts(infantry = 100)), garrison = 70,
+        )
+        s.terrain[s.armies.first { it.id == 1 }.hex] = Terrain.FOREST.toByte()
+        val factors = IntArray(Terrain.COUNT) { 100 }
+        factors[Terrain.FOREST] = 50
+
+        BattlePass.run(s, flatTuning(attritionDivisor = 1, terrainBattleFactor = factors), TickReport(s.tick))
+
+        assertEquals(69, strengthOf(s, 11))
+        assertEquals(48, garrisonOf(s))
+    }
+
+    @Test fun `against several realms the shares keep their floors`() {
+        // 58.8 and 41.2 of a blow of 100; a top-up would cost realm 2's army 59.
+        val s = world()
+        s.empires += Empire(3, "C", 200, 100)
+        s.armies += Army(1, 1, Hexes.id(10, 10, s.width), 100)
+        s.armies += Army(2, 2, Hexes.id(7, 10, s.width), 100)
+        s.armies += Army(3, 3, Hexes.id(13, 10, s.width), 70)
+
+        BattlePass.run(s, flatTuning(attritionDivisor = 1), TickReport(s.tick))
+
+        assertEquals(42, strengthOf(s, 2))
+        assertEquals(29, strengthOf(s, 3))
+    }
+
+    @Test fun `a garrison of twenty million lands its whole blow`() {
+        // Twenty million times 150 does not fit an Int; the blow is 30 million, a tenth of it lost.
+        val s = clash(UnitTypes.counts(infantry = 5_000_000), garrison = 20_000_000)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(2_000_000, strengthOf(s, 1))
+    }
+
+    @Test fun `a destroyed army's BattleTick lists all it had as lost, and nothing left`() {
+        val s = clash(
+            UnitTypes.counts(infantry = 3, cavalry = 2, siege = 1),
+            armies = listOf(UnitTypes.counts(infantry = 150)),
+        )
+        val r = TickReport(s.tick)
+        BattlePass.run(s, Tuning(), r)
+
+        assertTrue(s.armies.none { it.id == 1 })
+        val mine = eventsOf(r, 1).filterIsInstance<ReportEvent.BattleTick>().single()
+        assertEquals(listOf(3, 2, 1), mine.lossByType)
+        assertEquals(listOf(0, 0, 0), mine.countsAfter)
+        val asOpponent = eventsOf(r, 2).filterIsInstance<ReportEvent.BattleTick>().single().opponents.single()
+        assertEquals(listOf(3, 2, 1), asOpponent.lossByType)
+        assertEquals(listOf(0, 0, 0), asOpponent.countsAfter)
+    }
+
     // --- combatants ------------------------------------------------------------------------
 
     @Test fun `combatants lists armies then garrisons, each by ascending id, alive only`() {
