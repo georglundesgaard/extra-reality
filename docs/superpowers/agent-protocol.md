@@ -217,7 +217,9 @@ and merges what no longer needs a human.
 4. CI is green at the PR's current head sha: both jobs of the `ci`
    workflow, `sim and server tests` and `legacy client gate` (Phase 0
    task 0.5, 2026-12-26). CI repeats the gates on GitHub's machine; it
-   does not replace the reviewer's own run or judgment.
+   does not replace the reviewer's own run or judgment. Since
+   2026-12-27 the ruleset `protect-main` requires both jobs, so GitHub
+   refuses the merge — and any direct push to `main` — without them.
 
 **Merge mechanics** (stacked-PR pattern; see the round-1 incident): for
 each eligible PR in stack order — retarget to `main`
@@ -329,3 +331,7 @@ and merge rules as above. What differs:
   release it back to the coordinator.
 - Merge anything directly whenever desired — the coordinator detects
   merged PRs and continues from the new state.
+- Documents (plans, specs, this protocol) go to `main` through a pull
+  request as well: the ruleset accepts no commit there before CI has
+  passed on it. Such a PR is Georg's, or his session's at his word; it
+  is not a task PR and needs no verdict.

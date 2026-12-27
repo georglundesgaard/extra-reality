@@ -22,7 +22,7 @@ publish history that was deliberately left out.
 - Client gate (run after every change): `cd client && npx vitest run && npx tsc --noEmit && npx vite build`
 - Server/sim tests: `./gradlew :server:test :sim:test` (Docker required; Colima needs `TESTCONTAINERS_RYUK_DISABLED=true`, already set in the build)
 - Local dev stack recipe: `deploy/README.md` → "Dev loop"
-- CI (`.github/workflows/ci.yml`) runs both gates on every PR and on `main`; a PR merges only with CI green at its head
+- CI (`.github/workflows/ci.yml`) runs both gates on every PR and on `main`. Both jobs are required on `main`: nothing merges, and nothing can be pushed there directly, without them — documents go through a PR too
 - Mutation testing (diagnostic, not a gate, on demand): `./gradlew :sim:pitest` and `cd client && npm run mutate` — see README's "Mutation testing"
 
 ## How this repo is developed
