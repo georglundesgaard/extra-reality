@@ -663,4 +663,182 @@ class OrderRoutesTest {
             val long = List(10_001) { 0 }
             assertEquals(listOf("0: path too long"), submit("""[{"type":"move","armyId":1,"path":$long}]"""))
         }
+
+    @Test fun `a recruit by type is priced by type`() = asPlayer("orders-typed-recruit") { submit ->
+        assertEquals(emptyList(), submit("""[{"type":"recruit","counts":{"cavalry":50}}]"""), "20 a head is all of 1,000")
+        assertEquals(
+            listOf(overspend(1, 1010, 1000)),
+            submit("""[{"type":"recruit","counts":{"cavalry":50}},{"type":"recruit","counts":{"infantry":1}}]"""),
+        )
+        assertEquals(
+            listOf(overspend(1, 1010, 1000)),
+            submit("""[{"type":"recruit","counts":{"infantry":40,"cavalry":15,"siege":15}},{"type":"recruit","strength":1}]"""),
+        )
+    }
+
+    @Test fun `a reinforce by type is priced by type`() = asPlayer("orders-typed-reinforce", prepare = {
+        it.empire(1)!!.treasury = 999
+    }) { submit ->
+        assertEquals(listOf(overspend(0, 1000, 999)), submit("""[{"type":"reinforce","armyId":1,"counts":{"cavalry":50}}]"""))
+        assertEquals(emptyList(), submit("""[{"type":"reinforce","armyId":1,"counts":{"cavalry":49}}]"""))
+    }
+
+    @Test fun `counts that say nothing usable are refused, each with its own sentence`() =
+        asPlayer("orders-counts-refused", prepare = { it.empire(1)!!.treasury = Int.MAX_VALUE }) { submit ->
+            for ((fields, sentence) in listOf(
+                """"NUMBER":5,"counts":{"cavalry":5}""" to "NEEDS",
+                """"other":1""" to "NEEDS",
+                """"NUMBER":null,"counts":null""" to "NEEDS",
+                """"counts":{"dragons":1}""" to "unknown unit type",
+                """"counts":{"infantry":5,"Cavalry":0}""" to "unknown unit type",
+                """"counts":{"dragons":-1,"siege":-1}""" to "unknown unit type",
+                """"counts":{"infantry":-1,"cavalry":10}""" to "RANGE",
+                """"counts":{}""" to "RANGE",
+                """"counts":{"infantry":0,"cavalry":0,"siege":0}""" to "RANGE",
+                """"counts":{"infantry":500000,"siege":500001}""" to "RANGE",
+                // Both would be cheap or free in 32 bits: a cost of six billion, and a total that wraps to 1.
+                """"counts":{"siege":300000000}""" to "RANGE",
+                """"counts":{"infantry":2147483647,"cavalry":2147483647,"siege":3}""" to "RANGE",
+            )) {
+                fun reason(needs: String, range: String) =
+                    listOf("0: " + sentence.replace("NEEDS", needs).replace("RANGE", range))
+                assertEquals(
+                    reason("recruit needs strength or counts", "recruit strength out of range"),
+                    submit("""[{"type":"recruit",${fields.replace("NUMBER", "strength")}}]"""),
+                    fields,
+                )
+                assertEquals(
+                    reason("reinforce needs amount or counts", "reinforce amount out of range"),
+                    submit("""[{"type":"reinforce","armyId":1,${fields.replace("NUMBER", "amount")}}]"""),
+                    fields,
+                )
+            }
+            // The largest order there is, spread over the types.
+            assertEquals(emptyList(), submit("""[{"type":"recruit","counts":{"infantry":500000,"siege":500000}}]"""))
+            // The army comes before the counts, as in the sim.
+            assertEquals(listOf("0: army 2 not yours"), submit("""[{"type":"reinforce","armyId":2,"counts":{"dragons":1}}]"""))
+        }
+
+    /** Army 3: 100 infantry and 40 cavalry at the capital. Army 4: 50 cavalry beside it. */
+    private fun mixedArmies(s: WorldState) {
+        val capital = s.empire(1)!!.capitalHex
+        s.empire(1)!!.treasury = 1000
+        s.armies += Army(id = 3, empireId = 1, hex = capital, counts = UnitTypes.counts(infantry = 100, cavalry = 40))
+        s.armies += Army(id = 4, empireId = 1, hex = capital, counts = UnitTypes.counts(cavalry = 50))
+    }
+
+    private fun split(counts: String, armyId: Int = 3, path: String? = null) =
+        """{"type":"split","armyId":$armyId,"counts":{$counts}${if (path == null) "" else ""","path":$path"""}}"""
+
+    @Test fun `a split is free, and refused in the order the sim would refuse it`() =
+        asPlayer("orders-split", prepare = { mixedArmies(it); it.empire(1)!!.treasury = 0 }) { submit ->
+            assertEquals(emptyList(), submit("[${split(""""cavalry":40""")}]"))
+            assertEquals(emptyList(), submit("[${split(""""infantry":90,"cavalry":40""")}]"), "ten stay behind")
+            assertEquals(emptyList(), submit("[${split(""""infantry":10""", path = "[]")}]"))
+
+            val cases = listOf(
+                split(""""cavalry":10""", armyId = 77) to "army 77 not found",
+                split(""""cavalry":10""", armyId = 2) to "army 2 not yours",
+                split(""""dragons":10""") to "unknown unit type",
+                split(""""infantry":-1,"cavalry":11""") to "split counts out of range",
+                split("") to "split counts out of range",
+                split(""""infantry":1000001""") to "split counts out of range",
+                split(""""infantry":2147483647,"cavalry":2147483647,"siege":3""") to "split counts out of range",
+                split(""""cavalry":41""") to "split takes more than the army has",
+                split(""""infantry":10,"siege":1""") to "split takes more than the army has",
+                split(""""cavalry":9""") to "split leaves a half under 10 units",
+                split(""""infantry":91,"cavalry":40""") to "split leaves a half under 10 units",
+                split(""""infantry":100,"cavalry":40""") to "split leaves a half under 10 units",
+                // Two faults at once.
+                split(""""dragons":-1""", armyId = 2) to "army 2 not yours",
+                split(""""dragons":-1""") to "unknown unit type",
+                split(""""siege":1""") to "split takes more than the army has",
+                split(""""cavalry":9""", path = "[-1]") to "split leaves a half under 10 units",
+            )
+            for ((order, sentence) in cases) assertEquals(listOf("0: $sentence"), submit("[$order]"), order)
+            assertEquals(listOf("0: malformed order payload"), submit("""[{"type":"split","armyId":3}]"""))
+        }
+
+    @Test fun `a split's path is checked as a move's is`() {
+        lateinit var paths: List<Pair<String, String>>
+        asPlayer("orders-split-path", prepare = { s ->
+            mixedArmies(s)
+            val out = IntArray(6)
+            val capital = s.empire(1)!!.capitalHex
+            Hexes.neighbors(capital, s.width, s.height, out)
+            s.terrain[out[0]] = Terrain.PLAINS.toByte()
+            Hexes.setEdge(s, capital, out[0], Hexes.EDGE_RIVER)
+            val mountain = (0 until s.size).first { s.terrain[it].toInt() == Terrain.MOUNTAIN }
+            paths = listOf(
+                "[${firstWaterHex(s)}]" to "move path crosses water",
+                "[$mountain]" to "move path crosses impassable terrain",
+                "[${out[0]}]" to "move path crosses a river without a bridge",
+                "[${s.size}]" to "move path leaves the map",
+                "${List(10_001) { capital }}" to "path too long",
+            )
+        }) { submit ->
+            for ((path, sentence) in paths) {
+                assertEquals(listOf("0: $sentence"), submit("[${split(""""cavalry":20""", path = path)}]"))
+                assertEquals(listOf("0: $sentence"), submit("""[{"type":"move","armyId":3,"path":$path}]"""))
+            }
+        }
+    }
+
+    /** Intake sees the world as it stands; the sim applies the orders in turn, and may well have the units by then. */
+    @Test fun `a split is left to the sim once an earlier order adds to the army`() =
+        asPlayer("orders-split-after", prepare = ::mixedArmies) { submit ->
+            val tooMany = split(""""cavalry":45""")
+            val tooFewLeft = split(""""infantry":95,"cavalry":40""")
+            val reinforce = """{"type":"reinforce","armyId":3,"counts":{"cavalry":5}}"""
+            val merge = """{"type":"merge","armyId":4,"intoArmyId":3}"""
+            for (order in listOf(tooMany, tooFewLeft)) {
+                assertEquals(emptyList(), submit("[$reinforce,$order]"))
+                assertEquals(emptyList(), submit("[$merge,$order]"))
+            }
+
+            val refused = "split takes more than the army has"
+            assertEquals(listOf("0: $refused"), submit("[$tooMany]"))
+            assertEquals(listOf("0: $refused"), submit("[$tooMany,$reinforce]"), "the reinforce comes too late")
+            assertEquals(
+                listOf("1: $refused"),
+                submit("""[{"type":"reinforce","armyId":4,"amount":5},$tooMany]"""),
+                "another army's reinforce",
+            )
+            assertEquals(
+                listOf("1: $refused"),
+                submit("""[{"type":"merge","armyId":3,"intoArmyId":4},$tooMany]"""),
+                "army 3 joined another; none joined it",
+            )
+            // Only the two checks against the army's counts are left to the sim.
+            assertEquals(listOf("1: unknown unit type"), submit("[$reinforce,${split(""""dragons":1""")}]"))
+            assertEquals(listOf("1: move path leaves the map"), submit("[$reinforce,${split(""""cavalry":45""", path = "[-1]")}]"))
+        }
+
+    /** The sim never lets a split take a whole army, whatever a host sets the least half to. */
+    @Test fun `a least half below one still leaves one unit on each side`() =
+        asPlayer("orders-split-min-zero", tuning = Tuning(splitMinUnits = 0), prepare = ::mixedArmies) { submit ->
+            assertEquals(emptyList(), submit("[${split(""""infantry":1""")}]"))
+            assertEquals(emptyList(), submit("[${split(""""infantry":99,"cavalry":40""")}]"))
+            assertEquals(
+                listOf("0: split leaves a half under 1 units"),
+                submit("[${split(""""infantry":100,"cavalry":40""")}]"),
+            )
+        }
+
+    @Test fun `a merge is free, and refused in the order the sim would refuse it`() =
+        asPlayer("orders-merge", prepare = { s ->
+            mixedArmies(s)
+            s.empire(1)!!.treasury = 0
+            s.armies += Army(id = 5, empireId = 1, hex = s.empire(1)!!.capitalHex + 1, strength = 20)
+        }) { submit ->
+            fun merge(army: Int, into: Int) = """[{"type":"merge","armyId":$army,"intoArmyId":$into}]"""
+            assertEquals(emptyList(), submit(merge(4, 3)))
+            assertEquals(listOf("0: army 77 not found"), submit(merge(77, 3)))
+            assertEquals(listOf("0: army 77 not found"), submit(merge(3, 77)))
+            assertEquals(listOf("0: army 2 not yours"), submit(merge(2, 3)))
+            assertEquals(listOf("0: army 2 not yours"), submit(merge(3, 2)))
+            assertEquals(listOf("0: army 2 not yours"), submit(merge(2, 2)))
+            assertEquals(listOf("0: cannot merge an army with itself"), submit(merge(3, 3)))
+            assertEquals(listOf("0: armies not on the same hex"), submit(merge(5, 3)))
+        }
 }
