@@ -102,12 +102,12 @@ class EmissionPassTest {
     private val mid = Hexes.id(30, 30, 60)
 
     /** The world after one pass over [fill]'s forces: how much empire 1 owns, and its control at [mid]. */
-    private fun claimed(fill: (WorldState) -> Unit): Pair<Int, Int> {
+    private fun claimed(t: Tuning = Tuning(), fill: (WorldState) -> Unit): Pair<Int, Int> {
         val s = WorldState.empty(60, 60, 1L)
         s.terrain.fill(Terrain.PLAINS.toByte())
         s.empires += Empire(1, "A", 0, 100)
         fill(s)
-        EmissionPass.run(s, Tuning(), TickReport(1))
+        EmissionPass.run(s, t, TickReport(1))
         return (0 until s.size).count { s.owner[it] == 1 } to (s.control[mid].toInt() and 0xFF)
     }
 
@@ -118,6 +118,12 @@ class EmissionPassTest {
     @Test fun `infantry and garrisons stop at radius 15`() {
         assertEquals(721, claimed { it.armies += Army(1, 1, mid, 400) }.first)
         assertEquals(721, claimed { it.garrisons += Garrison(1, 1, mid, 400) }.first)
+    }
+
+    @Test fun `a garrison's cap is not infantry's`() {
+        val lowerGarrisonCap = Tuning(emissionRadiusMax = 12)
+        assertEquals(469, claimed(lowerGarrisonCap) { it.garrisons += Garrison(1, 1, mid, 400) }.first)
+        assertEquals(721, claimed(lowerGarrisonCap) { it.armies += Army(1, 1, mid, 400) }.first)
     }
 
     private fun claimedBy(counts: IntArray) = claimed { it.armies += Army(1, 1, mid, counts) }

@@ -50,9 +50,14 @@ object EmpireColors {
     }
 }
 
-/** [counts] is how many units of each type the army has, indexed by the ids in [UnitTypes]. */
-class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
+class Army(val id: Int, val empireId: Int, var hex: Int, counts: IntArray,
            val path: ArrayDeque<Int> = ArrayDeque()) {
+    /**
+     * How many units of each type the army has, indexed by the ids in [UnitTypes]. Its own copy:
+     * two armies built from one array must not share their losses.
+     */
+    val counts: IntArray = counts.copyOf()
+
     init {
         require(counts.size == UnitTypes.COUNT) {
             "army $id has ${counts.size} counts, not one for each of the ${UnitTypes.COUNT} unit types"
@@ -72,7 +77,11 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
         return parts
     }
 
+    /** Takes in [more], one count per type and none negative; refuses anything else before changing a count. */
     fun add(more: IntArray) {
+        require(more.size == counts.size && more.all { it >= 0 }) {
+            "army $id cannot take in ${more.toList()}: that is not a count per unit type, none negative"
+        }
         for (i in counts.indices) counts[i] += more[i]
     }
 }

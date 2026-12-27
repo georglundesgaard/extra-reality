@@ -99,6 +99,8 @@ object TickPipeline {
             is RecruitArmy -> applyRecruitArmy(s, order, t, r)
             is ReinforceArmy -> applyReinforceArmy(s, order, t, r)
             is BuildGarrison -> applyBuildGarrison(s, order, t, r)
+            is SplitArmy -> applySplitArmy(s, order, t, r)
+            is MergeArmies -> applyMergeArmies(s, order, r)
             is MoveArmy -> applyMoveArmy(s, order, r)
             is DisbandArmy -> applyDisbandArmy(s, order, r)
             is DisbandGarrison -> applyDisbandGarrison(s, order, r)
@@ -112,12 +114,12 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "empire not found or eliminated")
             return
         }
-        if (order.strength <= 0) {
+        val counts = UnitTypes.normalize(order.counts)
+        if (counts == null) {
             r.empire(order.empireId).notes.add("recruit: strength must be positive")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "strength must be positive")
             return
         }
-        val counts = UnitTypes.counts(infantry = order.strength)
         val cost = Composition.cost(counts, t)
         if (empire.treasury < cost) {
             r.empire(order.empireId).notes.add("recruit: cannot afford")
@@ -133,7 +135,8 @@ object TickPipeline {
         val army = Army(s.nextEntityId++, empire.id, empire.capitalHex, counts)
         s.armies += army
         r.empire(empire.id).events += ReportEvent.OrderApplied(
-            "recruit", strength = order.strength, hex = empire.capitalHex, forceId = army.id
+            "recruit", strength = army.size, hex = empire.capitalHex, forceId = army.id,
+            counts = counts.toList(), countsAfter = army.counts.toList()
         )
     }
 
@@ -155,12 +158,13 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "army not at capital")
             return
         }
-        if (order.amount <= 0) {
+        val counts = UnitTypes.normalize(order.counts)
+        if (counts == null) {
             r.empire(order.empireId).notes.add("reinforce: amount must be positive")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "amount must be positive")
             return
         }
-        val counts = UnitTypes.counts(infantry = order.amount)
+        if (!fitsOneArmy(army.counts, counts)) return reject(r, order, "reinforce", TOO_MANY_UNITS)
         val cost = Composition.cost(counts, t)
         if (empire.treasury < cost) {
             r.empire(order.empireId).notes.add("reinforce: cannot afford")
@@ -170,7 +174,8 @@ object TickPipeline {
         empire.treasury -= cost.toInt()
         army.add(counts)
         r.empire(empire.id).events += ReportEvent.OrderApplied(
-            "reinforce", strength = order.amount, hex = army.hex, forceId = army.id
+            "reinforce", strength = Composition.size(counts), hex = army.hex, forceId = army.id,
+            counts = counts.toList(), countsAfter = army.counts.toList()
         )
     }
 
@@ -229,6 +234,58 @@ object TickPipeline {
         )
     }
 
+    private fun applySplitArmy(s: WorldState, order: SplitArmy, t: Tuning, r: TickReport) {
+        val parent = s.armies.firstOrNull { it.id == order.armyId }
+        if (parent == null || parent.empireId != order.empireId) return reject(r, order, "split", ARMY_NOT_OWNED)
+        val counts = UnitTypes.normalize(order.counts) ?: return reject(r, order, "split", "counts invalid")
+        if (counts.indices.any { counts[it] > parent.counts[it] }) return reject(r, order, "split", "not enough units")
+        // At least one unit whatever the tuning says: an army of nobody fails the tick's invariants.
+        val fewest = maxOf(1, t.splitMinUnits)
+        val detachedSize = Composition.size(counts)
+        if (detachedSize < fewest || parent.size - detachedSize < fewest) {
+            return reject(r, order, "split", "half too small")
+        }
+
+        for (i in counts.indices) parent.counts[i] -= counts[i]
+        val detached = Army(s.nextEntityId++, parent.empireId, parent.hex, counts, ArrayDeque(order.path))
+        s.armies += detached
+        r.empire(order.empireId).events += ReportEvent.OrderApplied(
+            "split", strength = detachedSize, hex = parent.hex, forceId = parent.id,
+            counts = counts.toList(), countsAfter = parent.counts.toList(), otherForceId = detached.id
+        )
+    }
+
+    private fun applyMergeArmies(s: WorldState, order: MergeArmies, r: TickReport) {
+        val army = s.armies.firstOrNull { it.id == order.armyId }
+        val into = s.armies.firstOrNull { it.id == order.intoArmyId }
+        if (army == null || army.empireId != order.empireId || into == null || into.empireId != order.empireId) {
+            return reject(r, order, "merge", ARMY_NOT_OWNED)
+        }
+        if (army === into) return reject(r, order, "merge", "cannot merge an army with itself")
+        if (army.hex != into.hex) return reject(r, order, "merge", "armies not on the same hex")
+        if (!fitsOneArmy(into.counts, army.counts)) return reject(r, order, "merge", TOO_MANY_UNITS)
+
+        into.add(army.counts)
+        // No ForceLost: nobody died, and the units are all still there under the other id.
+        s.armies.remove(army)
+        r.empire(order.empireId).events += ReportEvent.OrderApplied(
+            "merge", strength = army.size, hex = into.hex, forceId = into.id,
+            counts = army.counts.toList(), countsAfter = into.counts.toList(), otherForceId = army.id
+        )
+    }
+
+    private const val ARMY_NOT_OWNED = "army not found or not owned"
+    private const val TOO_MANY_UNITS = "too many units"
+
+    /** An army's size is an Int: past that it would turn negative, and be culled as lost. */
+    private fun fitsOneArmy(a: IntArray, b: IntArray): Boolean =
+        Composition.size(a).toLong() + Composition.size(b) <= Int.MAX_VALUE
+
+    private fun reject(r: TickReport, order: Order, orderType: String, reason: String) {
+        r.empire(order.empireId).notes.add("$orderType: $reason")
+        r.empire(order.empireId).events += ReportEvent.OrderRejected(orderType, reason)
+    }
+
     private fun applyDisbandArmy(s: WorldState, order: DisbandArmy, r: TickReport) {
         val army = s.armies.firstOrNull { it.id == order.armyId }
         if (army == null || army.empireId != order.empireId) {
@@ -238,7 +295,8 @@ object TickPipeline {
         }
         s.armies.remove(army)
         r.empire(order.empireId).events += ReportEvent.OrderApplied(
-            "disband_army", strength = army.size, hex = army.hex, forceId = army.id
+            "disband_army", strength = army.size, hex = army.hex, forceId = army.id,
+            counts = army.counts.toList()
         )
         // A disband is a force lost too — the story tells it differently from a battle death,
         // which is exactly why ForceLost carries a cause rather than being one flat type.

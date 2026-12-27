@@ -4,6 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class CompositionTest {
@@ -40,6 +41,37 @@ class CompositionTest {
         a.add(UnitTypes.counts(cavalry = 5)); assertContentEquals(intArrayOf(51, 30, 9), a.counts)
         assertContentEquals(intArrayOf(100, 0, 0), Army(2, 1, 0, 100).counts)
         assertFailsWith<IllegalArgumentException> { Army(3, 1, 0, intArrayOf(1, 2)) }
+    }
+
+    @Test fun `an army takes units only as one count per type, none negative, or not at all`() {
+        val a = Army(1, 1, 0, UnitTypes.counts(60, 30, 10))
+        val refused = listOf(
+            intArrayOf(5, 5), intArrayOf(5, 5, 5, 0), intArrayOf(5, 5, -1), intArrayOf(-1, 5, 5),
+        )
+        for (more in refused) {
+            assertFailsWith<IllegalArgumentException>("${more.toList()}") { a.add(more) }
+            assertContentEquals(intArrayOf(60, 30, 10), a.counts, "${more.toList()} must change nothing")
+        }
+    }
+
+    @Test fun `two armies built from one array do not share their losses`() {
+        val counts = UnitTypes.counts(60, 30, 10)
+        val a = Army(1, 1, 0, counts)
+        val b = Army(2, 1, 0, counts)
+        a.lose(15)
+        assertContentEquals(intArrayOf(60, 30, 10), b.counts)
+        assertContentEquals(intArrayOf(60, 30, 10), counts)
+    }
+
+    @Test fun `an order's counts become one per type, or nothing`() {
+        assertContentEquals(intArrayOf(100, 50, 10), UnitTypes.normalize(listOf(100, 50, 10)))
+        assertContentEquals(intArrayOf(0, 20, 0), UnitTypes.normalize(listOf(0, 20)))
+        assertContentEquals(intArrayOf(Int.MAX_VALUE - 1, 1, 0), UnitTypes.normalize(listOf(Int.MAX_VALUE - 1, 1)))
+        val refused = listOf(
+            emptyList(), listOf(0, 0, 0), listOf(-5, 10), listOf(1, 1, 1, 1), listOf(1, 1, 1, 0),
+            listOf(Int.MAX_VALUE, 1), listOf(Int.MAX_VALUE, Int.MAX_VALUE, 3),   // the last wraps to 1 in Int
+        )
+        for (counts in refused) assertNull(UnitTypes.normalize(counts), "$counts")
     }
 
     @Test fun `a tick that leaves an army with a negative count is refused`() {
@@ -107,6 +139,8 @@ class CompositionTest {
     @Test fun `a table with a row missing or misnamed is refused`() {
         assertFailsWith<IllegalArgumentException> { Tuning(unitTypes = UnitTypes.DEFAULTS.dropLast(1)) }
         assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(name = "horse") } }
+        // Right name, wrong id: only the id check can refuse this one.
+        assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(id = 2) } }
     }
 
     @Test fun `changing one type leaves the others and the rest of the tuning alone`() {
