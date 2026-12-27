@@ -1,0 +1,142 @@
+{
+  "adapter": "Apple M5",
+  "all": {
+    "avgFps": 278.717552872098,
+    "frames": 5021,
+    "maxMs": 105.442,
+    "medianMs": 2.531,
+    "onePercentLowFps": 70.916956244238,
+    "p99Ms": 14.101
+  },
+  "bands": {
+    "L0": {
+      "avgFps": 266.226976176326,
+      "frames": 512,
+      "maxMs": 88.856,
+      "medianMs": 2.987,
+      "onePercentLowFps": 173.550850399167,
+      "p99Ms": 5.762,
+      "renderCpuMs": {
+        "max": 375.084989501953,
+        "median": 0.584999976634979,
+        "p99": 1.51300002288818
+      },
+      "renderGpuMs": {
+        "max": 0.0,
+        "median": 0.0,
+        "p99": 0.0
+      }
+    },
+    "L1": {
+      "avgFps": 300.979558187165,
+      "frames": 1675,
+      "maxMs": 105.442,
+      "medianMs": 2.997,
+      "onePercentLowFps": 183.183733284484,
+      "p99Ms": 5.459,
+      "renderCpuMs": {
+        "max": 98.8350009155273,
+        "median": 0.514000020980835,
+        "p99": 1.45000003814697
+      },
+      "renderGpuMs": {
+        "max": 0.0,
+        "median": 0.0,
+        "p99": 0.0
+      }
+    },
+    "L2": {
+      "avgFps": 442.047263205804,
+      "frames": 2466,
+      "maxMs": 37.246,
+      "medianMs": 2.199,
+      "onePercentLowFps": 362.713093942691,
+      "p99Ms": 2.757,
+      "renderCpuMs": {
+        "max": 11.464999786377,
+        "median": 0.207000007033348,
+        "p99": 0.400999998569489
+      },
+      "renderGpuMs": {
+        "max": 0.0,
+        "median": 0.0,
+        "p99": 0.0
+      }
+    },
+    "L3": {
+      "avgFps": 74.3775278001169,
+      "frames": 368,
+      "maxMs": 16.646,
+      "medianMs": 13.301,
+      "onePercentLowFps": 62.4570607707201,
+      "p99Ms": 16.011,
+      "renderCpuMs": {
+        "max": 35.1969993896484,
+        "median": 11.1780002288818,
+        "p99": 13.3479999923706
+      },
+      "renderGpuMs": {
+        "max": 0.0,
+        "median": 0.0,
+        "p99": 0.0
+      }
+    }
+  },
+  "engine": "4.8-stable (official)",
+  "entityStats": {
+    "animated_armies": 0,
+    "animated_figures": 0,
+    "armies": 12,
+    "figures": 258
+  },
+  "focused": false,
+  "marksMs": {
+    "all_chunks": 396,
+    "first_chunk": 387,
+    "first_frame": 776,
+    "main_ready": 336,
+    "meta": 339,
+    "scene_built": 387,
+    "world_ready": 781
+  },
+  "os": "macOS",
+  "peakStaticMemoryBytes": 0.0,
+  "peakVideoMemoryBytes": 84597811.0,
+  "renderingDriver": "opengl3",
+  "renderingMethod": "gl_compatibility",
+  "screenRefreshHz": 120.0,
+  "screenScale": 2.0,
+  "viewport": [
+    1920,
+    1080
+  ],
+  "vsync": false,
+  "vsyncMode": 0,
+  "windowSize": [
+    1920,
+    1080
+  ],
+  "world": {
+    "height": 350,
+    "hexes": 175000,
+    "width": 500
+  },
+  "worldStats": {
+    "chunk_builds": 94,
+    "chunk_nodes": 0,
+    "max_tree_build_ms": 2.404,
+    "tree_builds": 16,
+    "tree_nodes": 0,
+    "trees": 0
+  },
+  "worstFrameNearBandEdgeMs": {
+    "24": 105.442,
+    "6": 88.856,
+    "96": 37.246
+  },
+  "zoom": {
+    "fromPxPerHex": 3.72107892107892,
+    "seconds": 16.0,
+    "toPxPerHex": 200.0
+  }
+}
