@@ -59,7 +59,7 @@ class SupplyStateTest {
         val stored = assertNotNull(deps.repo.latestSnapshot())
         assertEquals(1L, stored.tick)
         val after = stored.armies.single { it.id == army.id }
-        assertEquals(5, after.stock)
+        assertEquals(4, after.stock)       // stored with 5; cut off, the tick took one
         assertEquals(false, after.connected)
     }
 }

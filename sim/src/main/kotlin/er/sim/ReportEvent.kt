@@ -64,8 +64,9 @@ sealed class ReportEvent {
     ) : ReportEvent()
 
     /**
-     * A force lost to something other than battle. [cause] is `"bankruptcy"` (starved down to
-     * nothing by IncomePass and culled) or `"disband"` (the player's own order).
+     * A force lost to something other than battle. [cause] is `"bankruptcy"` (shrunk to nothing by
+     * IncomePass and culled), `"starvation"` (an army cut off with no supplies, ended by
+     * ArmySupplyPass) or `"disband"` (the player's own order).
      *
      * Battle dead are [ForceDestroyed] instead, and are removed by BattlePass before CapturePass
      * ever sees them — the two are different stories and must not be told with one type.
@@ -171,5 +172,26 @@ sealed class ReportEvent {
         val forceId: Int,
         val hex: Int,
         val byEmpireIds: List<Int>
+    ) : ReportEvent()
+
+    // The three below, from ArmySupplyPass, go to the army's own realm only.
+
+    /** An army went from connected to cut off this tick; [stock] is what it has left after the tick. */
+    data class SupplyCut(val armyId: Int, val hex: Int, val stock: Int) : ReportEvent()
+
+    /** An army went from cut off to connected this tick; [stock] is what it has after the tick's refill. */
+    data class SupplyRestored(val armyId: Int, val hex: Int, val stock: Int) : ReportEvent()
+
+    /**
+     * An army cut off with nothing left lost [loss] units this tick. [lossByType] and [countsAfter]
+     * are [loss] and [sizeAfter] per unit type, indexed by the ids in [UnitTypes].
+     */
+    data class Starving(
+        val armyId: Int,
+        val hex: Int,
+        val loss: Int,
+        val lossByType: List<Int>,
+        val sizeAfter: Int,
+        val countsAfter: List<Int>
     ) : ReportEvent()
 }

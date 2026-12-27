@@ -192,4 +192,331 @@ class ArmySupplyPassTest {
             }
         }
     }
+
+    @Test fun `a reach of zero is connected land itself in the last columns too`() {
+        val s = world()
+        for (y in 0 until h) for (x in 0 until w) {
+            assertEquals(x in 16..19, reaches(s, x, y, 0, realm = 2), "hex ($x, $y)")
+        }
+    }
+
+    @Test fun `a realm whose capital is the first hex of the map has connected land`() {
+        val s = world()
+        s.empire(1)!!.capitalHex = 0
+        assertConnected(s, 0..5, 16..19)
+    }
+
+    // --- The pass ---------------------------------------------------------------------------
+
+    /**
+     * 40×9 plains. Realm 1 holds columns 0 to 5 at control 255 around its capital at (1, 4): an
+     * army at x = 3 is at home, one at x = 30 is far.
+     */
+    private fun front(): WorldState {
+        val s = WorldState.empty(FRONT_WIDTH, h, 1L)
+        s.terrain.fill(Terrain.PLAINS.toByte())
+        s.empires += Empire(1, "A", Hexes.id(1, 4, FRONT_WIDTH), 100)
+        for (y in 0 until h) for (x in 0..5) s.hold(x, y)
+        return s
+    }
+
+    private fun WorldState.hold(x: Int, y: Int) {
+        owner[Hexes.id(x, y, width)] = 1
+        control[Hexes.id(x, y, width)] = 255.toByte()
+    }
+
+    /** An army of realm 1 on row 4; left alone, its stock and connection are a new army's. */
+    private fun WorldState.army(
+        x: Int, stock: Int = Army.FULL_STOCK, connected: Boolean = true,
+        counts: IntArray = UnitTypes.counts(infantry = 100),
+    ): Army = Army(nextEntityId++, 1, Hexes.id(x, 4, width), counts).also {
+        it.stock = stock
+        it.connected = connected
+        armies += it
+    }
+
+    /** Runs the pass once; returns realm 1's events, having checked that nobody else got any. */
+    private fun WorldState.supply(t: Tuning = Tuning()): List<ReportEvent> {
+        val r = TickReport(tick)
+        ArmySupplyPass.run(this, t, r)
+        assertTrue(r.perEmpire.keys.all { it == 1 }, "reports for ${r.perEmpire.keys}")
+        assertTrue(r.perEmpire.values.all { it.notes.isEmpty() }, "the pass writes events, never notes")
+        return r.perEmpire[1]?.events.orEmpty()
+    }
+
+    private fun assertSupply(stock: Int, connected: Boolean, army: Army) =
+        assertEquals(stock to connected, army.stock to army.connected)
+
+    @Test fun `an army at home that has never ticked holds a full stock as a number`() {
+        val s = front()
+        val a = s.army(HOME)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(16, true, a)
+    }
+
+    @Test fun `an army at home regains four ticks of stock`() {
+        val s = front()
+        val a = s.army(HOME, stock = 5)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(9, true, a)
+    }
+
+    @Test fun `a refill stops at the maximum`() {
+        val s = front()
+        val a = s.army(HOME, stock = 14)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(16, true, a)
+    }
+
+    @Test fun `an army that comes home is restored, and refills in the same tick`() {
+        val s = front()
+        val a = s.army(HOME, stock = 0, connected = false)
+        assertEquals(listOf(ReportEvent.SupplyRestored(a.id, a.hex, stock = 4)), s.supply())
+        assertSupply(4, true, a)
+        assertEquals(100, a.size)
+    }
+
+    @Test fun `a far army that has never ticked is cut off from a full stock`() {
+        val s = front()
+        val a = s.army(FAR)
+        assertEquals(listOf(ReportEvent.SupplyCut(a.id, a.hex, stock = 15)), s.supply())
+        assertSupply(15, false, a)
+    }
+
+    @Test fun `an army already cut off drains without a word`() {
+        val s = front()
+        val a = s.army(FAR, stock = 15, connected = false)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(14, false, a)
+    }
+
+    @Test fun `the tick that takes the last of the stock costs no units`() {
+        val s = front()
+        val a = s.army(FAR, stock = 1, connected = false)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(0, false, a)
+        assertEquals(100, a.size)
+    }
+
+    @Test fun `an army with nothing left loses a tenth`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0, connected = false)
+        assertEquals(
+            listOf(ReportEvent.Starving(a.id, a.hex, 10, listOf(10, 0, 0), sizeAfter = 90, countsAfter = listOf(90, 0, 0))),
+            s.supply(),
+        )
+        assertSupply(0, false, a)
+        assertEquals(90, a.size)
+    }
+
+    @Test fun `starvation falls across the types in proportion`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0, connected = false, counts = UnitTypes.counts(60, 30, 10))
+        assertEquals(
+            listOf(ReportEvent.Starving(a.id, a.hex, 10, listOf(6, 3, 1), sizeAfter = 90, countsAfter = listOf(54, 27, 9))),
+            s.supply(),
+        )
+        assertEquals(listOf(54, 27, 9), a.counts.toList())
+    }
+
+    @Test fun `a small army starves by one unit at a time`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0, connected = false, counts = UnitTypes.counts(infantry = 9))
+        assertEquals(
+            listOf(ReportEvent.Starving(a.id, a.hex, 1, listOf(1, 0, 0), sizeAfter = 8, countsAfter = listOf(8, 0, 0))),
+            s.supply(),
+        )
+        assertEquals(8, a.size)
+    }
+
+    @Test fun `an army starved to nothing is lost to starvation and gone`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0, connected = false, counts = UnitTypes.counts(infantry = 1))
+        assertEquals(
+            listOf(
+                ReportEvent.Starving(a.id, a.hex, 1, listOf(1, 0, 0), sizeAfter = 0, countsAfter = listOf(0, 0, 0)),
+                ReportEvent.ForceLost(ForceKind.ARMY, a.id, a.hex, "starvation"),
+            ),
+            s.supply(),
+        )
+        assertEquals(emptyList(), s.armies.toList())
+    }
+
+    @Test fun `an army cut off with an empty stock hears of the cut before the hunger`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0)
+        assertEquals(
+            listOf(
+                ReportEvent.SupplyCut(a.id, a.hex, stock = 0),
+                ReportEvent.Starving(a.id, a.hex, 10, listOf(10, 0, 0), sizeAfter = 90, countsAfter = listOf(90, 0, 0)),
+            ),
+            s.supply(),
+        )
+        assertSupply(0, false, a)
+    }
+
+    @Test fun `a stock above the maximum drains from the maximum`() {
+        val s = front()
+        val a = s.army(FAR, stock = 40, connected = false)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(15, false, a)
+    }
+
+    @Test fun `a stock below zero is an empty one`() {
+        val s = front()
+        val a = s.army(FAR, stock = -3, connected = false)
+        assertEquals(listOf(90), s.supply().map { (it as ReportEvent.Starving).sizeAfter })
+        assertSupply(0, false, a)
+        assertEquals(90, a.size)
+    }
+
+    /** A guard: it passes with a pass that does nothing. */
+    @Test fun `an army bankruptcy emptied is not the supply pass's to touch`() {
+        val s = front()
+        val a = s.army(FAR, stock = 16, counts = UnitTypes.counts())
+        assertEquals(emptyList(), s.supply())
+        assertSupply(16, true, a)
+        assertEquals(listOf(a), s.armies.toList())
+    }
+
+    // --- The edges of the tuning ------------------------------------------------------------
+
+    /** A guard: it passes with a pass that does nothing. */
+    @Test fun `the largest stock there is stays full at home`() {
+        val s = front()
+        val a = s.army(HOME)
+        repeat(3) {
+            assertEquals(emptyList(), s.supply(Tuning(stockMax = Int.MAX_VALUE)))
+            assertSupply(Int.MAX_VALUE, true, a)
+        }
+    }
+
+    @Test fun `the largest stock there is drains by one`() {
+        val s = front()
+        val a = s.army(FAR)
+        s.supply(Tuning(stockMax = Int.MAX_VALUE))
+        assertSupply(Int.MAX_VALUE - 1, false, a)
+    }
+
+    @Test fun `the largest refill there is fills the stock and no more`() {
+        val s = front()
+        val empty = s.army(HOME, stock = 0)
+        val some = s.army(HOME, stock = 5)       // 5 and the refill together pass Int
+        s.supply(Tuning(stockRefillPerTick = Int.MAX_VALUE))
+        assertEquals(listOf(16, 16), listOf(empty.stock, some.stock))
+    }
+
+    @Test fun `the largest reach there is connects the far army`() {
+        val s = front()
+        val a = s.army(FAR, stock = 5, connected = false)
+        assertEquals(listOf(ReportEvent.SupplyRestored(a.id, a.hex, stock = 9)), s.supply(Tuning(supplyReach = Int.MAX_VALUE)))
+        assertSupply(9, true, a)
+    }
+
+    @Test fun `eight hexes from connected land is supplied, nine is not`() {
+        val s = front()
+        val eight = s.army(13, stock = 5, connected = false)
+        val nine = s.army(14)
+        s.supply()
+        assertSupply(9, true, eight)
+        assertSupply(15, false, nine)
+    }
+
+    @Test fun `with a reach of zero an army must stand on connected land`() {
+        val s = front()
+        val on = s.army(5, stock = 5, connected = false)
+        val beside = s.army(6)
+        s.supply(Tuning(supplyReach = 0))
+        assertSupply(9, true, on)
+        assertSupply(15, false, beside)
+    }
+
+    @Test fun `with no stock to hold an army starves on its first tick cut off`() {
+        val s = front()
+        val a = s.army(FAR)
+        s.supply(Tuning(stockMax = 0))
+        assertSupply(0, false, a)
+        assertEquals(90, a.size)
+    }
+
+    /** A guard: it passes with a pass that does nothing. */
+    @Test fun `with no refill a stock at home stays as it is`() {
+        val s = front()
+        val a = s.army(HOME, stock = 5)
+        assertEquals(emptyList(), s.supply(Tuning(stockRefillPerTick = 0)))
+        assertSupply(5, true, a)
+    }
+
+    // --- Who is cut off ---------------------------------------------------------------------
+
+    /** A guard: it passes with a pass that does nothing. */
+    @Test fun `a garrison far from home needs no supply`() {
+        val s = front()
+        val g = Garrison(s.nextEntityId++, 1, Hexes.id(FAR, 4, s.width), 50)
+        s.garrisons += g
+        assertEquals(emptyList(), s.supply())
+        assertEquals(50, g.strength)
+        assertEquals(listOf(g), s.garrisons.toList())
+    }
+
+    @Test fun `an army on its realm's own land is cut off when nothing joins that land to the capital`() {
+        val s = front()
+        for (y in 0 until h) for (x in 28..32) s.hold(x, y)
+        val a = s.army(FAR)
+        s.supply()
+        assertSupply(15, false, a)
+    }
+
+    @Test fun `a garrison under it does not supply an army`() {
+        val s = front()
+        for (y in 0 until h) for (x in 28..32) s.hold(x, y)
+        s.garrisons += Garrison(s.nextEntityId++, 1, Hexes.id(FAR, 4, s.width), 500)
+        val a = s.army(FAR)
+        s.supply()
+        assertSupply(15, false, a)
+    }
+
+    @Test fun `an eliminated realm's army is cut off, at home as well`() {
+        val s = front()
+        s.empire(1)!!.eliminated = true
+        val far = s.army(FAR)
+        val home = s.army(HOME)
+        s.supply()
+        assertSupply(15, false, far)
+        assertSupply(15, false, home)
+    }
+
+    @Test fun `an army of a realm nobody knows is cut off like any other`() {
+        val s = front()
+        val a = Army(s.nextEntityId++, 9, Hexes.id(HOME, 4, s.width), 100).also { s.armies += it }
+        val r = TickReport(0)
+        ArmySupplyPass.run(s, Tuning(), r)
+        assertSupply(15, false, a)
+        assertEquals(listOf<ReportEvent>(ReportEvent.SupplyCut(a.id, a.hex, 15)), r.empire(9).events)
+    }
+
+    @Test fun `armies report in the order the world holds them`() {
+        val s = front()
+        val second = s.army(FAR, stock = 0, connected = false, counts = UnitTypes.counts(infantry = 1))
+        val first = s.army(HOME, stock = 0, connected = false)
+        val third = s.army(FAR)
+        s.armies.clear()
+        s.armies += listOf(first, second, third)
+        assertEquals(
+            listOf(
+                ReportEvent.SupplyRestored(first.id, first.hex, 4),
+                ReportEvent.Starving(second.id, second.hex, 1, listOf(1, 0, 0), 0, listOf(0, 0, 0)),
+                ReportEvent.ForceLost(ForceKind.ARMY, second.id, second.hex, "starvation"),
+                ReportEvent.SupplyCut(third.id, third.hex, 15),
+            ),
+            s.supply(),
+        )
+        assertEquals(listOf(first, third), s.armies.toList())
+    }
+
+    private companion object {
+        const val FRONT_WIDTH = 40
+        const val HOME = 3
+        const val FAR = 30
+    }
 }

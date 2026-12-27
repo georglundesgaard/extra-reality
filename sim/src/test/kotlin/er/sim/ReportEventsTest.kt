@@ -1,5 +1,6 @@
 package er.sim
 
+import er.sim.pass.ArmySupplyPass
 import er.sim.pass.CapturePass
 import er.sim.pass.EmissionPass
 import er.sim.pass.ForceKind
@@ -273,5 +274,27 @@ class ReportEventsTest {
         assertEquals(1, eventsOf<ReportEvent.EmpireEliminated>(r, 1).size, "A hears it")
         assertEquals(1, eventsOf<ReportEvent.EmpireEliminated>(r, 2).size, "so does B")
         assertEquals(1, eventsOf<ReportEvent.EmpireEliminated>(r, 2).single().empireId)
+    }
+
+    // --- ArmySupplyPass ----------------------------------------------------------------------
+
+    @Test fun `supply events reach the army's own realm and no other`() {
+        val s = world()
+        own(s, 2, 2, 1)
+        own(s, 17, 17, 2)
+        val back = Army(1, 1, Hexes.id(3, 2, s.width), 100).also { it.stock = 0; it.connected = false }
+        // Beside realm 2's capital: whoever cut the line, the event is not theirs.
+        val lost = Army(2, 1, Hexes.id(16, 17, s.width), 100).also { it.stock = 0 }
+        s.armies += listOf(back, lost)
+        val r = TickReport(0)
+
+        ArmySupplyPass.run(s, Tuning(), r)
+
+        assertEquals(listOf(4 to true, 0 to false), listOf(back, lost).map { it.stock to it.connected })
+        assertEquals(90, lost.size, "the army must actually have starved")
+        assertEquals(1, eventsOf<ReportEvent.SupplyRestored>(r, 1).single().armyId)
+        assertEquals(2, eventsOf<ReportEvent.SupplyCut>(r, 1).single().armyId)
+        assertEquals(2, eventsOf<ReportEvent.Starving>(r, 1).single().armyId)
+        assertEquals(setOf(1), r.perEmpire.keys, "realm 2 hears nothing of it")
     }
 }
