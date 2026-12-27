@@ -4,6 +4,7 @@ import er.sim.*
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BattlePassTest {
@@ -490,6 +491,148 @@ class BattlePassTest {
         assertTrue(eventsOf(r, 1).isEmpty())
     }
 
+    // --- unit types: the blow by the kind of target, losses across the types -------------------
+
+    /**
+     * Realm 1's army 1 of [mine] at (5, 5) against realm 2, all within contact: an army per entry
+     * of [armies], ids from 11, and a garrison, id 21, when [garrison] is not zero. Nothing is
+     * owned, so everyone fights and no home-ground factor applies.
+     */
+    private fun clash(mine: IntArray, armies: List<IntArray> = emptyList(), garrison: Int = 0): WorldState {
+        val s = world()
+        s.armies += Army(1, 1, Hexes.id(5, 5, s.width), mine.copyOf())
+        val spots = listOf(Hexes.id(6, 5, s.width), Hexes.id(4, 5, s.width))
+        armies.forEachIndexed { i, counts -> s.armies += Army(11 + i, 2, spots[i], counts.copyOf()) }
+        if (garrison > 0) s.garrisons += Garrison(21, 2, Hexes.id(5, 6, s.width), garrison)
+        return s
+    }
+
+    private fun countsOf(s: WorldState, armyId: Int): List<Int> =
+        s.armies.first { it.id == armyId }.counts.toList()
+
+    private fun garrisonOf(s: WorldState): Int = s.garrisons.single().strength
+
+    @Test fun `infantry hits a garrison as it always did`() {
+        val s = clash(UnitTypes.counts(infantry = 100), garrison = 200)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(190, garrisonOf(s))
+        assertEquals(listOf(70, 0, 0), countsOf(s, 1), "a garrison of 200 at 150% is 300")
+    }
+
+    @Test fun `infantry facing armies and a garrison at once keeps exact shares`() {
+        // Its blow is the same against both kinds, so the unit left over by the floors still lands.
+        val hundred = UnitTypes.counts(infantry = 100)
+        val s = clash(hundred, armies = listOf(hundred, hundred), garrison = 100)
+        BattlePass.run(s, flatTuning(attritionDivisor = 1), TickReport(s.tick))
+        assertEquals(listOf(66, 67), listOf(strengthOf(s, 11), strengthOf(s, 12)))
+        assertEquals(67, garrisonOf(s))
+    }
+
+    @Test fun `siege troops break a garrison and die to it like anyone else`() {
+        val s = clash(UnitTypes.counts(siege = 100), garrison = 200)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(150, garrisonOf(s), "100 at 500%")
+        assertEquals(listOf(0, 0, 70), countsOf(s, 1))
+    }
+
+    @Test fun `cavalry hits a garrison at half`() {
+        val s = clash(UnitTypes.counts(cavalry = 100), garrison = 200)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(195, garrisonOf(s))
+        assertEquals(listOf(0, 70, 0), countsOf(s, 1))
+    }
+
+    @Test fun `cavalry loses a field battle to as many infantry`() {
+        val s = clash(UnitTypes.counts(cavalry = 100), armies = listOf(UnitTypes.counts(infantry = 100)))
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(94, strengthOf(s, 11), "100 at 60%")
+        assertEquals(listOf(0, 90, 0), countsOf(s, 1))
+    }
+
+    @Test fun `blows that differ by the kind of target keep their floored shares`() {
+        // 600 against the army and 500 against the garrison: 409 and 159, rounded down. There is
+        // no one blow for the shares to add up to; a top-up would cost them 41 and 16.
+        val s = clash(
+            UnitTypes.counts(cavalry = 1_000), armies = listOf(UnitTypes.counts(infantry = 150)), garrison = 70,
+        )
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(110, strengthOf(s, 11))
+        assertEquals(55, garrisonOf(s))
+        assertEquals(listOf(0, 975, 0), countsOf(s, 1))
+    }
+
+    @Test fun `a mixed army adds up its types' blows and spreads its loss over them`() {
+        val s = clash(
+            UnitTypes.counts(infantry = 60, cavalry = 30, siege = 10),
+            armies = listOf(UnitTypes.counts(infantry = 150)),
+        )
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(142, strengthOf(s, 11), "60 + 18 + 2 = 80")
+        assertEquals(listOf(51, 25, 9), countsOf(s, 1), "15 lost: 9, 4.5 and 1.5, the odd unit to the lower id")
+    }
+
+    @Test fun `BattleTick says what each type lost and has left, on both sides' copies`() {
+        val s = clash(
+            UnitTypes.counts(infantry = 60, cavalry = 30, siege = 10),
+            armies = listOf(UnitTypes.counts(infantry = 150)),
+        )
+        val r = TickReport(s.tick)
+        BattlePass.run(s, Tuning(), r)
+
+        val mine = eventsOf(r, 1).filterIsInstance<ReportEvent.BattleTick>().single()
+        assertEquals(listOf(9, 5, 1), mine.lossByType)
+        assertEquals(listOf(51, 25, 9), mine.countsAfter)
+        assertEquals(listOf(8, 0, 0), mine.opponents.single().lossByType)
+        assertEquals(listOf(142, 0, 0), mine.opponents.single().countsAfter)
+
+        val theirs = eventsOf(r, 2).filterIsInstance<ReportEvent.BattleTick>().single()
+        assertEquals(listOf(8, 0, 0), theirs.lossByType)
+        assertEquals(listOf(142, 0, 0), theirs.countsAfter)
+        assertEquals(listOf(9, 5, 1), theirs.opponents.single().lossByType)
+        assertEquals(listOf(51, 25, 9), theirs.opponents.single().countsAfter)
+    }
+
+    @Test fun `a garrison's BattleTick has no unit types, on either side's copy`() {
+        val s = clash(UnitTypes.counts(siege = 100), garrison = 200)
+        val r = TickReport(s.tick)
+        BattlePass.run(s, Tuning(), r)
+
+        val garrison = eventsOf(r, 2).filterIsInstance<ReportEvent.BattleTick>().single()
+        assertNull(garrison.lossByType)
+        assertNull(garrison.countsAfter)
+        assertEquals(listOf(0, 0, 30), garrison.opponents.single().lossByType)
+        val asOpponent = eventsOf(r, 1).filterIsInstance<ReportEvent.BattleTick>().single().opponents.single()
+        assertNull(asOpponent.lossByType)
+        assertNull(asOpponent.countsAfter)
+    }
+
+    @Test fun `any army whose blow is the same against every target keeps exact shares`() {
+        val s = clash(
+            UnitTypes.counts(cavalry = 100),
+            armies = listOf(UnitTypes.counts(infantry = 100), UnitTypes.counts(infantry = 70)),
+        )
+        BattlePass.run(s, flatTuning(attritionDivisor = 1), TickReport(s.tick))
+        // 60 splits 35.3 / 24.7; the floors alone would leave the second army with 46.
+        assertEquals(listOf(65, 45), listOf(strengthOf(s, 11), strengthOf(s, 12)))
+    }
+
+    @Test fun `home ground lifts a typed blow`() {
+        val s = world()
+        ownDisc(s, 5, 5, 1)
+        s.armies += Army(1, 1, Hexes.id(5, 5, s.width), UnitTypes.counts(cavalry = 100))
+        s.armies += Army(2, 2, Hexes.id(7, 5, s.width), 100)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(93, strengthOf(s, 2), "60 at 125% is 75")
+        assertEquals(90, strengthOf(s, 1))
+    }
+
+    @Test fun `five million siege troops destroy a garrison of two million in one pass`() {
+        // Their blow is 25 million, which no longer fits an Int once a percentage multiplies it.
+        val s = clash(UnitTypes.counts(siege = 5_000_000), garrison = 2_000_000)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertTrue(s.garrisons.isEmpty(), "left standing with ${s.garrisons.firstOrNull()?.strength}")
+    }
+
     // --- combatants ------------------------------------------------------------------------
 
     @Test fun `combatants lists armies then garrisons, each by ascending id, alive only`() {
@@ -502,7 +645,7 @@ class BattlePassTest {
         s.garrisons += Garrison(8, 2, Hexes.id(5, 5, s.width), 50)
         s.garrisons += Garrison(4, 1, Hexes.id(6, 6, s.width), 50)
 
-        val got = BattlePass.combatants(s).map { it.kind to it.id }
+        val got = BattlePass.combatants(s, Tuning()).map { it.kind to it.id }
 
         assertEquals(
             listOf(

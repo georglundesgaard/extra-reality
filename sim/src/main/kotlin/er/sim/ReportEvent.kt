@@ -19,6 +19,9 @@ sealed class ReportEvent {
      * so one exchange can span several hexes, and each side's copy says where that side was —
      * the same fact [ForceDestroyed.hex] states for a force that dies. Added for issue #882: a
      * static siege's middle ticks carry no march and no death, so nothing else placed them.
+     *
+     * [lossByType] and [countsAfter] are [lossTaken] and [strengthAfter] per unit type, indexed by
+     * the ids in [UnitTypes]. An army has both; a garrison has no types, and null for both.
      */
     data class BattleTick(
         val kind: ForceKind,
@@ -26,7 +29,9 @@ sealed class ReportEvent {
         val lossTaken: Int,
         val strengthAfter: Int,
         val opponents: List<Opponent>,
-        val hex: Int
+        val hex: Int,
+        val lossByType: List<Int>? = null,
+        val countsAfter: List<Int>? = null
     ) : ReportEvent() {
         data class Opponent(
             val empireId: Int,
@@ -34,7 +39,10 @@ sealed class ReportEvent {
             val forceId: Int,
             /** That opponent's total battle loss this tick, and its strength after. */
             val lossInflicted: Int,
-            val strengthAfter: Int
+            val strengthAfter: Int,
+            /** The same two per unit type; null for a garrison. */
+            val lossByType: List<Int>? = null,
+            val countsAfter: List<Int>? = null
         )
     }
 
