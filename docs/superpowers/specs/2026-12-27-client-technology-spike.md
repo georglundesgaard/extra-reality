@@ -3,7 +3,10 @@
 **Date:** 2026-12-27
 **Status:** findings and a recommendation. **D3 was confirmed by Georg on
 2026-12-27**, after reading this memo, and he ruled the same day that
-players get the Forward+ renderer and CI renders with Compatibility. D4, the machine the budgets are
+players get the Forward+ renderer and CI renders with Compatibility. He
+also confirmed D4's direction (procedural terrain, CC0 kits) and asked for
+one more kit to be tried before the figures are settled; that trial is the
+addendum to criterion 8. Which figure kit, the machine the budgets are
 measured on, and signing (D9) are still his to rule on (section 8).
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), "Phase 1 —
@@ -25,7 +28,7 @@ mounted figure, criterion 8).
 | | |
 |---|---|
 | **D3 — Godot 4** | **Confirmed by Georg on 2026-12-27.** The recommendation was to confirm, pinned to 4.8-stable, GDScript, no add-ons. No criterion failed outright, and one is open on one system. Criteria 3, 4, 5 and 6 are met; 1 is met on the one machine with a real GPU, with the Forward+ renderer, the first start aside; 7 and 10 end in "works, and this is what the real thing takes" (10 on the Windows runner only without rendering, or with the world fetched one chunk at a time); for 9 the call goes through and the system logs it on macOS and Linux, though nobody saw a banner, and it is **open on Windows**: nothing confirms a banner there and what it takes is not yet known; 2 and 8 are Georg's to judge from the frames. |
-| **D4 — procedural terrain + CC0 kits** | **Recommend: confirm, with one gap.** Terrain, control field, borders and rivers are drawn from the chunk data by one shader; the CC0 kit models import and animate as they are. The kits tried have no mounted figure, so "one figure per unit type" (D1) is not covered for cavalry. |
+| **D4 — procedural terrain + CC0 kits** | **Direction confirmed by Georg on 2026-12-27; the figure kit is not settled** (two kits side by side in the addendum to criterion 8). The recommendation was to confirm, with one gap. Terrain, control field, borders and rivers are drawn from the chunk data by one shader; the CC0 kit models import and animate as they are. The kits tried have no mounted figure, so "one figure per unit type" (D1) is not covered for cavalry. |
 | **Budgets (section 6)** | Met on the one machine with a real GPU (an Apple M5 laptop) with the Forward+ renderer, on every start but the first, with wide margin for frame rate and memory. Not met there with the Compatibility renderer (on Apple's OpenGL, the only GPU driver it ran on): one animated army of 36 figures brings L3 down to 22 fps. **Not tested on a weak integrated GPU** — the budget's own target. The weakest GPU that ran it, a virtual one on a CI runner, kept the median frame within budget but stalled for 0.4–0.5 s at band crossings. Section 4 has the numbers and three soft spots. |
 | **What Georg must look at** | The frames for criteria 2 and 8 (section 6), and the four decisions in section 8. |
 
@@ -363,6 +366,33 @@ the usual CC0 sources found none either; that search was not repeated, so
 rigging work, not a download. D4 asks that the kits cover one figure per
 unit type.
 
+**Addendum, after Georg's ruling: a second kit.** Georg confirmed D4's
+direction and asked for one more CC0 kit before the figures are settled.
+The Warrior and the Ranger of Quaternius' *RPG Characters (Nov 2020)*
+(CC0 1.0; source, licence file and checksums in the spike's `README.md`)
+were put in place of the knight and the mage behind a command-line
+switch, and the same scenario run on the M5 laptop with Forward+: 24 of
+24 checks, and the first kit's 14 frames unchanged bit for bit after the
+change. Frames: [`local-macos-metal-quaternius`](https://github.com/georglundesgaard/extra-reality/tree/1fb6ab812cb6a9f98d87d044c74b0ae5bf2b360c/spike/frames/local-macos-metal-quaternius),
+and both kits side by side, the first kit on the left, in
+[`compare-figure-kits`](https://github.com/georglundesgaard/extra-reality/tree/1fb6ab812cb6a9f98d87d044c74b0ae5bf2b360c/spike/frames/compare-figure-kits).
+
+What the frames contain, without a verdict. The second kit's figures
+have ordinary proportions and are slimmer, so in a block of 36 each
+figure and its base in the realm's colour stays apart from its
+neighbours, where the first kit's figures merge. Their colours are dark
+and muted: at 240 px/hex the block is hard to tell from the ground and
+the two types (brown hair, green hood) are hard to tell from each other,
+where the first kit's grey helmets and purple hats separate at a glance.
+The buildings are still the first kit's, so frame 14 mixes two styles.
+
+What it took: Godot imports the FBX files as they are, animations
+included, but the materials arrive without their textures, the idle
+animation has another name, and the armature carries a scale of 100. All
+three are per-kit data in the client now, a few lines each. Not tried: a
+second kit's buildings and trees, brighter figures by any means, the
+kit's other characters, and a mounted figure (this kit has none either).
+
 ### 9. The client raises an OS notification on each of three operating systems, or it is known what that takes
 
 **Finding: the call goes through on all three. The system's own log
@@ -576,9 +606,11 @@ will miss what a frame shows.
    that cannot run Forward+ is given. Compatibility is not shown to be a
    fallback for old hardware: on the one GPU driver it ran on (Apple's
    OpenGL) one animated army brings it to 22 fps at L3 (section 4).
-2. **D4.** Confirm the art direction from frames 08–12 and 14, or ask for
-   another kit to be tried. Either way cavalry needs a figure that no CC0
-   kit found so far provides.
+2. **D4. Direction decided 2026-12-27: procedural terrain and CC0 kits
+   stand.** Georg asked for another kit to be tried first; it was (the
+   addendum to criterion 8). Still to decide, from the side-by-side
+   frames: which kit the figures come from. Either way cavalry needs a
+   figure that neither kit provides.
 3. **The budgets' target machine.** Nobody has run this on a weak
    integrated GPU or on a Windows machine with any GPU. Either a named
    machine is found for one benchmark run (the exported builds and the
@@ -605,7 +637,7 @@ for crowd animation if many armies in one view prove to need it
 
 | What | Where |
 |---|---|
-| Spike code, frames, results | branch `spike/client`, commit `8da7de9` (`8da7de9c2c66339c88322fe21d03d78a15e1fe4f`): the code as CI last ran it at `2c11a83`, plus the stored results and one benchmark option |
+| Spike code, frames, results | branch `spike/client`, commit `8da7de9` (`8da7de9c2c66339c88322fe21d03d78a15e1fe4f`); the second figure kit of the addendum to criterion 8 is commit `1fb6ab8` (`1fb6ab812cb6a9f98d87d044c74b0ae5bf2b360c`), which CI did not run: the code as CI last ran it at `2c11a83`, plus the stored results and one benchmark option |
 | CI workflow | `.github/workflows/spike-client.yml` on that branch only; triggers on pushes to `spike/**` |
 | CI runs | `github.com/georglundesgaard/extra-reality/actions/runs/` + 52128709004 (`ea57f77`: Linux complete; Windows hung on an inherited pipe handle, since fixed), 52132549895 (`06649ff`: Linux, Windows scenario), 52136147524 (`0da2b2a`: first run with both macOS runners), 52139419996 (`8b23f93`: the run whose frames and results are stored on the branch; criterion 10 taken apart), 52142635352 (`2c11a83`: criterion 10 on Windows with the longer request limit). Two more runs were superseded before any job started. Artifacts are kept 30 days. The last three runs end red because of the Intel macOS job: in two it cannot draw, in one GitHub cancelled it for want of a runner. The Linux, Windows and Apple-silicon jobs are green where they ran (their criterion 9 and 10 steps report into the results instead of failing the job). |
 | CI results kept on the branch | `spike/results/ci/` (`all-runs.json`: the key numbers of all five runs, which the ranges in this memo span; per machine, from the fourth run: scenario checks and frame hashes, benchmark, notification evidence, bundle sizes, the backend probe, the standalone check and its client logs; `compare/` for the frame comparisons) |
