@@ -646,9 +646,18 @@ playtest with until Phase 4. The rules are pinned by eleven scripted
 wars in sim tests that assert orderings, not exact numbers, and every
 tuning value is a starting value for a playtest round after parity.
 
-Three rounds: ownership, unit types, supply. The first has its plan,
-`docs/superpowers/plans/2026-12-26-unit-types-round-10-ownership.md`;
-the other two are planned against the code the round before leaves.
+Three rounds: ownership, unit types, supply. Each is planned against the
+code the round before leaves.
+
+- **Round 1 — two-byte ownership (round 10): done 2026-12-27.** Plan:
+  `docs/superpowers/plans/2026-12-26-unit-types-round-10-ownership.md`.
+  Five tasks merged with CI green, and Georg checked the frozen web
+  client on a fresh local world: the map draws, a recruit and a move go
+  through, a tick runs. Snapshot version 6; hex ownership holds realm
+  ids up to 65,535.
+- **Round 2 — unit types (round 11): planned.**
+  `docs/superpowers/plans/2026-12-27-unit-types-round-11-unit-types.md`.
+- **Round 3 — supply (round 12):** planned after round 11.
 
 Exit: the sim and order intake carry composition and supply end to end,
 the scripted wars pass, and `/api/v1` can be specified from section 9 of
@@ -1094,7 +1103,8 @@ this plan's date:
 
 ## Next steps
 
-1. Phase 1b has its design; its implementation plan is next. Phase 0's
+1. Phase 1b has its design, its first round (two-byte ownership) is
+   done and its second (unit types) has its plan. Phase 0's
    remaining tasks and Phase 1 (the spike) each get a brainstorm, a spec
    and a plan. Task issues are created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.

@@ -398,11 +398,11 @@ may let a world get there.
 
 ### Task 6: Round close (Georg and Georg's session)
 
-- [ ] Start the local stack from `deploy/README.md` and open the frozen
+- [x] Start the local stack from `deploy/README.md` and open the frozen
   web client on a fresh world: the map draws, a recruit and a move go
   through, a tick runs. This is the one check the gates cannot make,
   and it needs a person.
-- [ ] Master plan: mark round 1 of Phase 1b done. Epic table: note the
+- [x] Master plan: mark round 1 of Phase 1b done. Epic table: note the
   round on Epic 5's row.
-- [ ] Open round 11 (unit types) with its own plan, written against the
+- [x] Open round 11 (unit types) with its own plan, written against the
   code this round leaves.
