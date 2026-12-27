@@ -217,6 +217,17 @@ class ArmyOrdersTest {
         assertEquals(westThree.last(), parent.hex)
     }
 
+    @Test fun `a detachment is made where the parent stands, not at the capital`() {
+        val field = Hexes.id(4, 5, 20)
+        val s = world()
+        val parent = s.addArmy(UnitTypes.counts(infantry = 100, cavalry = 40), hex = field)
+
+        val r = TickPipeline.tick(s, listOf(SplitArmy(1, parent.id, listOf(0, 40))), t)
+
+        assertEquals(listOf(field, field), s.armies.map { it.hex })
+        assertEquals(field, r.applied().single().hex)
+    }
+
     @Test fun `a split that cannot be made changes nothing`() {
         fun splitOf(units: IntArray, take: List<Int>, reason: String) =
             assertRefused(SplitArmy(1, 1, take, eastFive), "split", reason) { world().also { it.addArmy(units) } }
@@ -309,6 +320,56 @@ class ArmyOrdersTest {
         assertEquals(listOf("merge"), r.applied().map { it.orderType })
         assertEquals(listOf("move" to "army not found or not owned"), r.rejections())
         assertEquals(capital, s.armies.single().hex)
+    }
+
+    @Test fun `a joined army with no path stands, whatever path the army joining it had`() {
+        val s = world()
+        val joining = s.addArmy(UnitTypes.counts(infantry = 30))
+        joining.path.addAll(eastFive)
+        val into = s.addArmy(UnitTypes.counts(infantry = 100))
+
+        TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), t)
+
+        assertEquals(listOf(into.id), s.armies.map { it.id })
+        assertEquals(capital, into.hex)
+        assertTrue(into.path.isEmpty())
+    }
+
+    // --- Which reason comes first ---------------------------------------------------------------
+
+    @Test fun `a split with two things wrong is refused for the first of them`() {
+        val mixed = UnitTypes.counts(infantry = 100, cavalry = 40)
+        // Another realm's army, before the counts.
+        assertRefused(SplitArmy(1, 1, listOf(-1)), "split", "army not found or not owned") {
+            world().also { it.addRival(mixed) }
+        }
+        // A negative count, before the 41 cavalry the army does not have.
+        assertRefused(SplitArmy(1, 1, listOf(-1, 41)), "split", "counts invalid") {
+            world().also { it.addArmy(mixed) }
+        }
+        // More than the army has, before the half that would be left.
+        assertRefused(SplitArmy(1, 1, listOf(16)), "split", "not enough units") {
+            world().also { it.addArmy(UnitTypes.counts(infantry = 15)) }
+        }
+    }
+
+    @Test fun `a reinforce too large for the army is refused for that before its price`() {
+        assertRefused(ReinforceArmy(1, 1, listOf(0, 48)), "reinforce", "too many units", free) {
+            world(treasury = 959).also { it.addArmy(UnitTypes.counts(infantry = Int.MAX_VALUE - 47)) }
+        }
+    }
+
+    @Test fun `a merge too large for one army is refused for that last`() {
+        val huge = UnitTypes.counts(infantry = 1_500_000_000)
+        assertRefused(MergeArmies(1, 1, 2), "merge", "army not found or not owned", free) {
+            world().also { it.addArmy(huge); it.addRival(huge) }
+        }
+        assertRefused(MergeArmies(1, 1, 1), "merge", "cannot merge an army with itself", free) {
+            world().also { it.addArmy(huge) }
+        }
+        assertRefused(MergeArmies(1, 1, 2), "merge", "armies not on the same hex", free) {
+            world().also { it.addArmy(huge); it.addArmy(huge, hex = capital + 1) }
+        }
     }
 
     // --- Conservation -------------------------------------------------------------------------

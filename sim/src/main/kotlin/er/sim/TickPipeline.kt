@@ -239,7 +239,8 @@ object TickPipeline {
         if (parent == null || parent.empireId != order.empireId) return reject(r, order, "split", ARMY_NOT_OWNED)
         val counts = UnitTypes.normalize(order.counts) ?: return reject(r, order, "split", "counts invalid")
         if (counts.indices.any { counts[it] > parent.counts[it] }) return reject(r, order, "split", "not enough units")
-        // At least one unit whatever the tuning says: an army of nobody fails the tick's invariants.
+        // At least one unit whatever the tuning says: with splitMinUnits = 0 a split could take the whole
+        // army, and CapturePass would report the empty parent lost to "bankruptcy" in a solvent realm.
         val fewest = maxOf(1, t.splitMinUnits)
         val detachedSize = Composition.size(counts)
         if (detachedSize < fewest || parent.size - detachedSize < fewest) {
