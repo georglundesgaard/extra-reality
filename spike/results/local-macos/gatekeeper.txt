@@ -1,0 +1,9 @@
+macOS 27.2.1, exported universal app, ad-hoc signed by Godot's built-in signer
+--- codesign --verify --deep --strict
+valid
+--- spctl --assess --type execute (no quarantine attribute)
+Extra Reality client spike.app: rejected
+--- with com.apple.quarantine set as a browser would
+0083;<time>;Safari;
+Extra Reality client spike.app: rejected
+Not done: opening the quarantined copy from Finder.

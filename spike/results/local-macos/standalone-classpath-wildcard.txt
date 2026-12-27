@@ -1,0 +1,11 @@
+The bundled server started with -cp 'server/lib/*' (jar order left to the file system) instead of the
+order in classpath.txt: it boots, and the first request fails. From the server's own output:
+
+2026-12-27 16:52:13.372 INFO  io.ktor.server.Application - Responding at http://0.0.0.0:28151
+2026-12-27 16:52:18.653 WARN  io.netty.channel.ChannelInitializer - Failed to initialize a channel. Closing: [id: 0x39e9d445, L:/127.0.0.1:28151 - R:/127.0.0.1:49834]
+java.lang.NoSuchMethodError: 'void io.netty.handler.codec.DefaultHeadersImpl.<init>(io.netty.util.HashingStrategy, io.netty.handler.codec.ValueConverter, io.netty.handler.codec.DefaultHeaders$NameValidator, int, io.netty.handler.codec.DefaultHeaders$ValueValidator)'
+	at io.netty.handler.codec.http.DefaultHttpHeaders.<init>(DefaultHttpHeaders.java:143)
+	at io.netty.handler.codec.http.DefaultHttpHeaders.<init>(DefaultHttpHeaders.java:117)
+	at io.netty.handler.codec.http.DefaultHttpHeadersFactory.newHeaders(DefaultHttpHeadersFactory.java:127)
+	at io.netty.handler.codec.http.DefaultFullHttpResponse.<init>(DefaultFullHttpResponse.java:120)
+	at io.netty.handler.codec.http.DefaultFullHttpResponse.<init>(DefaultFullHttpResponse.java:51)

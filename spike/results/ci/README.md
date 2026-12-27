@@ -17,3 +17,4 @@ timed without the client), `standalone*.json` with the client logs of each varia
 (what the notification service logged).
 
 The evidence from the M5 laptop for criteria 9 and 10 is in `spike/results/local-macos/exported-app-*`.
+`compare/local-macos-opengl-vs-linux.json` was computed on the M5 laptop from the stored frame sets.

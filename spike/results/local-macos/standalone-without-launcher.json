@@ -1,0 +1,98 @@
+{
+ "checks": {
+  "client killed: backend left by itself": false,
+  "first boot: healthz 200 on loopback": true,
+  "first boot: world on screen": true,
+  "quit: backend gone": true,
+  "restart: world on screen": true
+ },
+ "clientArgs": [],
+ "failed": [
+  "client killed: backend left by itself"
+ ],
+ "note": "The same check with a bundle that has no launcher class: the backend's main class is started directly, so nothing watches the client. After the client is killed the Java process is still there 20 s later and the check removes it itself.",
+ "runs": [
+  {
+   "backend": {
+    "launcher": "er.server.MainKt",
+    "pid": 98480,
+    "port": 28150,
+    "startedMs": 1777
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 0.0,
+   "clientExitCode": 0,
+   "error": "",
+   "hardKill": false,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 2573,
+    "backend_ready": 2159,
+    "backend_spawned": 386,
+    "first_chunk": 2557,
+    "first_frame": 400,
+    "main_ready": 374,
+    "meta": 2418,
+    "scene_built": 2511,
+    "world_ready": 2590
+   },
+   "quitReply": {
+    "backend": {
+     "launcher": "er.server.MainKt",
+     "pid": 98480,
+     "port": 28150,
+     "startedMs": 1777
+    },
+    "id": 2.0,
+    "ok": true
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 0,
+   "wallSecondsToWorld": 2.73,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  },
+  {
+   "backend": {
+    "launcher": "er.server.MainKt",
+    "pid": 98517,
+    "port": 28150,
+    "startedMs": 710
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": false,
+   "backendGoneAfterSeconds": null,
+   "cleanedUpOrphan": true,
+   "clientExitCode": -9,
+   "error": "",
+   "hardKill": true,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 1406,
+    "backend_ready": 972,
+    "backend_spawned": 266,
+    "first_chunk": 1374,
+    "first_frame": 278,
+    "main_ready": 259,
+    "meta": 1248,
+    "scene_built": 1334,
+    "world_ready": 1422
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 1,
+   "wallSecondsToWorld": 1.5,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  }
+ ],
+ "variant": ""
+}

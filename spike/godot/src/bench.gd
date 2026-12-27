@@ -22,6 +22,7 @@ var _started_msec := 0
 var _peak_static := 0.0
 var _peak_video := 0.0
 var _hold := 0.0
+var _army_strength := 0
 
 
 func _ready() -> void:
@@ -54,6 +55,11 @@ func _process(_delta: float) -> void:
 				var ids: Array = main.entities.armies.keys()
 				ids.sort()
 				var a = main.entities.armies[ids[0]]
+				if main.args.get("bench-army", "") == "strongest":
+					for id in ids:
+						if main.entities.armies[id].strength > a.strength:
+							a = main.entities.armies[id]
+				_army_strength = int(a.strength)
 				_to_target = HexMath.center(a.hex.x, a.hex.y)
 				_started_msec = Time.get_ticks_msec()
 				_phase = 1
@@ -153,6 +159,7 @@ func _finish() -> void:
 		"focused": get_window().has_focus(),
 		"world": {"width": main.world.width, "height": main.world.height, "hexes": main.world.width * main.world.height},
 		"zoom": {"fromPxPerHex": _from, "toPxPerHex": _to, "seconds": _seconds},
+		"army": {"strength": _army_strength, "figures": main.entities.figure_count(_army_strength), "animated": not main.frozen},
 		"marksMs": main.marks,
 		"bands": bands,
 		"all": _stats(all),
