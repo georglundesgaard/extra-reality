@@ -15,8 +15,11 @@ object Snapshot {
      * every stored tick rather than on none.
      *
      * v6 widens the owner plane, in place, from one byte per hex to two (round 10).
+     *
+     * v7 gives an army record, in place of its one strength, a type count and then one count per
+     * unit type (round 11), so that a further type needs no new version.
      */
-    const val VERSION = 6
+    const val VERSION = 7
     /** The oldest layout this codec can still read. */
     const val MIN_VERSION = 1
 
@@ -53,7 +56,8 @@ object Snapshot {
                     dos.writeInt(army.id)
                     dos.writeInt(army.empireId)
                     dos.writeInt(army.hex)
-                    dos.writeInt(army.size)
+                    dos.writeInt(army.counts.size)
+                    for (count in army.counts) dos.writeInt(count)
                     dos.writeInt(army.path.size)
                     for (hex in army.path) {
                         dos.writeInt(hex)
@@ -140,13 +144,13 @@ object Snapshot {
                     val id = dis.readInt()
                     val empireId = dis.readInt()
                     val hex = dis.readInt()
-                    val strength = dis.readInt()
+                    val counts = readCounts(dis, version, id)
                     val pathSize = dis.readInt()
                     val path = ArrayDeque<Int>()
                     for (j in 0 until pathSize) {
                         path.add(dis.readInt())
                     }
-                    armies += Army(id, empireId, hex, strength, path)
+                    armies += Army(id, empireId, hex, counts, path)
                 }
 
                 // Garrisons
@@ -233,5 +237,25 @@ object Snapshot {
             for (h in 0 until size) owner[h] = bytes[h].toInt() and 0xFF
         }
         return owner
+    }
+
+    /**
+     * Versions 1 to 6 stored one strength, which is that many infantry. A v7 record says how many
+     * types it names: one this build knows and the record does not has no units, and one this build
+     * does not know must have none, since the army would otherwise lose them without a word.
+     */
+    private fun readCounts(dis: DataInputStream, version: Int, armyId: Int): IntArray {
+        if (version < 7) return UnitTypes.counts(infantry = dis.readInt())
+        val counts = IntArray(UnitTypes.COUNT)
+        val typeCount = dis.readInt()
+        for (type in 0 until typeCount) {
+            val count = dis.readInt()
+            if (type < UnitTypes.COUNT) {
+                counts[type] = count
+            } else {
+                check(count == 0) { "army $armyId has $count units of type $type, which this build does not know" }
+            }
+        }
+        return counts
     }
 }

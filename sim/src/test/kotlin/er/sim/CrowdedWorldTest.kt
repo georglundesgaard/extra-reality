@@ -63,4 +63,18 @@ class CrowdedWorldTest {
         assertEquals(whole.owner, resumed.owner)
         assertContentEquals(whole.control, resumed.control)
     }
+
+    @Test fun `a war of mixed armies saved and loaded mid-way ends as the unbroken war does`() {
+        fun start() = crowdedWorld().also { s ->
+            s.armies.replaceAll { Army(it.id, it.empireId, it.hex, UnitTypes.counts(40, 40, 20), it.path) }
+        }
+        fun counts(s: WorldState) = s.armies.map { it.id to it.counts.toList() }
+        val whole = start().also { s -> repeat(20) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        val half = start().also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        val resumed = Snapshot.decode(Snapshot.encode(half)).also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), Tuning()) } }
+        assertEquals(CROWDED_IDS.size, whole.armies.size)
+        assertEquals(counts(whole), counts(resumed))
+        assertEquals(whole.owner, resumed.owner)
+        assertContentEquals(whole.control, resumed.control)
+    }
 }

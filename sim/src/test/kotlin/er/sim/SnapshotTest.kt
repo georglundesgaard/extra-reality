@@ -3,6 +3,7 @@ package er.sim
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 class SnapshotTest {
@@ -188,13 +189,75 @@ class SnapshotTest {
 
     // --- Round 11: a count per unit type on every army -----------------------------------------
 
+    @Test fun `a v7 snapshot round-trips an army's composition and path`() {
+        val s = sample().also { it.armies += Army(90, 1, 3, UnitTypes.counts(60, 30, 10), ArrayDeque(listOf(4, 5))) }
+        val a = Snapshot.decode(Snapshot.encode(s)).armies.first { it.id == 90 }
+        assertContentEquals(intArrayOf(60, 30, 10), a.counts); assertEquals(listOf(4, 5), a.path.toList())
+    }
+
     @Test fun `a v6 snapshot decodes with every army as infantry`() {
         val s = sample().also { it.armies += Army(90, 1, 3, 150, ArrayDeque(listOf(4, 5))) }
         val a = Snapshot.decode(encodeV6(s)).armies.first { it.id == 90 }
         assertContentEquals(intArrayOf(150, 0, 0), a.counts); assertEquals(listOf(4, 5), a.path.toList())
     }
 
-    @Test fun `the snapshot version is 6`() = assertEquals(6, Snapshot.VERSION)
+    @Test fun `a v7 record with fewer types than this build knows is padded with zeros`() {
+        val s = Snapshot.decode(encodeV7With(intArrayOf(60, 30)))
+        assertContentEquals(intArrayOf(60, 30, 0), s.armies.first { it.id == 90 }.counts)
+        assertRestOfV7Record(s)
+    }
+
+    @Test fun `a v7 record with an unknown type it has none of decodes`() {
+        val s = Snapshot.decode(encodeV7With(intArrayOf(60, 30, 10, 0)))
+        assertContentEquals(intArrayOf(60, 30, 10), s.armies.first { it.id == 90 }.counts)
+        assertRestOfV7Record(s)
+    }
+
+    @Test fun `a v7 record with units of an unknown type fails and names the army`() {
+        val e = assertFailsWith<IllegalStateException> { Snapshot.decode(encodeV7With(intArrayOf(60, 30, 10, 5))) }
+        assertTrue("army 90" in e.message.orEmpty(), "was: ${e.message}")
+    }
+
+    /** What follows army 90's counts in [encodeV7With]: a miscounted record would misread it. */
+    private fun assertRestOfV7Record(s: WorldState) {
+        assertEquals(listOf(4, 5), s.armies.first { it.id == 90 }.path.toList())
+        assertEquals(80, s.garrisons.single().strength)
+    }
+
+    @Test fun `the snapshot version is 7`() = assertEquals(7, Snapshot.VERSION)
+
+    /** The v7 layout, written by hand: [sample]'s world with army 90 alone in it, holding [counts]. */
+    private fun encodeV7With(counts: IntArray): ByteArray {
+        val s = sample()
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(7)
+                dos.writeInt(s.width); dos.writeInt(s.height)
+                dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
+                dos.write(s.terrain); dos.write(wideOwnerBytes(s)); dos.write(s.control)
+                dos.writeInt(s.empires.size)
+                for (e in s.empires) {
+                    dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
+                    dos.writeInt(e.treasury); dos.writeBoolean(e.eliminated)
+                }
+                dos.writeInt(1) // one army: id, empire, hex, then its counts, then its path
+                dos.writeInt(90); dos.writeInt(2); dos.writeInt(3)
+                dos.writeInt(counts.size)
+                for (c in counts) dos.writeInt(c)
+                dos.writeInt(2); dos.writeInt(4); dos.writeInt(5)
+                dos.writeInt(s.garrisons.size)
+                for (g in s.garrisons) {
+                    dos.writeInt(g.id); dos.writeInt(g.empireId); dos.writeInt(g.hex); dos.writeInt(g.strength)
+                }
+                dos.writeInt(0) // no cities
+                dos.write(s.edges)
+                dos.writeInt(0) // no news owed
+                for (e in s.empires) dos.writeInt(e.colorIndex)
+            }
+        }
+        return buffer.toByteArray()
+    }
 
     /** The v6 layout: the encoder's own body as it was before v7, one strength per army. */
     private fun encodeV6(s: WorldState): ByteArray {
