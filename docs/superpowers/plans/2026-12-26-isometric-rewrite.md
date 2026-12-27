@@ -604,9 +604,13 @@ Georg's choices after the spike (2026-12-27):
 - **D3 is confirmed:** the client is built in Godot 4.
 - **Players get the Forward+ renderer; CI renders with the Compatibility
   renderer.** Compatibility is not a renderer players are given.
+- **D4's direction stands:** procedural terrain from world data, and CC0
+  kits for props and figures. Which kit the figures come from is not
+  settled: at Georg's request a second CC0 kit was tried, and the memo's
+  addendum to criterion 8 has both side by side.
 
 Still his to rule on from the
-record: D4 (from the frames of criteria 2 and 8), the machine the
+record: which figure kit (from the side-by-side frames), the machine the
 budgets are measured on, and signing (D9). Criterion 9 is open on
 Windows, where nothing confirmed that a banner was shown.
 
@@ -681,7 +685,7 @@ settles how.
 | The two renderers differ in ways only frames show (colour space of shader output, the sign of a screen-space derivative): on the same machine no frame was identical between them, and about 1 % of the pixels differed by more than 8 of 255. With Forward+ for players and Compatibility in CI (Georg's ruling), a fault that shows on Forward+ only passes the CI gate. The screenshot pass and Georg's own look at a change need Forward+ frames from a machine with a GPU; where those come from, and what a machine that cannot run Forward+ is given, are for the Phase 3 spec. | 3 |
 | Picking has to be tested on relief: a click on the centre of a mountain hex selected the hex behind it. | 3, 4 |
 | Skinned, animated figures are cheap on Forward+ and expensive on Compatibility (measured on Apple's OpenGL only). With Forward+ for players the Compatibility cost does not reach them; CI freezes animation for its frames. More than one animated army in view was not measured on either renderer, so whether crowds need a cheaper path — baked poses or vertex-animation textures — is still to be found out. | 5 |
-| The CC0 kits tried have no mounted figure, so D25's cavalry has no model yet. | 5 |
+| Neither of the two CC0 figure kits tried has a mounted figure, so D25's cavalry has no model yet. A kit is brought in as data — scale, animation names, which accessories to show, textures to bind where a file does not carry them — so changing kit later costs frames to judge, not code. | 5 |
 | Gatekeeper's assessment rejects the ad-hoc-signed Mac build, and the Windows build is unsigned. Opening a downloaded build by hand was not tried on any system; the install notes of D9 cannot be written before it is. | 7b |
 | All three builds are exported by one Linux job from a pinned editor and templates fetched with checksums, with GitHub's own actions only. Artifacts lose the executable bit, so a Linux release is a `.tar.gz`. | 7b |
 
@@ -1185,8 +1189,9 @@ this plan's date:
 
 1. Phase 1b has its design, its first round (two-byte ownership) is
    done and its second (unit types) has its plan. Phase 0 is done.
-   Phase 1 (the spike) is done and D3 is confirmed; D4, the machine
-   the budgets are measured on and signing (D9) wait for Georg. Task
+   Phase 1 (the spike) is done, D3 is confirmed and D4's direction
+   stands; the figure kit, the machine the budgets are measured on and
+   signing (D9) wait for Georg. Task
    issues are created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
