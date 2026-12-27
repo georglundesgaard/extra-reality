@@ -113,4 +113,24 @@ class ConfigTest {
     @Test fun `the smallest half of a split is read from config`() {
         assertEquals(4, tuningWith("splitMinUnits = 4").splitMinUnits)
     }
+
+    // --- Round 12 Task 1: an army's supplies --------------------------------------------------
+
+    @Test fun `with no overrides the supply values are the design's`() {
+        assertEquals(
+            listOf(8, 16, 4, 10),
+            loadConfig().tuning.run { listOf(supplyReach, stockMax, stockRefillPerTick, starvationShrinkDivisor) },
+        )
+    }
+
+    @Test fun `each supply key moves its own field and no other`() {
+        val expected = mapOf(
+            "supplyReach = 3" to Tuning(supplyReach = 3),
+            "stockMax = 24" to Tuning(stockMax = 24),
+            "stockRefillPerTick = 2" to Tuning(stockRefillPerTick = 2),
+            "starvationShrinkDivisor = 5" to Tuning(starvationShrinkDivisor = 5),
+        )
+        // As text, which spells out every field: two Tunings are never equal, since each has arrays of its own.
+        for ((key, tuning) in expected) assertEquals(tuning.toString(), tuningWith(key).toString(), key)
+    }
 }

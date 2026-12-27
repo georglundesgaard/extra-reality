@@ -224,7 +224,55 @@ class SnapshotTest {
         assertEquals(80, s.garrisons.single().strength)
     }
 
-    @Test fun `the snapshot version is 7`() = assertEquals(7, Snapshot.VERSION)
+    // --- Round 12: a supply stock on every army ------------------------------------------------
+
+    @Test fun `a v8 snapshot round-trips an army's stock and connection`() {
+        val s = sample().also {
+            it.armies += Army(90, 1, 3, UnitTypes.counts(60, 30, 10), ArrayDeque(listOf(4, 5)))
+                .also { a -> a.stock = 5; a.connected = false }
+            it.armies += Army(91, 1, 3, 100)
+        }
+        val back = Snapshot.decode(Snapshot.encode(s))
+        val a = back.armies.first { it.id == 90 }
+        val b = back.armies.first { it.id == 91 }
+        assertEquals(5, a.stock); assertEquals(false, a.connected); assertEquals(listOf(4, 5), a.path.toList())
+        assertEquals(Army.FULL_STOCK, b.stock); assertEquals(true, b.connected)
+    }
+
+    @Test fun `what follows an army with a stock decodes intact`() {
+        val s = sample().also {
+            it.armies.first().stock = 5
+            it.armies += Army(91, 2, 40, UnitTypes.counts(7, 8, 9), ArrayDeque(listOf(41, 42)))
+        }
+        val back = Snapshot.decode(Snapshot.encode(s))
+        assertEquals(listOf(1, 91), back.armies.map { it.id })
+        assertEquals(listOf(37, 38), back.armies.first().path.toList())
+        val next = back.armies.last()
+        assertEquals(2, next.empireId); assertEquals(40, next.hex)
+        assertContentEquals(intArrayOf(7, 8, 9), next.counts); assertEquals(listOf(41, 42), next.path.toList())
+        val garrison = back.garrisons.single()
+        assertEquals(listOf(3, 2, 35, 80), garrison.run { listOf(id, empireId, hex, strength) })
+    }
+
+    @Test fun `stocks from empty to full encode the same after a round trip`() {
+        val s = sample()
+        for ((i, stock) in listOf(0, 5, 16, Army.FULL_STOCK).withIndex()) {
+            s.armies += Army(90 + i, 2, 3, 100).also { it.stock = stock; it.connected = i % 2 == 0 }
+        }
+        val bytes = Snapshot.encode(s)
+        val back = Snapshot.decode(bytes)
+        assertEquals(listOf(0, 5, 16, Army.FULL_STOCK), back.armies.drop(1).map { it.stock })
+        assertContentEquals(bytes, Snapshot.encode(back))
+    }
+
+    @Test fun `a v7 snapshot decodes with every army full and connected`() {
+        val s = sample().also { it.armies += Army(90, 1, 3, UnitTypes.counts(60, 30, 10), ArrayDeque(listOf(4, 5))) }
+        val a = Snapshot.decode(encodeV7(s)).armies.first { it.id == 90 }
+        assertEquals(Army.FULL_STOCK, a.stock); assertEquals(true, a.connected)
+        assertContentEquals(intArrayOf(60, 30, 10), a.counts); assertEquals(listOf(4, 5), a.path.toList())
+    }
+
+    @Test fun `the snapshot version is 8`() = assertEquals(8, Snapshot.VERSION)
 
     /** The v7 layout, written by hand: [sample]'s world with army 90 alone in it, holding [counts]. */
     private fun encodeV7With(counts: IntArray): ByteArray {
@@ -254,6 +302,89 @@ class SnapshotTest {
                 dos.write(s.edges)
                 dos.writeInt(0) // no news owed
                 for (e in s.empires) dos.writeInt(e.colorIndex)
+            }
+        }
+        return buffer.toByteArray()
+    }
+
+    /** The v7 layout: the encoder's own body as it was before v8, no supply stock on an army. */
+    private fun encodeV7(s: WorldState): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                // Header
+                dos.writeInt(7)
+                dos.writeInt(s.width)
+                dos.writeInt(s.height)
+                dos.writeLong(s.tick)
+                dos.writeLong(s.seed)
+                dos.writeInt(s.nextEntityId)
+
+                // Arrays
+                dos.write(s.terrain)
+                dos.write(wideOwnerBytes(s))
+                dos.write(s.control)
+
+                // Empires
+                dos.writeInt(s.empires.size)
+                for (empire in s.empires) {
+                    dos.writeInt(empire.id)
+                    dos.writeUTF(empire.name)
+                    dos.writeInt(empire.capitalHex)
+                    dos.writeInt(empire.treasury)
+                    dos.writeBoolean(empire.eliminated)
+                }
+
+                // Armies
+                dos.writeInt(s.armies.size)
+                for (army in s.armies) {
+                    dos.writeInt(army.id)
+                    dos.writeInt(army.empireId)
+                    dos.writeInt(army.hex)
+                    dos.writeInt(army.counts.size)
+                    for (count in army.counts) dos.writeInt(count)
+                    dos.writeInt(army.path.size)
+                    for (hex in army.path) {
+                        dos.writeInt(hex)
+                    }
+                }
+
+                // Garrisons
+                dos.writeInt(s.garrisons.size)
+                for (garrison in s.garrisons) {
+                    dos.writeInt(garrison.id)
+                    dos.writeInt(garrison.empireId)
+                    dos.writeInt(garrison.hex)
+                    dos.writeInt(garrison.strength)
+                }
+
+                // Cities (v2). -1 stands for a null discoverer/tick: the stream is fixed-width
+                // per field, so an absent value needs a value rather than an absent field.
+                dos.writeInt(s.cities.size)
+                for (city in s.cities) {
+                    dos.writeInt(city.id)
+                    dos.writeUTF(city.name)
+                    dos.writeInt(city.hex)
+                    dos.writeBoolean(city.discovered)
+                    dos.writeInt(city.discoveredBy ?: -1)
+                    dos.writeLong(city.discoveredTick ?: -1L)
+                }
+
+                // The edge plane (v3): one byte per hex, the three edges that hex owns.
+                dos.write(s.edges)
+
+                // News the world still owes (v4, issue #774): the ids of empires placed since the
+                // last tick, which nobody has been told about yet. Appended last, so a v3 reader
+                // that stopped after the edges is exactly what a v3 world is — one whose empires
+                // have all long since been seen.
+                val unannounced = s.empires.filter { !it.announced }
+                dos.writeInt(unannounced.size)
+                for (empire in unannounced) dos.writeInt(empire.id)
+
+                // Each empire's stored color (v5, issue #949), in the empire block's own order.
+                // Appended last, like the news block: a v4 reader stops before it, and a v4 world
+                // decodes every empire with the `id % 8` color it already had.
+                for (empire in s.empires) dos.writeInt(empire.colorIndex)
             }
         }
         return buffer.toByteArray()

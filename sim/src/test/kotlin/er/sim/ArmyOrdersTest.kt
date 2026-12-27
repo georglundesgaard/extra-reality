@@ -335,6 +335,68 @@ class ArmyOrdersTest {
         assertTrue(into.path.isEmpty())
     }
 
+    // --- The supply stock -----------------------------------------------------------------------
+
+    /**
+     * No refill. Every army here stands at home, on the capital, where a connected tick adds to its
+     * stock; under this tuning the tick leaves the stock as the order left it, so these cases read
+     * what the ORDER did.
+     */
+    private val still = t.copy(stockRefillPerTick = 0)
+
+    @Test fun `a recruit starts with a full stock, connected`() {
+        val s = world()
+        TickPipeline.tick(s, listOf(RecruitArmy(1, 100)), t)
+        val a = s.armies.single()
+        assertEquals(t.stockMax, a.stockLevel(t))
+        assertTrue(a.connected)
+    }
+
+    @Test fun `a reinforce leaves the army's stock as it is`() {
+        val s = world()
+        val army = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 3 }
+        TickPipeline.tick(s, listOf(ReinforceArmy(1, army.id, 50)), still)
+        assertEquals(150, army.size)
+        assertEquals(3, army.stock)
+    }
+
+    @Test fun `both halves of a split have the parent's stock and its connection`() {
+        val s = world()
+        val parent = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 5; it.connected = false }
+        val order = SplitArmy(1, parent.id, UnitTypes.counts(infantry = 40).toList())
+        val r = TickPipeline.tick(s, listOf(order), still)
+        val detached = s.armies.first { it.id == r.applied().single().otherForceId }
+        assertEquals(listOf(5, 5), listOf(parent.stock, detached.stock))
+        // Against the parent, not against false: the two agree whatever the rest of the tick makes of them.
+        assertEquals(parent.connected, detached.connected)
+    }
+
+    @Test fun `a merge weighs the two stocks by size and rounds down`() {
+        val s = world()
+        val into = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 4 }
+        val joining = s.addArmy(UnitTypes.counts(cavalry = 50)).also { it.stock = 9; it.connected = false }
+        TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), still)
+        assertEquals(5, into.stock)          // (4 × 100 + 9 × 50) / 150 = 5.67
+        assertTrue(into.connected)           // the joined army keeps its own
+    }
+
+    @Test fun `a merge counts a full army as the most the tuning allows`() {
+        val s = world()
+        val into = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 0 }
+        val joining = s.addArmy(UnitTypes.counts(infantry = 100))
+        assertEquals(Army.FULL_STOCK, joining.stock)
+        TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), still)
+        assertEquals(8, into.stock)
+    }
+
+    @Test fun `a merge of two huge armies weighs their stocks without overflow`() {
+        val s = world()
+        val into = s.addArmy(UnitTypes.counts(infantry = 1_500_000_000)).also { it.stock = 16 }
+        val joining = s.addArmy(UnitTypes.counts(infantry = 600_000_000)).also { it.stock = 1 }
+        TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), free.copy(stockRefillPerTick = 0))
+        assertEquals(11, into.stock)         // 24,600,000,000 / 2,100,000,000 = 11.71
+    }
+
     // --- Which reason comes first ---------------------------------------------------------------
 
     @Test fun `a split with two things wrong is refused for the first of them`() {

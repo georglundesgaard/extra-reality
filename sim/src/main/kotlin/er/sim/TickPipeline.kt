@@ -100,7 +100,7 @@ object TickPipeline {
             is ReinforceArmy -> applyReinforceArmy(s, order, t, r)
             is BuildGarrison -> applyBuildGarrison(s, order, t, r)
             is SplitArmy -> applySplitArmy(s, order, t, r)
-            is MergeArmies -> applyMergeArmies(s, order, r)
+            is MergeArmies -> applyMergeArmies(s, order, t, r)
             is MoveArmy -> applyMoveArmy(s, order, r)
             is DisbandArmy -> applyDisbandArmy(s, order, r)
             is DisbandGarrison -> applyDisbandGarrison(s, order, r)
@@ -249,6 +249,9 @@ object TickPipeline {
 
         for (i in counts.indices) parent.counts[i] -= counts[i]
         val detached = Army(s.nextEntityId++, parent.empireId, parent.hex, counts, ArrayDeque(order.path))
+        // The parent's connection too: a detachment of a cut-off army is not newly cut off.
+        detached.stock = parent.stock
+        detached.connected = parent.connected
         s.armies += detached
         r.empire(order.empireId).events += ReportEvent.OrderApplied(
             "split", strength = detachedSize, hex = parent.hex, forceId = parent.id,
@@ -256,7 +259,7 @@ object TickPipeline {
         )
     }
 
-    private fun applyMergeArmies(s: WorldState, order: MergeArmies, r: TickReport) {
+    private fun applyMergeArmies(s: WorldState, order: MergeArmies, t: Tuning, r: TickReport) {
         val army = s.armies.firstOrNull { it.id == order.armyId }
         val into = s.armies.firstOrNull { it.id == order.intoArmyId }
         if (army == null || army.empireId != order.empireId || into == null || into.empireId != order.empireId) {
@@ -266,6 +269,7 @@ object TickPipeline {
         if (army.hex != into.hex) return reject(r, order, "merge", "armies not on the same hex")
         if (!fitsOneArmy(into.counts, army.counts)) return reject(r, order, "merge", TOO_MANY_UNITS)
 
+        into.stock = mergedStock(into, army, t)   // weighed by the sizes from before the units are added
         into.add(army.counts)
         // No ForceLost: nobody died, and the units are all still there under the other id.
         s.armies.remove(army)
@@ -273,6 +277,12 @@ object TickPipeline {
             "merge", strength = army.size, hex = into.hex, forceId = into.id,
             counts = army.counts.toList(), countsAfter = into.counts.toList(), otherForceId = army.id
         )
+    }
+
+    /** The two stock levels averaged by size, rounded down; in Long, since the products pass Int. */
+    private fun mergedStock(a: Army, b: Army, t: Tuning): Int {
+        val units = a.size.toLong() + b.size
+        return ((a.stockLevel(t).toLong() * a.size + b.stockLevel(t).toLong() * b.size) / units).toInt()
     }
 
     private const val ARMY_NOT_OWNED = "army not found or not owned"

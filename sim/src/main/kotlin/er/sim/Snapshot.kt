@@ -18,8 +18,11 @@ object Snapshot {
      *
      * v7 gives an army record, in place of its one strength, a type count and then one count per
      * unit type (round 11), so that a further type needs no new version.
+     *
+     * v8 adds an army's supply stock and whether it was connected, between its counts and its path
+     * (round 12). Every army of an older world loads with a full stock, connected.
      */
-    const val VERSION = 7
+    const val VERSION = 8
     /** The oldest layout this codec can still read. */
     const val MIN_VERSION = 1
 
@@ -58,6 +61,8 @@ object Snapshot {
                     dos.writeInt(army.hex)
                     dos.writeInt(army.counts.size)
                     for (count in army.counts) dos.writeInt(count)
+                    dos.writeInt(army.stock)
+                    dos.writeBoolean(army.connected)
                     dos.writeInt(army.path.size)
                     for (hex in army.path) {
                         dos.writeInt(hex)
@@ -145,12 +150,17 @@ object Snapshot {
                     val empireId = dis.readInt()
                     val hex = dis.readInt()
                     val counts = readCounts(dis, version, id)
+                    val stock = if (version >= 8) dis.readInt() else Army.FULL_STOCK
+                    val connected = if (version >= 8) dis.readBoolean() else true
                     val pathSize = dis.readInt()
                     val path = ArrayDeque<Int>()
                     for (j in 0 until pathSize) {
                         path.add(dis.readInt())
                     }
-                    armies += Army(id, empireId, hex, counts, path)
+                    armies += Army(id, empireId, hex, counts, path).also {
+                        it.stock = stock
+                        it.connected = connected
+                    }
                 }
 
                 // Garrisons
