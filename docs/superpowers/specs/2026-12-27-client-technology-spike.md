@@ -21,7 +21,7 @@ mounted figure, criterion 8).
 
 | | |
 |---|---|
-| **D3 — Godot 4** | **Recommend: confirm**, pinned to 4.8-stable, GDScript, no add-ons. No criterion failed outright, and one is open on one system. Criteria 3, 4, 5 and 6 are met; 1 is met on the one machine with a real GPU, with the Forward+ renderer, the first start aside; 7 and 10 end in "works, and this is what the real thing takes" (10 on Windows only where software rendering does not starve the machine); 9 works on macOS and Linux and is **open on Windows**: no banner was confirmed there and what it takes is not yet known; 2 and 8 are Georg's to judge from the frames. |
+| **D3 — Godot 4** | **Recommend: confirm**, pinned to 4.8-stable, GDScript, no add-ons. No criterion failed outright, and one is open on one system. Criteria 3, 4, 5 and 6 are met; 1 is met on the one machine with a real GPU, with the Forward+ renderer, the first start aside; 7 and 10 end in "works, and this is what the real thing takes" (10 on the Windows runner only without rendering, or with the world fetched one chunk at a time); for 9 the call goes through and the system logs it on macOS and Linux, though nobody saw a banner, and it is **open on Windows**: nothing confirms a banner there and what it takes is not yet known; 2 and 8 are Georg's to judge from the frames. |
 | **D4 — procedural terrain + CC0 kits** | **Recommend: confirm, with one gap.** Terrain, control field, borders and rivers are drawn from the chunk data by one shader; the CC0 kit models import and animate as they are. The kits tried have no mounted figure, so "one figure per unit type" (D1) is not covered for cavalry. |
 | **Budgets (section 6)** | Met on the one machine with a real GPU (an Apple M5 laptop) with the Forward+ renderer, on every start but the first, with wide margin for frame rate and memory. Not met there with the Compatibility renderer (on Apple's OpenGL, the only GPU driver it ran on): one animated army of 36 figures brings L3 down to 22 fps. **Not tested on a weak integrated GPU** — the budget's own target. The weakest GPU that ran it, a virtual one on a CI runner, kept the median frame within budget but stalled for 0.4–0.5 s at band crossings. Section 4 has the numbers and three soft spots. |
 | **What Georg must look at** | The frames for criteria 2 and 8 (section 6), and the four decisions in section 8. |
@@ -100,14 +100,15 @@ renderer is not capped and shows the real ceiling.
 | Forward+ (Metal), 175k, 3840×2160 | — (the 4K view starts in L1) | 78 fps (12.2 ms) | 112 (7.7 ms) | 120 (6.4 ms) | 20 ms |
 | Forward+ (Metal), 1M, 3840×2160 | 75 fps | 75 (12.0 ms) | 116 (7.5 ms) | 120 (6.1 ms) | 36 ms |
 | Compatibility (OpenGL), 175k, 1080p | 266 fps | 301 | 442 | **74** (ten figures, see below) | **105 ms** (98 ms in a second sweep) |
-| Compatibility (OpenGL), 1M, 1080p | 203 fps | 301 | 441 | **70** (ten figures) | **93 ms** |
+| Compatibility (OpenGL), 1M, 1080p | 203 fps | 301 | 441 | **70** (ten figures) | **92 ms** |
 
 The sweep ends on an army of strength 100, which is ten figures (the
 benchmark does not record whether a second army stood inside the view).
 The same sweep ending on the strongest army (36 figures), and both with
 the animation switched off, from a later export of the same code with one
-benchmark option added — which is why ten figures read 83 fps here and 74
-above:
+benchmark option added. Ten figures read 83 fps in that sweep and 74 in
+the one above; whether the export or the run made the difference is not
+known. The Forward+ ten-figure cell is the sweep of the table above:
 
 | L3 on the M5 laptop, 175k, 1080p | 10 figures | 36 figures |
 |---|---|---|
@@ -146,7 +147,7 @@ meshes was not separated.
 | 60 fps at 1080p on a laptop with integrated graphics, 175,000 hexes | M5 laptop, Forward+: 120 fps capped in every band, 78 fps or more at four times the pixels. M5 laptop, Compatibility: 266–513 fps in L0–L2; in L3 74–83 fps with ten animated figures in view and 22 fps with 36. Virtual M1 runner: median frame 6.8–14.5 ms, average 31–117 fps by band. | **Met on the M5 laptop with Forward+. Not met there with Compatibility at L3. Not known for a weak integrated GPU.** |
 | 30 fps at 1,000,000 hexes | M5 laptop: 120 fps capped on Forward+; 70–441 fps on Compatibility with ten figures in view (the 36-figure army was not run on this world). World size barely moves the numbers: the cost is per pixel and per visible chunk, not per hex. | **Met on the M5 laptop with Forward+.** Same caveats. Not run on a runner. |
 | No frame over 100 ms when crossing a band | M5 laptop, Forward+: 17–22 ms at 1080p, 20–36 ms at 4K. M5 laptop, Compatibility: 91–105 ms over seven sweeps, above 100 ms in one (101–141 ms in three sweeps of an earlier build). Virtual M1 runner: 380–540 ms. | **Met on the M5 laptop with Forward+. Not reliably met there with Compatibility. Not met on the virtual M1.** |
-| Cold start under 5 s | M5 laptop, process start to world on screen against the local server: 0.8–1.1 s (175k) and 1.6–2.6 s (1M) on later starts; 1.4 s and 2.1 s with the client's caches deleted. The first start of a freshly exported build took 1.9, 2.8, 11.1 and 12.6 s in the four stored tries (the last with the bundled backend to start as well; two more tries, noted during the session only, took 2.6 and 12.2 s); in the 11.1 s one the engine's own clock shows 5.5 s before its first line of script ran. Runners, recorded world: first start 3.6–6.9 s (Linux), 10.3–12.0 s (Windows), 34–40 s (macOS, of which 24–29 s passed before the engine ran its first line of script); second start 0.8–1.1 s, 5.2–7.6 s and 6.4–7.1 s. | **Met on later starts on the M5 laptop. The first start after install is over budget** on the Mac in two stored tries of four, on the Linux runner in three runs of five, and on the Windows and macOS runners every time; there the second start is over budget too. On macOS most of the wait is inside the engine, before its first line of script; what it does in that time was not found out. |
+| Cold start under 5 s | M5 laptop, process start to world on screen against the local server: 0.8–1.1 s (175k) and 1.6–2.6 s (1M) on later starts; 1.4 s and 2.1 s with the client's caches deleted. The first start of a freshly exported build took 1.9, 2.8, 11.1 and 12.6 s in the four stored tries (the last with the bundled backend to start as well; two more tries, noted during the session only, took 2.6 and 12.2 s); in the 11.1 s one the engine's own clock shows 5.5 s before the client's start-up script had run. Runners, recorded world: first start 3.6–6.9 s (Linux), 10.3–12.0 s (Windows), 34–40 s (macOS, of which 24–29 s passed inside the engine before the client's start-up script had run); second start 0.8–1.1 s, 5.2–7.6 s and 6.4–7.1 s. | **Met on later starts on the M5 laptop. The first start after install is over budget** on the Mac in two stored tries of four, on the Linux runner in three runs of five, and on the Windows and macOS runners every time; there the second start is over budget too. On the macOS runner most of the wait, and on the M5 laptop about half of it, is inside the engine before the client's start-up script has run; what it does in that time was not found out. |
 | Under 1.5 GB of memory | M5 laptop, physical footprint read from the operating system after touring all four bands at four places: 634–637 MiB (175k; 673 MiB on the start with the caches deleted) and 692–716 MiB (1M), peak 748 MiB; resident set 315 and 349–447 MiB. | **Met**, at about half the budget. |
 
 Three soft spots, all measured:
@@ -173,11 +174,12 @@ Three soft spots, all measured:
    vertex-animation textures), which Forward+ will want too once many
    armies meet.
 3. **The first start is slow everywhere, and the cause was not found.**
-   It is not the client's own caches: with those deleted a start takes
-   1.4 s on the M5 laptop. On the Macs the time goes inside the engine
-   before its first line of script runs (5.5 s of 11.1 s on the M5 laptop,
-   24–29 s of 34–40 s on the macOS runner), on a build that machine has
-   not run before, and not every time (1.9 and 2.8 s in two tries). First
+   On the M5 laptop it is not the client's own caches: with those deleted
+   a start takes 1.4 s (not tried on the runners). On the Macs much of the
+   time goes inside the engine before the client's start-up script has run
+   (5.5 s of 11.1 s on the M5 laptop, 24–29 s of 34–40 s on the macOS
+   runner), on a build that machine has not run before, and not every
+   time (1.9 and 2.8 s in two tries). First
    compilation of shaders by the system and its checks of a new
    application are both candidates; they were not told apart. On the
    Windows and macOS runners the second start misses 5 s as well (5.2–7.6
@@ -458,7 +460,7 @@ What it takes, each point seen in a run:
 
 1. **The class path order is part of the bundle.** The distribution holds
    two generations of Netty that define the same classes. Started with
-   `-cp 'lib/*'` the server boots and the first request to it fails with
+   `-cp 'server/lib/*'` the server boots and the first request to it fails with
    `NoSuchMethodError`. It must be started with the jar order of the
    generated start script; the bundle records that order in a file.
 2. **The server listens on every interface.** The child's port was
@@ -490,8 +492,8 @@ re-signed app with the runtime in its resources verifies. Not tried: a
 notarized build (the Java runtime needs entitlements for its JIT under the
 hardened runtime), a websocket session through the bundled backend, two
 clients on one machine, an Intel Mac (its runner spent the step's 25
-minutes installing PostgreSQL), a build started by hand by a person on
-any system but the M5 laptop.
+minutes installing PostgreSQL), a build started by hand by a person
+(every start here was scripted).
 
 ## 6. Frames for Georg to judge
 
@@ -501,11 +503,11 @@ hash per frame.
 
 | Set | Machine and renderer |
 |---|---|
-| [`local-macos-metal`](https://github.com/georglundesgaard/extra-reality/tree/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal) | M5 laptop, Forward+ on Metal — **the reference look** |
-| [`local-macos-opengl`](https://github.com/georglundesgaard/extra-reality/tree/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-opengl) | M5 laptop, Compatibility on OpenGL |
-| [`ci-macos`](https://github.com/georglundesgaard/extra-reality/tree/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/ci-macos) | macOS runner, Forward+ on Metal |
-| [`ci-windows`](https://github.com/georglundesgaard/extra-reality/tree/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/ci-windows) | Windows runner, Forward+ on software Direct3D 12 |
-| [`ci-linux`](https://github.com/georglundesgaard/extra-reality/tree/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/ci-linux) | Linux runner, Compatibility on llvmpipe — what a CI screenshot gate would see |
+| [`local-macos-metal`](https://github.com/georglundesgaard/extra-reality/tree/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal) | M5 laptop, Forward+ on Metal — **the reference look** |
+| [`local-macos-opengl`](https://github.com/georglundesgaard/extra-reality/tree/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-opengl) | M5 laptop, Compatibility on OpenGL |
+| [`ci-macos`](https://github.com/georglundesgaard/extra-reality/tree/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/ci-macos) | macOS runner, Forward+ on Metal |
+| [`ci-windows`](https://github.com/georglundesgaard/extra-reality/tree/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/ci-windows) | Windows runner, Forward+ on software Direct3D 12 |
+| [`ci-linux`](https://github.com/georglundesgaard/extra-reality/tree/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/ci-linux) | Linux runner, Compatibility on llvmpipe — what a CI screenshot gate would see |
 
 | Frames | What they show | For |
 |---|---|---|
@@ -516,14 +518,14 @@ hash per frame.
 | `13-L2-hex-selected` | a mountain hex selected from outside the client | criteria 2 and 6 |
 | `14-L3-assets` | castle, tower, knights and mages in one view | criterion 8 |
 
-Start with [`01`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/01-L0-continent.png),
-[`04`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/04-L1-border-018px.png),
-[`05`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/05-L2-border-040px.png) and
-[`07`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/07-L3-border-130px.png) for
+Start with [`01`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/01-L0-continent.png),
+[`04`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/04-L1-border-018px.png),
+[`05`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/05-L2-border-040px.png) and
+[`07`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/07-L3-border-130px.png) for
 criterion 2, and
-[`10`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/10-L3-army-strong.png),
-[`12`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/12-L3-figures-close.png) and
-[`14`](https://github.com/georglundesgaard/extra-reality/blob/aa90139351db27e3bd747024a93abec0ee541240/spike/frames/local-macos-metal/14-L3-assets.png) for
+[`10`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/10-L3-army-strong.png),
+[`12`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/12-L3-figures-close.png) and
+[`14`](https://github.com/georglundesgaard/extra-reality/blob/8da7de9c2c66339c88322fe21d03d78a15e1fe4f/spike/frames/local-macos-metal/14-L3-assets.png) for
 criterion 8.
 
 ## 7. The automation approach
@@ -575,9 +577,11 @@ will miss what a frame shows.
    machine is found for one benchmark run (the exported builds and the
    benchmark are ready; `spike/README.md` has the command), or the budgets
    are accepted as "met on a 2026 laptop" until a player reports
-   otherwise. A Windows desktop with a GPU would settle three open points
-   in one sitting: the budgets, whether the notification banner shows
-   (criterion 9), and the standalone start as built (criterion 10).
+   otherwise. A Windows machine with a GPU would answer three open points
+   in one sitting: the frame rate on a Windows driver (the budgets proper
+   only if its GPU is a weak integrated one), whether the notification
+   banner shows (criterion 9), and the standalone start as built
+   (criterion 10; it needs a PostgreSQL at hand).
 4. **Signing (D9).** Gatekeeper's own assessment rejects the ad-hoc-signed
    Mac build; opening a downloaded copy was not tried. Somebody has to
    download a build on a Mac and write down what it takes before "install
@@ -593,10 +597,10 @@ that is cheap on the Compatibility renderer (Phase 5).
 
 | What | Where |
 |---|---|
-| Spike code, frames, results | branch `spike/client`, commit `aa90139` (`aa90139351db27e3bd747024a93abec0ee541240`): the code as CI last ran it at `2c11a83`, plus the stored results and one benchmark option |
+| Spike code, frames, results | branch `spike/client`, commit `8da7de9` (`8da7de9c2c66339c88322fe21d03d78a15e1fe4f`): the code as CI last ran it at `2c11a83`, plus the stored results and one benchmark option |
 | CI workflow | `.github/workflows/spike-client.yml` on that branch only; triggers on pushes to `spike/**` |
 | CI runs | `github.com/georglundesgaard/extra-reality/actions/runs/` + 52128709004 (`ea57f77`: Linux complete; Windows hung on an inherited pipe handle, since fixed), 52132549895 (`06649ff`: Linux, Windows scenario), 52136147524 (`0da2b2a`: first run with both macOS runners), 52139419996 (`8b23f93`: the run whose frames and results are stored on the branch; criterion 10 taken apart), 52142635352 (`2c11a83`: criterion 10 on Windows with the longer request limit). Two more runs were superseded before any job started. Artifacts are kept 30 days. The last three runs end red because of the Intel macOS job: in two it cannot draw, in one GitHub cancelled it for want of a runner. The Linux, Windows and Apple-silicon jobs are green where they ran (their criterion 9 and 10 steps report into the results instead of failing the job). |
-| CI results kept on the branch | `spike/results/ci/` (per machine: scenario checks and frame hashes, benchmark, notification evidence, bundle sizes, the backend probe, the standalone check and its client logs; `compare/` for the frame comparisons) |
+| CI results kept on the branch | `spike/results/ci/` (`all-runs.json`: the key numbers of all five runs, which the ranges in this memo span; per machine, from the fourth run: scenario checks and frame hashes, benchmark, notification evidence, bundle sizes, the backend probe, the standalone check and its client logs; `compare/` for the frame comparisons) |
 | Local measurements | `spike/results/local-macos/`: `bench-*.json` (`bench-l3-*` for the animation cost, `earlier-build-*` for the earlier build and MoltenVK), `start-*.json`, `compare-*.json`, `gatekeeper.txt`, `sizes.txt`, and for criteria 9 and 10 `exported-app-*`, `standalone-from-project.json`, `standalone-without-launcher.json`, `standalone-classpath-wildcard.txt` and `bundle-runtime.txt` |
 | Godot | 4.8-stable; editor `Godot_v4.8-stable_linux.x86_64.zip` and `Godot_v4.8-stable_export_templates.tpz`, SHA-512 sums in `spike/ci/fetch_godot.sh` |
 | How to run any of it | `spike/README.md` |
