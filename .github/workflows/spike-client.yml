@@ -197,7 +197,7 @@ jobs:
           exit $rc
 
       - name: "Criterion 5: the same scenario again"
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -205,7 +205,7 @@ jobs:
             --ready-timeout 150 --deadline 420 --variant "$VARIANT" -- $CLIENT
 
       - name: "Criterion 9: an OS notification from the running client"
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 10
         run: |
@@ -217,13 +217,13 @@ jobs:
           esac 2>&1 | tee out/notify-evidence.txt
 
       - uses: actions/setup-java@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
           distribution: temurin
           java-version: "21"
 
       - name: "Criterion 10: bundle the backend (server jars + a jlinked Java runtime)"
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 15
         run: |
@@ -232,7 +232,7 @@ jobs:
             out/backend-bundle-${{ matrix.name }}.zip 2>&1 | tee out/bundle.txt
 
       - name: "Criterion 10: the client starts, uses and stops the bundled backend"
-        if: always()
+        if: ${{ !cancelled() }}
         continue-on-error: true
         timeout-minutes: 12
         run: |
