@@ -381,7 +381,7 @@ class AdminRoutesTest {
             val armies = s.armies.filter { it.empireId == e.id }
             assertEquals(1, armies.size)
             assertEquals(e.capitalHex, armies.single().hex)
-            assertEquals(deps.cfg.tuning.starterArmyStrength, armies.single().strength)
+            assertEquals(deps.cfg.tuning.starterArmyStrength, armies.single().size)
             assertEquals(e.id, s.owner[e.capitalHex], "the starting blanket is painted")
         }
         assertTrue(deps.repo.pendingOrders().isEmpty(), "pending orders wiped")

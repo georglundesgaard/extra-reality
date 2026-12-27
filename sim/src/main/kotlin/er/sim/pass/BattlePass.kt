@@ -33,9 +33,9 @@ object BattlePass {
     fun combatants(s: WorldState): List<Combatant> {
         val alive = s.empires.filter { !it.eliminated }.map { it.id }.toHashSet()
         val armies = s.armies
-            .filter { it.empireId in alive && it.strength > 0 }
+            .filter { it.empireId in alive && it.size > 0 }
             .sortedBy { it.id }
-            .map { Combatant(ForceKind.ARMY, it.id, it.empireId, it.hex, it.strength) }
+            .map { Combatant(ForceKind.ARMY, it.id, it.empireId, it.hex, it.size) }
         val garrisons = s.garrisons
             .filter { it.empireId in alive && it.strength > 0 }
             .sortedBy { it.id }
@@ -250,7 +250,7 @@ object BattlePass {
 
     private fun applyLoss(s: WorldState, c: Combatant, loss: Int) {
         when (c.kind) {
-            ForceKind.ARMY -> s.armies.firstOrNull { it.id == c.id }?.let { it.strength -= loss }
+            ForceKind.ARMY -> s.armies.firstOrNull { it.id == c.id }?.lose(loss)
             ForceKind.GARRISON -> s.garrisons.firstOrNull { it.id == c.id }?.let { it.strength -= loss }
         }
     }

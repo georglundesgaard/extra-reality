@@ -103,7 +103,7 @@ class TickSchedulerTest {
         assertEquals(0L, report.tick)
         assertEquals(1L, deps.world.state.tick)
         assertTrue(
-            deps.world.state.armies.any { it.empireId == 1 && it.strength == 50 },
+            deps.world.state.armies.any { it.empireId == 1 && it.size == 50 },
             "expected a strength-50 army for empire 1, got ${deps.world.state.armies}",
         )
         assertTrue(deps.repo.pendingOrders().isEmpty())

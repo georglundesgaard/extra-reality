@@ -50,7 +50,31 @@ object EmpireColors {
     }
 }
 
-class Army(val id: Int, val empireId: Int, var hex: Int, var strength: Int,
-           val path: ArrayDeque<Int> = ArrayDeque())
+/** [counts] is how many units of each type the army has, indexed by the ids in [UnitTypes]. */
+class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
+           val path: ArrayDeque<Int> = ArrayDeque()) {
+    init {
+        require(counts.size == UnitTypes.COUNT) {
+            "army $id has ${counts.size} counts, not one for each of the ${UnitTypes.COUNT} unit types"
+        }
+    }
+
+    /** That many infantry — what every army was before unit types. */
+    constructor(id: Int, empireId: Int, hex: Int, strength: Int, path: ArrayDeque<Int> = ArrayDeque()) :
+        this(id, empireId, hex, UnitTypes.counts(infantry = strength), path)
+
+    val size: Int get() = Composition.size(counts)
+
+    /** Takes [units] from the army, spread by [Composition.spreadLoss]; returns what each type lost. */
+    fun lose(units: Int): IntArray {
+        val parts = Composition.spreadLoss(counts, units)
+        for (i in counts.indices) counts[i] -= parts[i]
+        return parts
+    }
+
+    fun add(more: IntArray) {
+        for (i in counts.indices) counts[i] += more[i]
+    }
+}
 
 class Garrison(val id: Int, val empireId: Int, val hex: Int, var strength: Int)

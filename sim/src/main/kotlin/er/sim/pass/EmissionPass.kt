@@ -5,7 +5,7 @@ import er.sim.*
 object EmissionPass {
     fun run(s: WorldState, t: Tuning, r: TickReport) {
         for (army in s.armies.sortedBy { it.id }) {
-            emit(s, t, r, army.empireId, army.hex, army.strength)
+            emit(s, t, r, army.empireId, army.hex, army.size)
         }
         for (garrison in s.garrisons.sortedBy { it.id }) {
             emit(s, t, r, garrison.empireId, garrison.hex, garrison.strength)

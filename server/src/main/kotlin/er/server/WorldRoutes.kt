@@ -278,7 +278,7 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 empireId = empireId,
                 treasury = empire?.treasury ?: 0,
                 armies = s.armies.filter { it.empireId == empireId }
-                    .map { ArmyDto(it.id, it.hex, it.strength, it.path.toList()) },
+                    .map { ArmyDto(it.id, it.hex, it.size, it.path.toList()) },
                 garrisons = s.garrisons.filter { it.empireId == empireId }
                     .map { GarrisonDto(it.id, it.hex, it.strength) },
             )
@@ -290,7 +290,7 @@ fun Route.worldRoutes(deps: ServerDeps) {
             EmpireForcesDto(
                 empireId = empire.id,
                 armies = s.armies.filter { it.empireId == empire.id }
-                    .map { PublicArmyDto(it.id, it.hex, it.strength) },
+                    .map { PublicArmyDto(it.id, it.hex, it.size) },
                 garrisons = s.garrisons.filter { it.empireId == empire.id }
                     .map { GarrisonDto(it.id, it.hex, it.strength) },
             )

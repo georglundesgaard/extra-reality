@@ -158,7 +158,7 @@ class SpawnTest {
             val army = s.armies.singleOrNull { it.empireId == empire.id }
             assertNotNull(army, "no starter army for empire ${empire.id}")
             assertEquals(empire.capitalHex, army.hex)
-            assertEquals(tuning.starterArmyStrength, army.strength)
+            assertEquals(tuning.starterArmyStrength, army.size)
 
             val area = (0 until s.size).count { s.owner[it] == empire.id }
             assertTrue(area > 1000, "empire ${empire.id} blanket area was only $area")
