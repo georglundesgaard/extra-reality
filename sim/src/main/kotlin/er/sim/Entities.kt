@@ -58,6 +58,15 @@ class Army(val id: Int, val empireId: Int, var hex: Int, counts: IntArray,
      */
     val counts: IntArray = counts.copyOf()
 
+    /**
+     * The supplies the army carries, in ticks. Read it through [stockLevel]: [FULL_STOCK] is a
+     * marker and not a number to add to, and an old snapshot may hold more than today's maximum.
+     */
+    var stock: Int = FULL_STOCK
+
+    /** Whether the army was connected to its capital's land when that was last decided. */
+    var connected: Boolean = true
+
     init {
         require(counts.size == UnitTypes.COUNT) {
             "army $id has ${counts.size} counts, not one for each of the ${UnitTypes.COUNT} unit types"
@@ -69,6 +78,9 @@ class Army(val id: Int, val empireId: Int, var hex: Int, counts: IntArray,
         this(id, empireId, hex, UnitTypes.counts(infantry = strength), path)
 
     val size: Int get() = Composition.size(counts)
+
+    /** The army's [stock] as a number of ticks, from none to the most [t] allows. */
+    fun stockLevel(t: Tuning): Int = stock.coerceIn(0, t.stockMax)
 
     /** Takes [units] from the army, spread by [Composition.spreadLoss]; returns what each type lost. */
     fun lose(units: Int): IntArray {
@@ -83,6 +95,11 @@ class Army(val id: Int, val empireId: Int, var hex: Int, counts: IntArray,
             "army $id cannot take in ${more.toList()}: that is not a count per unit type, none negative"
         }
         for (i in counts.indices) counts[i] += more[i]
+    }
+
+    companion object {
+        /** A full stock, whatever the tuning says full is. */
+        const val FULL_STOCK = Int.MAX_VALUE
     }
 }
 

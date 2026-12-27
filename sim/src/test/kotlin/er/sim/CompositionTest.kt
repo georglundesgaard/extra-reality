@@ -143,6 +143,29 @@ class CompositionTest {
         assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(id = 2) } }
     }
 
+    @Test fun `a supply value below its floor is refused by name`() {
+        val refused = mapOf<String, () -> Tuning>(
+            "supplyReach" to { Tuning(supplyReach = -1) },
+            "stockMax" to { Tuning(stockMax = -1) },
+            "stockRefillPerTick" to { Tuning(stockRefillPerTick = -1) },
+            "starvationShrinkDivisor" to { Tuning(starvationShrinkDivisor = 0) },
+        )
+        for ((field, build) in refused) {
+            val e = assertFailsWith<IllegalArgumentException>(field) { build() }
+            assertTrue(field in e.message.orEmpty(), "$field: ${e.message}")
+        }
+        Tuning(supplyReach = 0, stockMax = 0, stockRefillPerTick = 0, starvationShrinkDivisor = 1)   // the floors
+    }
+
+    @Test fun `an army's stock is read within what the tuning allows`() {
+        val a = Army(1, 1, 0, 100)
+        assertEquals(16, a.stockLevel(t)); assertEquals(1_000_000, a.stockLevel(Tuning(stockMax = 1_000_000)))
+        for ((stock, level) in listOf(-3 to 0, 0 to 0, 5 to 5, 16 to 16, 17 to 16)) {
+            a.stock = stock
+            assertEquals(level, a.stockLevel(t), "stock $stock")
+        }
+    }
+
     @Test fun `changing one type leaves the others and the rest of the tuning alone`() {
         val changed = Tuning(cityIncome = 7).withUnitType(UnitTypes.CAVALRY) { it.copy(cost = 99) }
         assertEquals(99, changed.unitTypes[UnitTypes.CAVALRY].cost)

@@ -77,4 +77,20 @@ class CrowdedWorldTest {
         assertEquals(whole.owner, resumed.owner)
         assertContentEquals(whole.control, resumed.control)
     }
+
+    @Test fun `a war of armies low on supplies saved and loaded mid-way ends as the unbroken war does`() {
+        // No refill: every army here stands on its own capital, where a connected tick would fill its
+        // stock before the save and leave nothing for the snapshot to lose.
+        val noRefill = Tuning(stockRefillPerTick = 0)
+        fun start() = crowdedWorld().also { s -> s.armies.forEach { it.stock = 3 } }
+        fun supplies(s: WorldState) = s.armies.map { Triple(it.id, it.stock, it.connected) }
+        val whole = start().also { s -> repeat(20) { TickPipeline.tick(s, emptyList(), noRefill) } }
+        val half = start().also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), noRefill) } }
+        val resumed = Snapshot.decode(Snapshot.encode(half)).also { s -> repeat(10) { TickPipeline.tick(s, emptyList(), noRefill) } }
+        assertEquals(CROWDED_IDS.size, whole.armies.size)
+        assertEquals(List(CROWDED_IDS.size) { 3 }, whole.armies.map { it.stock })
+        assertEquals(supplies(whole), supplies(resumed))
+        assertEquals(whole.owner, resumed.owner)
+        assertContentEquals(whole.control, resumed.control)
+    }
 }

@@ -25,6 +25,11 @@ data class Tuning(
     val garrisonDefenseFactor: Int = 150,    // % — dug-in garrisons punch above their weight
     val homeGroundFactor: Int = 125,         // % — majority-own disc, same test as trespass
     val terrainBattleFactor: IntArray = IntArray(Terrain.COUNT) { 100 },  // % per terrain id
+    // The next four are the ARMY's supply rule, not the land's, which is the pair after them.
+    val supplyReach: Int = 8,                // army's rule: hexes from connected land at which an army is still supplied
+    val stockMax: Int = 16,                  // army's rule: ticks a full stock lasts an army that is cut off
+    val stockRefillPerTick: Int = 4,         // army's rule: ticks of stock an army regains per connected tick
+    val starvationShrinkDivisor: Int = 10,   // army's rule: units lost per tick with no stock = size / divisor, min 1
     val supplyFreeRadius: Int = 40,          // hexes from anchor with zero decay
     val decayPerTick: Int = 3,               // control lost per tick beyond supply
     val garrisonUpkeepPerStrength: Int = 1,  // per 100 strength, per tick
@@ -92,6 +97,10 @@ data class Tuning(
                 "row $id of the unit type table is ${type.id} ${type.name}, not $id ${UnitTypes.NAMES[id]}"
             }
         }
+        require(supplyReach >= 0) { "supplyReach is $supplyReach, below 0" }
+        require(stockMax >= 0) { "stockMax is $stockMax, below 0" }
+        require(stockRefillPerTick >= 0) { "stockRefillPerTick is $stockRefillPerTick, below 0" }
+        require(starvationShrinkDivisor >= 1) { "starvationShrinkDivisor is $starvationShrinkDivisor, below 1" }
     }
 
     /** This tuning with one row of the unit type table changed. */
