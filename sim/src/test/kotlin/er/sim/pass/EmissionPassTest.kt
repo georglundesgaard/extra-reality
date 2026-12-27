@@ -95,4 +95,27 @@ class EmissionPassTest {
         assertEquals(1, s.owner[Hexes.id(3, 10, 20)])
         assertEquals(1, s.owner[Hexes.id(7, 10, 20)])
     }
+
+    // --- Round 11 Task 2: reach, cap and pressure, default tuning on open plains -------------
+
+    private val mid = Hexes.id(30, 30, 60)
+
+    /** The world after one pass over [fill]'s forces: how much empire 1 owns, and its control at [mid]. */
+    private fun claimed(fill: (WorldState) -> Unit): Pair<Int, Int> {
+        val s = WorldState.empty(60, 60, 1L)
+        s.terrain.fill(Terrain.PLAINS.toByte())
+        s.empires += Empire(1, "A", 0, 100)
+        fill(s)
+        EmissionPass.run(s, Tuning(), TickReport(1))
+        return (0 until s.size).count { s.owner[it] == 1 } to (s.control[mid].toInt() and 0xFF)
+    }
+
+    @Test fun `a hundred infantry claim radius 10 at full pressure`() {
+        assertEquals(331 to 100, claimed { it.armies += Army(1, 1, mid, 100) })
+    }
+
+    @Test fun `infantry and garrisons stop at radius 15`() {
+        assertEquals(721, claimed { it.armies += Army(1, 1, mid, 400) }.first)
+        assertEquals(721, claimed { it.garrisons += Garrison(1, 1, mid, 400) }.first)
+    }
 }

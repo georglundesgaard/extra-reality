@@ -2,7 +2,9 @@ package er.sim.pass
 
 import er.sim.*
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class IncomePassTest {
     private fun world(): WorldState {
@@ -147,4 +149,60 @@ class IncomePassTest {
         assertEquals(t.terrainIncome[Terrain.PLAINS] / t.incomeDivisor, r.empire(1).income)
     }
 
+    // --- Round 11 Task 2: what an army's units cost, and what a bankrupt army has left -------
+
+    /** Empire 1 without land or money: whatever its armies cost, it cannot pay. */
+    private fun penniless(): WorldState {
+        val s = WorldState.empty(60, 60, 1L)
+        s.terrain.fill(Terrain.PLAINS.toByte())
+        s.empires += Empire(1, "A", capitalHex = 0, treasury = 0)
+        return s
+    }
+
+    @Test fun `a bankrupt army loses a tenth, spread over its types`() {
+        val s = penniless()
+        val army = Army(1, 1, hex = 0, counts = UnitTypes.counts(60, 30, 10))
+        s.armies += army
+        IncomePass.run(s, Tuning(), TickReport(1))
+        assertContentEquals(intArrayOf(54, 27, 9), army.counts)
+    }
+
+    @Test fun `a bankrupt army of one to nine units loses one`() {
+        for (size in 1..9) {
+            val s = penniless()
+            val army = Army(1, 1, hex = 0, strength = size)
+            s.armies += army
+            IncomePass.run(s, Tuning(), TickReport(1))
+            assertEquals(size - 1, army.size, "an army of $size")
+        }
+    }
+
+    /**
+     * An army bankrupted to nothing stays on the map until CapturePass removes it at the end of
+     * the tick. Until then it walks infantry's 30 steps and claims the base radius of 8 at the
+     * lowest pressure, 1.
+     */
+    @Test fun `an army bankrupted to nothing still walks and claims land that tick`() {
+        val s = penniless(); val r = TickReport(1)
+        val start = Hexes.id(10, 30, 60)
+        val army = Army(1, 1, start, 1)
+        army.path.addAll((1..35).map { start + it })
+        s.armies += army
+
+        IncomePass.run(s, Tuning(), r)
+        assertEquals(0, army.size)
+
+        MovementPass.run(s, Tuning(), r)
+        assertEquals(start + 30, army.hex)
+        assertEquals(
+            listOf(ReportEvent.ArmyMoved(1, fromHex = start, toHex = start + 30, hexesRemaining = 5, hexesMoved = 30)),
+            r.empire(1).events.filterIsInstance<ReportEvent.ArmyMoved>(),
+        )
+
+        EmissionPass.run(s, Tuning(), r)
+        val claimed = (0 until s.size).filter { s.owner[it] == 1 }
+        assertEquals(217, claimed.size)
+        assertEquals(217, r.empire(1).hexesGained)
+        assertTrue(claimed.all { Hexes.distance(army.hex, it, s.width) <= 8 && s.control[it].toInt() == 1 })
+    }
 }
