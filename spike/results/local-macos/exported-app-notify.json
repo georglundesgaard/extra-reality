@@ -1,0 +1,13 @@
+{
+ "os": "macOS",
+ "results": [
+  {
+   "exit_code": 0,
+   "method": "osascript",
+   "ok": true,
+   "output": "",
+   "asked": "auto",
+   "title": "Extra Reality spike: notification test"
+  }
+ ]
+}

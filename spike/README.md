@@ -27,9 +27,9 @@ request against `main`). The questions it answers are the ten exit criteria of "
 | `stack/` | the local stack: `deploy/docker-compose.yml` unchanged + an override, project `er-spike`, ports 28100–28102 |
 | `standalone/` | the backend bundle (jlinked runtime + server jars + stdin-lifeline launcher) and its check |
 | `notify/` | OS-notification checks per operating system |
-| `ci/` | pinned Godot download, frame comparison |
+| `ci/` | pinned Godot download, frame comparison, copying CI results into the branch |
 | `frames/` | the frames: local and from CI, with `result.json` (checks, hashes) per set |
-| `results/` | measurements: bench, start time, memory, standalone, notifications |
+| `results/` | measurements: `local-macos/` (bench, start time, memory, frame comparison) and `ci/` (per runner: scenario, bench, notifications, backend probe, standalone check) |
 
 ## Running it
 
@@ -48,6 +48,18 @@ godot --path spike/godot -- --world-cache=$PWD/spike/fixtures/world-175k \
 
 spike/stack/stack.sh down          # removes only the er-spike project and its volume
 ```
+
+The benchmark on another machine, from an exported build (the CI artifacts `build-linux`,
+`build-windows`, `build-macos`) and this folder's recorded world; it writes one JSON file with
+frames per second per band and the worst frame near each band threshold:
+
+```sh
+./xr-spike.x86_64 -- --world-cache=/path/to/spike/fixtures/world-175k \
+    --size=1920x1080 --fixed-viewport --bench=/tmp/bench.json --bench-seconds=16
+```
+
+(`xr-spike.exe` on Windows; on macOS the binary inside `Extra Reality client spike.app/Contents/MacOS/`.
+Add `--rendering-driver opengl3` before the `--` for the Compatibility renderer.)
 
 Mouse: wheel zooms at the cursor, right or middle drag pans, left click selects a figure, an
 army or a hex. The automation bridge opens with `--bridge-port=<n>`; `python3

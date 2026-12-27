@@ -1,0 +1,37 @@
+usernoted: Added legacy connection for com.apple.ScriptEditor2 pid: 34751
+usernoted: Connection com.apple.ScriptEditor2 with path: /usr/bin/osascript
+NotificationCenter: Looking up app info for com.apple.ScriptEditor2
+NotificationCenter: Found info for com.apple.ScriptEditor2 at <private>. app name: Prosedyre­redigering
+usernoted: Added request <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> >
+usernoted: Record <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" alertStyle:"banner" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> > ineligible for pipeline due to requestIneligibleForUserNotification(hasAnonymousIdentifier)
+usernoted: <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" alertStyle:"banner" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> > successfully processed by pipeline, scheduled for delivery.
+usernoted: Delivering <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" alertStyle:"banner" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> > to [ .alert .lockScreen .notificationCenter ]: askBeforePresenting: false, effectiveStyle: banner, hasSound: false, shouldPresent: true
+usernoted: Presenting <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" alertStyle:"banner" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> > as banner (["badge", "sound", "alert"])
+NotificationCenter: Queuing action present for app com.apple.ScriptEditor2 items: ["DA39-A3EE"]
+NotificationCenter: addAction: present for com.apple.ScriptEditor2: ["D8EE9F49"]
+NotificationCenter: [com.apple.private.nc.dnd:81B9F169-2721-4F05-8DE3-BADC443F39EF] Resolving behavior for event, details=<DNDMutableClientEventDetails: 0x7b3c116480; identifier: ''; bundleIdentifier: com.apple.ScriptEditor2; platform: unknown; type: Default; urgency: Default; sender: (null); threadIdentifier: (null); filterCritera: (null); notifyAnyway: 0; behavior: Default; forwardingBehavior: (null); title: B95D947D1E0B8AE1; subtitle: 0; body: 71BE6474B789C3FC; shouldAdjustEventBehaviorForMirroring: 0>
+NotificationCenter: [com.apple.private.nc.dnd:81B9F169-2721-4F05-8DE3-BADC443F39EF] Resolved event behavior=<DNDClientEventBehavior: 0x7b3b02a1c0; interruptionSuppression: none; intelligentBehavior: unused; resolutionReason: disabled; activeModeUUID: (null); eventDetails: <DNDClientEventDetails: 0x7b3c114480; identifier: ''; bundleIdentifier: com.apple.ScriptEditor2; platform: unknown; type: Default; urgency: Default; sender: (null); threadIdentifier: (null); filterCritera: (null); notifyAnyway: 0; behavior: Default; forwardingBehavior: (null); title: B95D947D1E0B8AE1; subtitle: B95D947D1E0B8AE1; body: 71BE6474B789C3FC; shouldAdjustEventBehaviorForMirroring: 0>>, details=<DNDMutableClientEventDetails: 0x7b3c116480; identifier: ''; bundleIdentifier: com.apple.ScriptEditor2; platform: unknown; type: Default; urgency: Default; sender: (null); threadIdentifier: (null); filterCritera: (null); notifyAnyway: 0; behavior: Default; forwardingBehavior: (null); title: B95D947D1E0B8AE1; subtitle: 0; body: 71BE6474B789C3FC; shouldAdjustEventBehaviorForMir
+NotificationCenter: _handleAction: present for com.apple.ScriptEditor2: ["D8EE9F49"]
+NotificationCenter: addOrUpdate(record: D8EE9F49, present: true): listItem: com.apple.ScriptEditor2:D8EE9F49, alertStyle: banner, muted: true, forceAsAlert: false, pinned: false, canDisplayWhileCenterIsClosed: false
+NotificationCenter: addOrUpdate listItem: com.apple.ScriptEditor2:D8EE9F49, canDisplayWhileCenterIsClosed: false, visibility: [history, alert, muted, lockscreen, allowsScreenWake], readCount: 0
+NotificationCenter: Adding notification to storage: com.apple.ScriptEditor2:D8EE9F49
+NotificationCenter: Not playing sound for <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"D8EE9F49" source:"39AD926B" alertStyle:"banner" staticCategory:"<LEGACY options=(legacyBehavior, hiddenPreviewShowsTitle) actions=[
+    <ACTION style=button title=''>
+  ]>" <response action: closed actIdent:  foreground: true text: nil> >: consoleConnected: true, isMuted: true, hasSound: false, darkWake: false
+NotificationCenter: Queuing action addDelivered for app com.apple.ScriptEditor2 items: ["DA39-A3EE"]
+NotificationCenter: addAction: addDelivered for com.apple.ScriptEditor2: ["D8EE9F49"]
+NotificationCenter: _handleAction: addDelivered for com.apple.ScriptEditor2: ["D8EE9F49"]
+NotificationCenter: addOrUpdate(record: D8EE9F49, present: false): listItem: com.apple.ScriptEditor2:D8EE9F49, alertStyle: banner, muted: true, forceAsAlert: false, pinned: false, canDisplayWhileCenterIsClosed: false
+NotificationCenter: [com.apple.ScriptEditor2:D8EE9F49] updating existing notification with content from D8EE9F49
+NotificationCenter: Removing notification from storage: com.apple.ScriptEditor2:D8EE9F49
+NotificationCenter: Adding notification to storage: com.apple.ScriptEditor2:D8EE9F49

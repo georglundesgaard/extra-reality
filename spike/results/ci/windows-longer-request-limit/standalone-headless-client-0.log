@@ -1,0 +1,70 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+SPIKE_BRIDGE port=28138
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (97)
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (97)
+SPIKE_BACKEND {"launcher":"StandaloneLauncher","pid":8428,"port":28150,"startedMs":3200}
+SPIKE_NET t=3844 login took=435ms result=0 status=200 bytes=28
+SPIKE_NET t=3885 meta took=41ms result=0 status=200 bytes=1025
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+ERROR: The source mesh must have its skin registered with a valid skeleton.
+   at: bake_mesh_from_current_skeleton_pose (scene/3d/mesh_instance_3d.cpp:719)
+ERROR: First argument in SurfaceTool::append_from() must be a valid object of type Mesh
+   at: append_from (scene/resources/surface_tool.cpp:1012)
+SPIKE_NET t=4047 chunk 1,2 took=64ms result=0 status=200 bytes=16400
+SPIKE_NET t=4049 chunk 1,1 took=67ms result=0 status=200 bytes=16400
+SPIKE_NET t=4049 chunk 0,1 took=66ms result=0 status=200 bytes=16400
+SPIKE_NET t=4051 chunk 2,0 took=68ms result=0 status=200 bytes=16400
+SPIKE_NET t=4068 chunk 1,0 took=86ms result=0 status=200 bytes=16400
+SPIKE_NET t=4074 chunk 2,1 took=92ms result=0 status=200 bytes=16400
+SPIKE_NET t=4075 chunk 3,1 took=92ms result=0 status=200 bytes=16400
+SPIKE_NET t=4089 chunk 2,2 took=106ms result=0 status=200 bytes=16400
+SPIKE_NET t=4090 chunk 3,0 took=41ms result=0 status=200 bytes=16400
+SPIKE_NET t=4091 chunk 0,2 took=41ms result=0 status=200 bytes=16400
+SPIKE_NET t=4092 chunk 0,0 took=45ms result=0 status=200 bytes=16400
+SPIKE_NET t=4092 chunk 3,2 took=41ms result=0 status=200 bytes=16400
+SPIKE_READY {"all_chunks":4092,"backend_ready":3409,"backend_spawned":212,"first_chunk":4047,"first_frame":466,"main_ready":205,"meta":3886,"scene_built":3982,"world_ready":4103}
+SPIKE_BACKEND_STOPPED {"gone":true,"graceful":true,"pid":8428}

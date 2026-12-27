@@ -1,0 +1,92 @@
+{
+ "client": "Extra Reality client spike",
+ "runs": [
+  {
+   "firstEverStart": false,
+   "marksMs": {
+    "all_chunks": 9761,
+    "first_chunk": 9234,
+    "first_frame": 5541,
+    "main_ready": 5533,
+    "meta": 6691,
+    "scene_built": 6807,
+    "world_ready": 9778
+   },
+   "memoryAfterTour": {
+    "engine": {
+     "buffer": 37117772.0,
+     "static": 0.0,
+     "texture": 106935936.0,
+     "video": 350355456.0
+    },
+    "footprintMiB": 636.0,
+    "footprintPeakMiB": 637.0,
+    "rssMiB": 254.0
+   },
+   "memoryAtWorld": {
+    "engine": {
+     "buffer": 37117756.0,
+     "static": 0.0,
+     "texture": 106935936.0,
+     "video": 216137728.0
+    },
+    "footprintMiB": 451.0,
+    "footprintPeakMiB": 451.0,
+    "rssMiB": 298.0
+   },
+   "renderer": "metal/forward_plus",
+   "run": 0,
+   "wallSecondsToBridge": 6.939,
+   "wallSecondsToWorld": 11.08,
+   "world": {
+    "height": 350,
+    "hexes": 175000,
+    "width": 500
+   }
+  },
+  {
+   "firstEverStart": false,
+   "marksMs": {
+    "all_chunks": 870,
+    "first_chunk": 727,
+    "first_frame": 300,
+    "main_ready": 295,
+    "meta": 575,
+    "scene_built": 662,
+    "world_ready": 887
+   },
+   "memoryAfterTour": {
+    "engine": {
+     "buffer": 37117772.0,
+     "static": 0.0,
+     "texture": 106935936.0,
+     "video": 350355456.0
+    },
+    "footprintMiB": 635.0,
+    "footprintPeakMiB": 635.0,
+    "rssMiB": 316.4
+   },
+   "memoryAtWorld": {
+    "engine": {
+     "buffer": 37117756.0,
+     "static": 0.0,
+     "texture": 106935936.0,
+     "video": 216137728.0
+    },
+    "footprintMiB": 453.0,
+    "footprintPeakMiB": 453.0,
+    "rssMiB": 298.9
+   },
+   "renderer": "metal/forward_plus",
+   "run": 1,
+   "wallSecondsToBridge": 0.38,
+   "wallSecondsToWorld": 0.972,
+   "world": {
+    "height": 350,
+    "hexes": 175000,
+    "width": 500
+   }
+  }
+ ],
+ "variant": ""
+}

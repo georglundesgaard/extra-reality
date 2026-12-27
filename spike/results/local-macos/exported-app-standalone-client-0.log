@@ -1,0 +1,7 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
+
+SPIKE_BRIDGE port=28130
+SPIKE_BACKEND {"launcher":"StandaloneLauncher","pid":58206,"port":28150,"startedMs":2645}
+SPIKE_READY {"all_chunks":11439,"backend_ready":7997,"backend_spawned":5357,"first_chunk":11419,"first_frame":5374,"main_ready":5350,"meta":8290,"scene_built":8389,"world_ready":11455}
+SPIKE_BACKEND_STOPPED {"gone":true,"graceful":true,"pid":58206}

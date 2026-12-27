@@ -1,0 +1,96 @@
+{
+ "checks": {
+  "client killed: backend left by itself": true,
+  "first boot: healthz 200 on loopback": true,
+  "first boot: world on screen": true,
+  "quit: backend gone": true,
+  "restart: world on screen": true
+ },
+ "clientArgs": [
+  "--size=320x180"
+ ],
+ "failed": [],
+ "runs": [
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 4600,
+    "port": 28150,
+    "startedMs": 3295
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 1.05,
+   "clientExitCode": 0,
+   "error": "",
+   "hardKill": false,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 50725,
+    "backend_ready": 4239,
+    "backend_spawned": 946,
+    "first_chunk": 30985,
+    "first_frame": 1283,
+    "main_ready": 940,
+    "meta": 4928,
+    "scene_built": 5087,
+    "world_ready": 50814
+   },
+   "quitReply": {
+    "backend": {
+     "launcher": "StandaloneLauncher",
+     "pid": 4600,
+     "port": 28150,
+     "startedMs": 3295
+    },
+    "id": 2.0,
+    "ok": true
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 0,
+   "wallSecondsToWorld": 50.92,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  },
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 5796,
+    "port": 28150,
+    "startedMs": 3298
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 2.14,
+   "clientExitCode": 1,
+   "error": "",
+   "hardKill": true,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 64755,
+    "backend_ready": 4237,
+    "backend_spawned": 942,
+    "first_chunk": 34106,
+    "first_frame": 1286,
+    "main_ready": 936,
+    "meta": 4947,
+    "scene_built": 5106,
+    "world_ready": 64851
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 1,
+   "wallSecondsToWorld": 65.02,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  }
+ ],
+ "variant": ""
+}

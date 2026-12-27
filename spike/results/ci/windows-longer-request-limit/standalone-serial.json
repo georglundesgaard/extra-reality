@@ -1,0 +1,97 @@
+{
+ "checks": {
+  "client killed: backend left by itself": true,
+  "first boot: healthz 200 on loopback": true,
+  "first boot: world on screen": true,
+  "quit: backend gone": true,
+  "restart: world on screen": true
+ },
+ "clientArgs": [
+  "--chunk-parallel=1",
+  "--http-threads=0"
+ ],
+ "failed": [],
+ "runs": [
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 1028,
+    "port": 28150,
+    "startedMs": 3584
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 1.05,
+   "clientExitCode": 0,
+   "error": "",
+   "hardKill": false,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 74550,
+    "backend_ready": 4548,
+    "backend_spawned": 967,
+    "first_chunk": 13812,
+    "first_frame": 1322,
+    "main_ready": 960,
+    "meta": 6110,
+    "scene_built": 6283,
+    "world_ready": 77851
+   },
+   "quitReply": {
+    "backend": {
+     "launcher": "StandaloneLauncher",
+     "pid": 1028,
+     "port": 28150,
+     "startedMs": 3584
+    },
+    "id": 2.0,
+    "ok": true
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 0,
+   "wallSecondsToWorld": 78.98,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  },
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 3488,
+    "port": 28150,
+    "startedMs": 3572
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 2.12,
+   "clientExitCode": 1,
+   "error": "",
+   "hardKill": true,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 74634,
+    "backend_ready": 4513,
+    "backend_spawned": 944,
+    "first_chunk": 13761,
+    "first_frame": 1298,
+    "main_ready": 937,
+    "meta": 6132,
+    "scene_built": 6301,
+    "world_ready": 77952
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 1,
+   "wallSecondsToWorld": 79.08,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  }
+ ],
+ "variant": ""
+}

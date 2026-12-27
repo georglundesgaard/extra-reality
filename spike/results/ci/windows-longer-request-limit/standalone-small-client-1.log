@@ -1,0 +1,28 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+ERROR: Required Vulkan instance extension VK_KHR_surface not found.
+   at: _initialize_instance_extensions (drivers/vulkan/rendering_context_driver_vulkan.cpp:494)
+ERROR: Condition "err != OK" is true. Returning: err
+   at: initialize (drivers/vulkan/rendering_context_driver_vulkan.cpp:918)
+D3D12 12_0 - Forward+ - Using Device #0: Microsoft - Microsoft Basic Render Driver
+WARNING: Your video card drivers seem not to support Vulkan, switching to Direct3D 12.
+   at: DisplayServerWindows (platform/windows/display_server_windows.cpp:8304)
+
+SPIKE_BRIDGE port=28137
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (97)
+Unicode parsing error, some characters were replaced with � (U+FFFD): Invalid UTF-8 leading byte (97)
+SPIKE_BACKEND {"launcher":"StandaloneLauncher","pid":5796,"port":28150,"startedMs":3298}
+SPIKE_NET t=4882 login took=645ms result=0 status=200 bytes=28
+SPIKE_NET t=4946 meta took=64ms result=0 status=200 bytes=1025
+SPIKE_NET t=34106 chunk 1,2 took=28999ms result=0 status=200 bytes=16400
+SPIKE_NET t=34106 chunk 1,1 took=29000ms result=0 status=200 bytes=16400
+SPIKE_NET t=34416 chunk 0,0 took=310ms result=0 status=200 bytes=16400
+SPIKE_NET t=64693 chunk 0,1 took=59586ms result=0 status=200 bytes=16400
+SPIKE_NET t=64693 chunk 2,2 took=59586ms result=0 status=200 bytes=16400
+SPIKE_NET t=64693 chunk 1,0 took=59586ms result=0 status=200 bytes=16400
+SPIKE_NET t=64694 chunk 0,2 took=30278ms result=0 status=200 bytes=16400
+SPIKE_NET t=64694 chunk 2,0 took=59587ms result=0 status=200 bytes=16400
+SPIKE_NET t=64694 chunk 3,0 took=30587ms result=0 status=200 bytes=16400
+SPIKE_NET t=64694 chunk 2,1 took=59587ms result=0 status=200 bytes=16400
+SPIKE_NET t=64694 chunk 3,1 took=59587ms result=0 status=200 bytes=16400
+SPIKE_NET t=64755 chunk 3,2 took=62ms result=0 status=200 bytes=16400
+SPIKE_READY {"all_chunks":64755,"backend_ready":4237,"backend_spawned":942,"first_chunk":34106,"first_frame":1286,"main_ready":936,"meta":4947,"scene_built":5106,"world_ready":64851}

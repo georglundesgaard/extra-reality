@@ -1,0 +1,5 @@
+PostgreSQL binaries: C:\Program Files\PostgreSQL\17\bin
+postgres (PostgreSQL) 17.12
+waiting for server to start.... done
+server started
+PostgreSQL is up on 127.0.0.1:28101 (database er, user er)

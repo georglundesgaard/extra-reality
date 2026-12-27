@@ -1,0 +1,64 @@
+{
+ "checks": {
+  "client killed: backend left by itself": true,
+  "first boot: healthz 200 on loopback": false,
+  "first boot: world on screen": false,
+  "quit: backend gone": false,
+  "restart: world on screen": true
+ },
+ "clientArgs": [],
+ "failed": [
+  "first boot: world on screen",
+  "first boot: healthz 200 on loopback",
+  "quit: backend gone"
+ ],
+ "runs": [
+  {
+   "backend": {},
+   "error": "world not on screen: chunk 0,0 failed (result 4, status 0)",
+   "exception": "[WinError 10053] An established connection was aborted by the software in your host machine",
+   "hardKill": false,
+   "marks": null,
+   "ready": false,
+   "run": 0,
+   "wallSecondsToWorld": 75.78,
+   "world": null
+  },
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 7944,
+    "port": 28150,
+    "startedMs": 4125
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 2.17,
+   "clientExitCode": 1,
+   "error": "",
+   "hardKill": true,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 126758,
+    "backend_ready": 5213,
+    "backend_spawned": 1091,
+    "first_chunk": 46642,
+    "first_frame": 1446,
+    "main_ready": 1083,
+    "meta": 6954,
+    "scene_built": 7124,
+    "world_ready": 129077
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 1,
+   "wallSecondsToWorld": 130.31,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  }
+ ],
+ "variant": ""
+}

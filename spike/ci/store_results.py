@@ -6,6 +6,7 @@ lines that name the machine.
   store_results.py <downloaded artifacts dir> <spike dir> <os> [<os> ...]
 """
 import glob
+import json
 import os
 import re
 import shutil
@@ -55,6 +56,19 @@ def main():
         copy_text(os.path.join(r, "frames", "bench.json"), os.path.join(out, "bench.json"))
         copy_text(os.path.join(r, "notify", "notify.json"), os.path.join(out, "notify.json"))
         copy_text(os.path.join(r, "notify-evidence.txt"), os.path.join(out, "notify-evidence.txt"))
+        delivery = os.path.join(r, "notify", "delivery.ndjson")
+        if os.path.exists(delivery):  # macOS: what the notification service logged, message text only
+            lines = []
+            with open(delivery, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        event = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(event, dict) and event.get("eventMessage"):
+                        lines.append(os.path.basename(event.get("processImagePath", "")) + ": " + event["eventMessage"])
+            with open(os.path.join(out, "notify-delivery-log.txt"), "w", encoding="utf-8") as f:
+                f.write(clean("\n".join(lines)))
         copy_text(os.path.join(r, "bundle.txt"), os.path.join(out, "bundle.txt"))
         copy_text(os.path.join(r, "postgres.txt"), os.path.join(out, "postgres.txt"))
         copy_text(os.path.join(r, "backend-probe.json"), os.path.join(out, "backend-probe.json"))

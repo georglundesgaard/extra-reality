@@ -1,0 +1,5 @@
+usernoted: Added legacy connection for com.apple.ScriptEditor2 pid: 22340
+usernoted: com.apple.ScriptEditor2 needs a valid url to ask permissions, none found
+usernoted: Added request <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"FAD067BF" source:"44495F75" <response action: closed actIdent:  foreground: true text: nil> >
+usernoted: <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"FAD067BF" source:"44495F75" <response action: closed actIdent:  foreground: true text: nil> > successfully processed by pipeline, scheduled for delivery.
+usernoted: Delivering <NotificationRecord app:"com.apple.ScriptEditor2" ident:"DA39-A3EE" req:"" uuid:"FAD067BF" source:"44495F75" <response action: closed actIdent:  foreground: true text: nil> > to [ .alert .lockScreen .notificationCenter ]: shouldDeliver: true, updatedExisting: false
