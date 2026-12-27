@@ -98,7 +98,7 @@ class ReportEventsTest {
         val r = TickPipeline.tick(s, listOf(RecruitArmy(1, 50)), Tuning())
 
         val applied = eventsOf<ReportEvent.OrderApplied>(r, 1)
-        assertTrue(s.armies.any { it.empireId == 1 && it.strength == 50 }, "the army must exist")
+        assertTrue(s.armies.any { it.empireId == 1 && it.size == 50 }, "the army must exist")
         assertEquals(1, applied.count { it.orderType == "recruit" })
         assertEquals(50, applied.first { it.orderType == "recruit" }.strength)
     }
@@ -164,7 +164,7 @@ class ReportEventsTest {
         val econ = eventsOf<ReportEvent.Economy>(r, 1).single()
         assertTrue(econ.bankrupt, "an empire that cannot pay is bankrupt")
         assertEquals(0, econ.treasuryAfter)
-        assertTrue(s.armies.first().strength < 1000, "and its forces should have shrunk")
+        assertTrue(s.armies.first().size < 1000, "and its forces should have shrunk")
     }
 
     @Test fun `a solvent empire is not marked bankrupt`() {

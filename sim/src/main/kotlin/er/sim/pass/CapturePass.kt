@@ -4,7 +4,7 @@ import er.sim.*
 
 object CapturePass {
     fun run(s: WorldState, t: Tuning, r: TickReport) {
-        // Step 1: Remove all armies/garrisons with strength <= 0 (all empires). Bankruptcy
+        // Step 1: Remove all armies of size 0 and garrisons of strength 0 (all empires). Bankruptcy
         // (IncomePass) can shrink a garrison to 0 without removing it; a strength-0 garrison would
         // otherwise linger as a supply anchor (SupplyDecayPass) and still emit pressure 1
         // (EmissionPass coerces strength up to a minimum of 1), so it must be culled here too.
@@ -12,7 +12,7 @@ object CapturePass {
         // "bankruptcy" rather than "battle": anything killed in a fight was already culled by
         // BattlePass, so whatever is still at zero here starved.
         for (army in s.armies) {
-            if (army.strength > 0) continue
+            if (army.size > 0) continue
             r.empire(army.empireId).events +=
                 ReportEvent.ForceLost(ForceKind.ARMY, army.id, army.hex, cause = "bankruptcy")
         }
@@ -21,7 +21,7 @@ object CapturePass {
             r.empire(garrison.empireId).events +=
                 ReportEvent.ForceLost(ForceKind.GARRISON, garrison.id, garrison.hex, cause = "bankruptcy")
         }
-        s.armies.removeAll { it.strength <= 0 }
+        s.armies.removeAll { it.size <= 0 }
         s.garrisons.removeAll { it.strength <= 0 }
 
         // Step 2: Check each living empire for elimination

@@ -231,7 +231,7 @@ class BattlePassTest {
     }
 
     private fun strengthOf(s: WorldState, armyId: Int): Int =
-        s.armies.first { it.id == armyId }.strength
+        s.armies.first { it.id == armyId }.size
 
     /** Defaults for everything except the battle factors, so a duel's arithmetic is exact. */
     private fun flatTuning(
@@ -586,7 +586,7 @@ class BattlePassTest {
             val snapshot = listOf(
                 s.owner.toIntArray().joinToString(","),
                 s.control.joinToString(","),
-                s.armies.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.hex}:${it.strength}" },
+                s.armies.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.hex}:${it.size}" },
                 s.garrisons.sortedBy { it.id }.joinToString(",") { "${it.id}:${it.hex}:${it.strength}" }
             )
             return snapshot to events

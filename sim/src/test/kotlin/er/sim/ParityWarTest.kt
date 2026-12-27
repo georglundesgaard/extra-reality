@@ -175,7 +175,7 @@ class ParityWarTest {
 
     /** Army and the hex it stands on, for armies of 400 or more. */
     private fun largeArmies(s: WorldState): Set<Pair<Int, Int>> =
-        s.armies.filter { it.strength >= 400 }.map { it.id to it.hex }.toSet()
+        s.armies.filter { it.size >= 400 }.map { it.id to it.hex }.toSet()
 
     private fun witness(s: WorldState, event: ReportEvent, seen: MutableSet<String>) {
         when (event) {
@@ -229,7 +229,7 @@ class ParityWarTest {
             }
             fold(s.armies.size)
             for (a in s.armies) {
-                fold(a.id); fold(a.empireId); fold(a.hex); fold(a.strength)
+                fold(a.id); fold(a.empireId); fold(a.hex); fold(a.size)
                 fold(a.path.size)
                 for (h in a.path) fold(h)
             }

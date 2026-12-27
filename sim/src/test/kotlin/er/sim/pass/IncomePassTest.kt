@@ -37,7 +37,7 @@ class IncomePassTest {
         IncomePass.run(s, Tuning(incomeDivisor = 1000, armyUpkeepPerStrength = 100), r)
         // income 0 (50*3/1000=0), upkeep 200 -> bankrupt
         assertEquals(0, s.empire(1)!!.treasury)
-        assertEquals(180, s.armies.single().strength) // -10%
+        assertEquals(180, s.armies.single().size) // -10%
         assertEquals(listOf("forces underpaid"), r.empire(1).notes)
     }
 
@@ -52,7 +52,7 @@ class IncomePassTest {
             r,
         )
         // bankrupt at divisor 2 -> each force loses half, not a tenth
-        assertEquals(100, s.armies.single().strength)
+        assertEquals(100, s.armies.single().size)
         assertEquals(50, s.garrisons.single().strength)
     }
 
@@ -79,19 +79,19 @@ class IncomePassTest {
         IncomePass.run(s, tuning, r)
         // income 0, upkeep 0 + 3*100/100 = 3, treasury becomes -3, so bankrupt
         assertEquals(0, s.empire(1)!!.treasury, "Treasury clamped to 0")
-        assertEquals(0, army.strength, "Army at 0 loses nothing: minOf(0, max(1,0))=0")
+        assertEquals(0, army.size, "Army at 0 loses nothing: minOf(0, max(1,0))=0")
         assertEquals(2, garrison.strength, "Garrison at 3 loses minOf(3, max(1, 0))=1: 3-1=2")
 
         // Second bankruptcy tick: treasury at 0, income 0, upkeep 2*100/100=2
         IncomePass.run(s, tuning, r)
         assertEquals(0, s.empire(1)!!.treasury, "Treasury clamped to 0")
-        assertEquals(0, army.strength, "Army at 0 loses nothing")
+        assertEquals(0, army.size, "Army at 0 loses nothing")
         assertEquals(1, garrison.strength, "Garrison at 2 loses minOf(2, max(1, 0))=1: 2-1=1")
 
         // Third bankruptcy tick: garrison at 1 loses minOf(1, max(1, 0))=1
         IncomePass.run(s, tuning, r)
         assertEquals(0, s.empire(1)!!.treasury, "Treasury clamped to 0")
-        assertEquals(0, army.strength, "Army at 0 loses nothing")
+        assertEquals(0, army.size, "Army at 0 loses nothing")
         assertEquals(0, garrison.strength, "Garrison at 1 loses minOf(1, max(1, 0))=1: 1-1=0")
     }
     // --- Round 7 Task 4: city income --------------------------------------------------------

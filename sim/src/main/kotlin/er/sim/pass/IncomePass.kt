@@ -45,7 +45,7 @@ object IncomePass {
                     // Ceiling division: any positive-strength force pays >= 1 upkeep whenever the
                     // rate is positive. Plain integer division let strength < 100 forces (e.g. the
                     // UI's 50-strength garrison) escape upkeep entirely.
-                    upkeep += (army.strength * t.armyUpkeepPerStrength + 99) / 100
+                    upkeep += (army.size * t.armyUpkeepPerStrength + 99) / 100
                 }
             }
             for (garrison in s.garrisons) {
@@ -66,8 +66,7 @@ object IncomePass {
                 // Shrink armies
                 for (army in s.armies) {
                     if (army.empireId == empireId) {
-                        val lost = minOf(army.strength, maxOf(1, army.strength / t.bankruptcyShrinkDivisor))
-                        army.strength -= lost
+                        army.lose(maxOf(1, army.size / t.bankruptcyShrinkDivisor))
                     }
                 }
 

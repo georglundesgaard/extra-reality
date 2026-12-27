@@ -53,7 +53,7 @@ object Snapshot {
                     dos.writeInt(army.id)
                     dos.writeInt(army.empireId)
                     dos.writeInt(army.hex)
-                    dos.writeInt(army.strength)
+                    dos.writeInt(army.size)
                     dos.writeInt(army.path.size)
                     for (hex in army.path) {
                         dos.writeInt(hex)

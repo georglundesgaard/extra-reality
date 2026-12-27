@@ -166,7 +166,7 @@ object TickPipeline {
             return
         }
         empire.treasury -= cost
-        army.strength += order.amount
+        army.add(UnitTypes.counts(infantry = order.amount))
         r.empire(empire.id).events += ReportEvent.OrderApplied(
             "reinforce", strength = order.amount, hex = army.hex, forceId = army.id
         )
@@ -236,7 +236,7 @@ object TickPipeline {
         }
         s.armies.remove(army)
         r.empire(order.empireId).events += ReportEvent.OrderApplied(
-            "disband_army", strength = army.strength, hex = army.hex, forceId = army.id
+            "disband_army", strength = army.size, hex = army.hex, forceId = army.id
         )
         // A disband is a force lost too — the story tells it differently from a battle death,
         // which is exactly why ForceLost carries a cause rather than being one flat type.
@@ -280,6 +280,12 @@ object TickPipeline {
                 check(!hasArmy && !hasGarrison) {
                     "invariant violated at hex $h: entity present on WATER terrain"
                 }
+            }
+        }
+
+        for (army in s.armies) {
+            check(army.counts.all { it >= 0 } && army.size >= 1) {
+                "invariant violated for army ${army.id}: counts=${army.counts.toList()} (none may be negative, and an army has at least one unit)"
             }
         }
 

@@ -72,7 +72,7 @@ class SnapshotTest {
         assertEquals(a.tick, b.tick)
         assertContentEquals(a.terrain, b.terrain)
         assertEquals("Blå", b.empire(2)?.name)
-        assertEquals(150, b.armies.single().strength)
+        assertEquals(150, b.armies.single().size)
         assertEquals(80, b.garrisons.single().strength)
     }
 
@@ -108,7 +108,7 @@ class SnapshotTest {
         assertTrue(b.edges.all { it.toInt() == 0 })
         assertEquals(a.cities.size, b.cities.size)
         assertEquals(a.tick, b.tick)
-        assertEquals(150, b.armies.single().strength)
+        assertEquals(150, b.armies.single().size)
     }
 
     @Test fun `a v1 snapshot still decodes, with no cities and no rivers`() {
@@ -222,7 +222,7 @@ class SnapshotTest {
                     dos.writeInt(army.id)
                     dos.writeInt(army.empireId)
                     dos.writeInt(army.hex)
-                    dos.writeInt(army.strength)
+                    dos.writeInt(army.size)
                     dos.writeInt(army.path.size)
                     for (hex in army.path) {
                         dos.writeInt(hex)
@@ -306,7 +306,7 @@ class SnapshotTest {
                 }
                 dos.writeInt(s.armies.size)
                 for (a in s.armies) {
-                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.size)
                     dos.writeInt(a.path.size)
                     for (hex in a.path) dos.writeInt(hex)
                 }
@@ -341,7 +341,7 @@ class SnapshotTest {
                 }
                 dos.writeInt(s.armies.size)
                 for (a in s.armies) {
-                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.size)
                     dos.writeInt(a.path.size)
                     for (hex in a.path) dos.writeInt(hex)
                 }
@@ -375,7 +375,7 @@ class SnapshotTest {
                 }
                 dos.writeInt(s.armies.size)
                 for (a in s.armies) {
-                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.strength)
+                    dos.writeInt(a.id); dos.writeInt(a.empireId); dos.writeInt(a.hex); dos.writeInt(a.size)
                     dos.writeInt(a.path.size)
                     for (hex in a.path) dos.writeInt(hex)
                 }
