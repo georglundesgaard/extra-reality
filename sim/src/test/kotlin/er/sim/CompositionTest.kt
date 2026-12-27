@@ -107,6 +107,8 @@ class CompositionTest {
     @Test fun `a table with a row missing or misnamed is refused`() {
         assertFailsWith<IllegalArgumentException> { Tuning(unitTypes = UnitTypes.DEFAULTS.dropLast(1)) }
         assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(name = "horse") } }
+        // Right name, wrong id: only the id check can refuse this one.
+        assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(id = 2) } }
     }
 
     @Test fun `changing one type leaves the others and the rest of the tuning alone`() {
