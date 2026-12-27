@@ -1,0 +1,943 @@
+{
+ "note": "Key numbers from the artifacts of every run of the spike workflow, collected on the M5 laptop from the downloaded artifacts. Only run 52139419996 (and the Windows standalone check of 52142635352) is stored in full on the branch; the artifacts themselves are kept by GitHub for 30 days.",
+ "runs": {
+  "52128709004": {
+   "linux": {
+    "bench": {
+     "avgFps": {
+      "L0": 2.25,
+      "L1": 2.18,
+      "L2": 3.59,
+      "L3": 4.26
+     },
+     "medianFrameMs": {
+      "L0": 149.9,
+      "L1": 494.3,
+      "L2": 273.8,
+      "L3": 231.6
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 416.2,
+      "6": 1194.8,
+      "96": 276.2
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 4610,
+      "world_ready": 7037
+     },
+     "wallSecondsToReady": 6.92
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 374,
+      "world_ready": 952
+     },
+     "wallSecondsToReady": 0.81
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 4152,
+        "endedByKill": false,
+        "wallSecondsToWorld": 5.1
+       },
+       {
+        "backendGoneAfterSeconds": 1.2,
+        "backendStartedMs": 2493,
+        "endedByKill": true,
+        "wallSecondsToWorld": 3.53
+       }
+      ]
+     }
+    }
+   }
+  },
+  "52132549895": {
+   "linux": {
+    "bench": {
+     "avgFps": {
+      "L0": 2.66,
+      "L1": 3.05,
+      "L2": 5.13,
+      "L3": 5.88
+     },
+     "medianFrameMs": {
+      "L0": 114.1,
+      "L1": 320.4,
+      "L2": 194.8,
+      "L3": 168.1
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 309.1,
+      "6": 864.0,
+      "96": 202.9
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 4396,
+      "world_ready": 6253
+     },
+     "wallSecondsToReady": 6.39
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 329,
+      "world_ready": 803
+     },
+     "wallSecondsToReady": 0.93
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 3681,
+        "endedByKill": false,
+        "wallSecondsToWorld": 5.89
+       },
+       {
+        "backendGoneAfterSeconds": 1.1,
+        "backendStartedMs": 2259,
+        "endedByKill": true,
+        "wallSecondsToWorld": 4.58
+       }
+      ]
+     }
+    }
+   },
+   "windows": {
+    "bench": {
+     "avgFps": {
+      "L0": 0.38,
+      "L1": 0.95,
+      "L2": 1.59,
+      "L3": 0.84
+     },
+     "medianFrameMs": {
+      "L0": 2631.1,
+      "L1": 1236.9,
+      "L2": 649.4,
+      "L3": 794.5
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 864.5,
+      "6": 1236.9,
+      "96": 643.9
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 3363,
+      "world_ready": 7836
+     },
+     "wallSecondsToReady": 10.76
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 837,
+      "world_ready": 3831
+     },
+     "wallSecondsToReady": 6.47
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 4297,
+        "endedByKill": false,
+        "wallSecondsToWorld": null
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 3031,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     }
+    }
+   }
+  },
+  "52136147524": {
+   "linux": {
+    "bench": {
+     "avgFps": {
+      "L0": 2.48,
+      "L1": 2.23,
+      "L2": 3.71,
+      "L3": 4.44
+     },
+     "medianFrameMs": {
+      "L0": 159.5,
+      "L1": 432.6,
+      "L2": 263.7,
+      "L3": 222.2
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 379.9,
+      "6": 1158.9,
+      "96": 264.2
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 1123,
+      "world_ready": 3433
+     },
+     "wallSecondsToReady": 3.6
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 364,
+      "world_ready": 956
+     },
+     "wallSecondsToReady": 1.13
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 4149,
+        "endedByKill": false,
+        "wallSecondsToWorld": 6.86
+       },
+       {
+        "backendGoneAfterSeconds": 1.1,
+        "backendStartedMs": 2460,
+        "endedByKill": true,
+        "wallSecondsToWorld": 5.27
+       }
+      ]
+     }
+    }
+   },
+   "macos": {
+    "bench": {
+     "avgFps": {
+      "L0": 32.95,
+      "L1": 53.19,
+      "L2": 95.44,
+      "L3": 117.21
+     },
+     "medianFrameMs": {
+      "L0": 13.5,
+      "L1": 10.8,
+      "L2": 7.1,
+      "L3": 6.8
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 380.8,
+      "6": 465.8,
+      "96": 447.0
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 24047,
+      "world_ready": 33592
+     },
+     "wallSecondsToReady": 34.33
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 4914,
+      "world_ready": 5886
+     },
+     "wallSecondsToReady": 6.44
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": null,
+        "endedByKill": false,
+        "wallSecondsToWorld": null
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": null,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     }
+    }
+   },
+   "macos-intel": {
+    "scenarioFirstStart": {
+     "checks": 1,
+     "checksPassed": 1,
+     "marksMs": {
+      "main_ready": null,
+      "world_ready": null
+     },
+     "wallSecondsToReady": null
+    },
+    "scenarioSecondStart": {
+     "checks": 0,
+     "checksPassed": 0,
+     "marksMs": {
+      "main_ready": null,
+      "world_ready": null
+     },
+     "wallSecondsToReady": null
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": null,
+        "endedByKill": false,
+        "wallSecondsToWorld": null
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": null,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     }
+    }
+   },
+   "windows": {
+    "bench": {
+     "avgFps": {
+      "L0": 0.38,
+      "L1": 1.04,
+      "L2": 1.61,
+      "L3": 0.84
+     },
+     "medianFrameMs": {
+      "L0": 2634.3,
+      "L1": 1179.9,
+      "L2": 634.6,
+      "L3": 777.0
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 746.3,
+      "6": 1179.9,
+      "96": 634.6
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 2959,
+      "world_ready": 7523
+     },
+     "wallSecondsToReady": 10.25
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 826,
+      "world_ready": 3794
+     },
+     "wallSecondsToReady": 6.44
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 5289,
+        "endedByKill": false,
+        "wallSecondsToWorld": null
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 2780,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     }
+    }
+   }
+  },
+  "52139419996": {
+   "linux": {
+    "backendProbe": {
+     "healthzAfterMs": 3168,
+     "loginMs": 341,
+     "metaMs": 19,
+     "stoppedByClosingStdinAfterMs": 1069
+    },
+    "bench": {
+     "avgFps": {
+      "L0": 2.41,
+      "L1": 2.24,
+      "L2": 3.75,
+      "L3": 4.38
+     },
+     "medianFrameMs": {
+      "L0": 152.1,
+      "L1": 431.1,
+      "L2": 266.9,
+      "L3": 225.4
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 431.1,
+      "6": 1213.2,
+      "96": 268.0
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 3648,
+      "world_ready": 6069
+     },
+     "wallSecondsToReady": 6.24
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 373,
+      "world_ready": 952
+     },
+     "wallSecondsToReady": 1.11
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 2708,
+        "endedByKill": false,
+        "wallSecondsToWorld": 5.54
+       },
+       {
+        "backendGoneAfterSeconds": 1.1,
+        "backendStartedMs": 2786,
+        "endedByKill": true,
+        "wallSecondsToWorld": 5.62
+       }
+      ]
+     }
+    }
+   },
+   "macos": {
+    "backendProbe": {
+     "healthzAfterMs": 3742,
+     "loginMs": 404,
+     "metaMs": 21,
+     "stoppedByClosingStdinAfterMs": 1110
+    },
+    "bench": {
+     "avgFps": {
+      "L0": 31.28,
+      "L1": 52.26,
+      "L2": 65.77,
+      "L3": 89.81
+     },
+     "medianFrameMs": {
+      "L0": 14.5,
+      "L1": 11.0,
+      "L2": 8.2,
+      "L3": 7.5
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 440.8,
+      "6": 540.0,
+      "96": 502.7
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 28884,
+      "world_ready": 39004
+     },
+     "wallSecondsToReady": 39.6
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 5231,
+      "world_ready": 6385
+     },
+     "wallSecondsToReady": 7.13
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 2946,
+        "endedByKill": false,
+        "wallSecondsToWorld": 12.31
+       },
+       {
+        "backendGoneAfterSeconds": 1.18,
+        "backendStartedMs": 2271,
+        "endedByKill": true,
+        "wallSecondsToWorld": 11.69
+       }
+      ]
+     }
+    }
+   },
+   "windows": {
+    "backendProbe": {
+     "healthzAfterMs": 4969,
+     "loginMs": 375,
+     "metaMs": 46,
+     "stoppedByClosingStdinAfterMs": 1110
+    },
+    "bench": {
+     "avgFps": {
+      "L0": 0.41,
+      "L1": 0.93,
+      "L2": 0.94,
+      "L3": 0.52
+     },
+     "medianFrameMs": {
+      "L0": 3083.8,
+      "L1": 1076.9,
+      "L2": 1446.8,
+      "L3": 1248.3
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 0.0,
+      "6": 1758.2,
+      "96": 673.9
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 3398,
+      "world_ready": 8538
+     },
+     "wallSecondsToReady": 11.95
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 953,
+      "world_ready": 4450
+     },
+     "wallSecondsToReady": 7.55
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 3583,
+        "endedByKill": false,
+        "wallSecondsToWorld": null
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 4122,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     },
+     "standalone-headless": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3193,
+        "endedByKill": false,
+        "wallSecondsToWorld": 4.09
+       },
+       {
+        "backendGoneAfterSeconds": 2.14,
+        "backendStartedMs": 3215,
+        "endedByKill": true,
+        "wallSecondsToWorld": 4.11
+       }
+      ]
+     },
+     "standalone-serial": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3591,
+        "endedByKill": false,
+        "wallSecondsToWorld": 79.05
+       },
+       {
+        "backendGoneAfterSeconds": 2.12,
+        "backendStartedMs": 3571,
+        "endedByKill": true,
+        "wallSecondsToWorld": 78.7
+       }
+      ]
+     },
+     "standalone-small": {
+      "checks": {
+       "client killed: backend left by itself": false,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": false
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3298,
+        "endedByKill": false,
+        "wallSecondsToWorld": 26.41
+       },
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 3295,
+        "endedByKill": true,
+        "wallSecondsToWorld": null
+       }
+      ]
+     }
+    }
+   }
+  },
+  "52142635352": {
+   "linux": {
+    "backendProbe": {
+     "healthzAfterMs": 3253,
+     "loginMs": 352,
+     "metaMs": 20,
+     "stoppedByClosingStdinAfterMs": 1066
+    },
+    "bench": {
+     "avgFps": {
+      "L0": 6.24,
+      "L1": 1.56,
+      "L2": 3.34,
+      "L3": 3.98
+     },
+     "medianFrameMs": {
+      "L0": 162.3,
+      "L1": 507.2,
+      "L2": 284.0,
+      "L3": 249.3
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 479.0,
+      "6": 1319.7,
+      "96": 294.8
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 1250,
+      "world_ready": 3920
+     },
+     "wallSecondsToReady": 4.1
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 381,
+      "world_ready": 976
+     },
+     "wallSecondsToReady": 1.14
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 0.0,
+        "backendStartedMs": 2581,
+        "endedByKill": false,
+        "wallSecondsToWorld": 5.56
+       },
+       {
+        "backendGoneAfterSeconds": 1.1,
+        "backendStartedMs": 2648,
+        "endedByKill": true,
+        "wallSecondsToWorld": 5.61
+       }
+      ]
+     }
+    }
+   },
+   "macos-intel": {
+    "scenarioFirstStart": {
+     "checks": 1,
+     "checksPassed": 1,
+     "marksMs": {
+      "main_ready": null,
+      "world_ready": null
+     },
+     "wallSecondsToReady": null
+    }
+   },
+   "windows": {
+    "backendProbe": {
+     "healthzAfterMs": 4922,
+     "loginMs": 390,
+     "metaMs": 32,
+     "stoppedByClosingStdinAfterMs": 1109
+    },
+    "bench": {
+     "avgFps": {
+      "L0": 0.4,
+      "L1": 0.94,
+      "L2": 0.87,
+      "L3": 0.5
+     },
+     "medianFrameMs": {
+      "L0": 3239.5,
+      "L1": 1066.6,
+      "L2": 1601.5,
+      "L3": 1028.9
+     },
+     "worstFrameNearBandEdgeMs": {
+      "24": 0.0,
+      "6": 1753.8,
+      "96": 1601.5
+     }
+    },
+    "scenarioFirstStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 3615,
+      "world_ready": 8702
+     },
+     "wallSecondsToReady": 11.91
+    },
+    "scenarioSecondStart": {
+     "checks": 24,
+     "checksPassed": 24,
+     "marksMs": {
+      "main_ready": 1129,
+      "world_ready": 5105
+     },
+     "wallSecondsToReady": 5.17
+    },
+    "standalone": {
+     "standalone": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": false,
+       "first boot: world on screen": false,
+       "quit: backend gone": false,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": null,
+        "backendStartedMs": 3601,
+        "endedByKill": false,
+        "wallSecondsToWorld": 75.78
+       },
+       {
+        "backendGoneAfterSeconds": 2.17,
+        "backendStartedMs": 4125,
+        "endedByKill": true,
+        "wallSecondsToWorld": 130.31
+       }
+      ]
+     },
+     "standalone-headless": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3200,
+        "endedByKill": false,
+        "wallSecondsToWorld": 4.12
+       },
+       {
+        "backendGoneAfterSeconds": 2.14,
+        "backendStartedMs": 3196,
+        "endedByKill": true,
+        "wallSecondsToWorld": 4.12
+       }
+      ]
+     },
+     "standalone-serial": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3584,
+        "endedByKill": false,
+        "wallSecondsToWorld": 78.98
+       },
+       {
+        "backendGoneAfterSeconds": 2.12,
+        "backendStartedMs": 3572,
+        "endedByKill": true,
+        "wallSecondsToWorld": 79.08
+       }
+      ]
+     },
+     "standalone-small": {
+      "checks": {
+       "client killed: backend left by itself": true,
+       "first boot: healthz 200 on loopback": true,
+       "first boot: world on screen": true,
+       "quit: backend gone": true,
+       "restart: world on screen": true
+      },
+      "starts": [
+       {
+        "backendGoneAfterSeconds": 1.05,
+        "backendStartedMs": 3295,
+        "endedByKill": false,
+        "wallSecondsToWorld": 50.92
+       },
+       {
+        "backendGoneAfterSeconds": 2.14,
+        "backendStartedMs": 3298,
+        "endedByKill": true,
+        "wallSecondsToWorld": 65.02
+       }
+      ]
+     }
+    }
+   }
+  }
+ }
+}

@@ -23,3 +23,5 @@ In runs 52139419996 and 52142635352 `backend-probe` runs before the standalone c
 client's first start there finds a world the probe's start created.
 In run 52136147524 the macOS runner had no PostgreSQL (it is installed by the workflow from the next run on), so its
 standalone check failed there with the backend exiting on a refused database connection; that result is not stored.
+`all-runs.json` holds the key numbers of every run (start times, checks, benchmark, the standalone check's starts), taken
+from the downloaded artifacts; the ranges in the memo that span several runs come from it.
