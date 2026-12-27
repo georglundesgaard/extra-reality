@@ -184,6 +184,7 @@ jobs:
           ls -la build | tee -a out/machine.txt
 
       - name: "Criteria 5 and 7: start the build, run the scripted scenario"
+        id: scenario
         timeout-minutes: 20
         run: |
           rc=0
@@ -197,7 +198,7 @@ jobs:
           exit $rc
 
       - name: "Criterion 5: the same scenario again"
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scenario.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 15
         run: |
