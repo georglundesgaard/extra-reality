@@ -1,0 +1,93 @@
+{
+ "checks": {
+  "client killed: backend left by itself": true,
+  "first boot: healthz 200 on loopback": true,
+  "first boot: world on screen": true,
+  "quit: backend gone": true,
+  "restart: world on screen": true
+ },
+ "failed": [],
+ "note": "Criterion 10 on the M5 laptop with the client run from the project (godot --path) and the bundle in a directory of its own; a fresh database, so the first run creates the world.",
+ "runs": [
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 89082,
+    "port": 28150,
+    "startedMs": 1838
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 0.0,
+   "clientExitCode": 0,
+   "error": "",
+   "hardKill": false,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 3844,
+    "backend_ready": 3366,
+    "backend_spawned": 1534,
+    "first_chunk": 3834,
+    "first_frame": 1549,
+    "main_ready": 1525,
+    "meta": 3642,
+    "scene_built": 3744,
+    "world_ready": 3860
+   },
+   "quitReply": {
+    "backend": {
+     "launcher": "StandaloneLauncher",
+     "pid": 89082,
+     "port": 28150,
+     "startedMs": 1838
+    },
+    "id": 2.0,
+    "ok": true
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 0,
+   "wallSecondsToWorld": 3.95,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  },
+  {
+   "backend": {
+    "launcher": "StandaloneLauncher",
+    "pid": 89145,
+    "port": 28150,
+    "startedMs": 806
+   },
+   "backendAliveWhilePlaying": true,
+   "backendGone": true,
+   "backendGoneAfterSeconds": 1.16,
+   "clientExitCode": -9,
+   "error": "",
+   "hardKill": true,
+   "healthz": 200,
+   "marks": {
+    "all_chunks": 1564,
+    "backend_ready": 1087,
+    "backend_spawned": 285,
+    "first_chunk": 1531,
+    "first_frame": 297,
+    "main_ready": 278,
+    "meta": 1389,
+    "scene_built": 1466,
+    "world_ready": 1580
+   },
+   "reachableBeyondLoopback": true,
+   "ready": true,
+   "run": 1,
+   "wallSecondsToWorld": 1.66,
+   "world": {
+    "height": 140,
+    "hexes": 28000,
+    "width": 200
+   }
+  }
+ ]
+}

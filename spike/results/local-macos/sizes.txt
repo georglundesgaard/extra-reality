@@ -1,0 +1,11 @@
+Sizes in bytes of what was built on the M5 laptop (sum of file sizes).
+
+    78810296    78.8 MB  Linux export, one file
+   107527096   107.5 MB  Windows export, one file
+    61549528    61.5 MB  macOS export, zip
+   152316827   152.3 MB  macOS export, .app unpacked
+    37548406    37.5 MB  backend bundle: runtime
+    35098399    35.1 MB  backend bundle: server jars
+    54033307    54.0 MB  backend bundle, zipped
+   114635968   114.6 MB  macOS app with the bundle inside, zipped
+   223833967   223.8 MB  macOS app with the bundle inside, unpacked

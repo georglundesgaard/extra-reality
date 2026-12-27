@@ -1,0 +1,14 @@
+jdeps over the bundle's 85 jars (--multi-release 21 --ignore-missing-deps --print-module-deps --recursive):
+java.base,java.desktop,java.instrument,java.management,java.naming,java.security.jgss,java.sql,jdk.jfr,jdk.unsupported
+
+Modules named to jlink for the bundle (bundle.json):
+java.base,java.sql,java.naming,java.management,jdk.unsupported,jdk.crypto.ec
+
+Modules in the resulting runtime (runtime/release):
+MODULES="java.base java.logging java.management java.security.sasl java.naming java.transaction.xa java.xml java.sql jdk.crypto.ec jdk.unsupported"
+
+Signature of runtime/bin/java inside the bundle (codesign -dv):
+  Identifier=net.java.openjdk.java
+  CodeDirectory v=20500 size=769 flags=0x10000(runtime) hashes=13+7 location=embedded
+  Signature size=8997
+  TeamIdentifier=JCDTMS22B4

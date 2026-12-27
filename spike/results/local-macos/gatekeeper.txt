@@ -7,3 +7,8 @@ Extra Reality client spike.app: rejected
 0083;<time>;Safari;
 Extra Reality client spike.app: rejected
 Not done: opening the quarantined copy from Finder.
+
+--- the app with the backend bundle inside (Contents/Resources/backend), signed ad hoc again: codesign --verify --deep --strict
+valid
+--- spctl --assess --type execute
+Extra Reality client spike.app: rejected
