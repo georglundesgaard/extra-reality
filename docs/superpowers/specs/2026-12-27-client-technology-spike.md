@@ -1,7 +1,9 @@
 # Client Technology Spike — Decision Memo (Phase 1 of the Isometric Rewrite)
 
 **Date:** 2026-12-27
-**Status:** findings and a recommendation, for Georg to decide. Not approved.
+**Status:** findings and a recommendation. **D3 was confirmed by Georg on
+2026-12-27**, after reading this memo. D4, the machine the budgets are
+measured on, and signing (D9) are still his to rule on (section 8).
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), "Phase 1 —
 Client technology spike". It answers the ten exit criteria there, reports
@@ -21,7 +23,7 @@ mounted figure, criterion 8).
 
 | | |
 |---|---|
-| **D3 — Godot 4** | **Recommend: confirm**, pinned to 4.8-stable, GDScript, no add-ons. No criterion failed outright, and one is open on one system. Criteria 3, 4, 5 and 6 are met; 1 is met on the one machine with a real GPU, with the Forward+ renderer, the first start aside; 7 and 10 end in "works, and this is what the real thing takes" (10 on the Windows runner only without rendering, or with the world fetched one chunk at a time); for 9 the call goes through and the system logs it on macOS and Linux, though nobody saw a banner, and it is **open on Windows**: nothing confirms a banner there and what it takes is not yet known; 2 and 8 are Georg's to judge from the frames. |
+| **D3 — Godot 4** | **Confirmed by Georg on 2026-12-27.** The recommendation was to confirm, pinned to 4.8-stable, GDScript, no add-ons. No criterion failed outright, and one is open on one system. Criteria 3, 4, 5 and 6 are met; 1 is met on the one machine with a real GPU, with the Forward+ renderer, the first start aside; 7 and 10 end in "works, and this is what the real thing takes" (10 on the Windows runner only without rendering, or with the world fetched one chunk at a time); for 9 the call goes through and the system logs it on macOS and Linux, though nobody saw a banner, and it is **open on Windows**: nothing confirms a banner there and what it takes is not yet known; 2 and 8 are Georg's to judge from the frames. |
 | **D4 — procedural terrain + CC0 kits** | **Recommend: confirm, with one gap.** Terrain, control field, borders and rivers are drawn from the chunk data by one shader; the CC0 kit models import and animate as they are. The kits tried have no mounted figure, so "one figure per unit type" (D1) is not covered for cavalry. |
 | **Budgets (section 6)** | Met on the one machine with a real GPU (an Apple M5 laptop) with the Forward+ renderer, on every start but the first, with wide margin for frame rate and memory. Not met there with the Compatibility renderer (on Apple's OpenGL, the only GPU driver it ran on): one animated army of 36 figures brings L3 down to 22 fps. **Not tested on a weak integrated GPU** — the budget's own target. The weakest GPU that ran it, a virtual one on a CI runner, kept the median frame within budget but stalled for 0.4–0.5 s at band crossings. Section 4 has the numbers and three soft spots. |
 | **What Georg must look at** | The frames for criteria 2 and 8 (section 6), and the four decisions in section 8. |
@@ -563,8 +565,9 @@ will miss what a frame shows.
 
 ## 8. Decisions for Georg
 
-1. **D3.** Confirm Godot 4 (recommended), or call for candidate B. If
-   confirmed: pin the engine version in the repository as the spike did,
+1. **D3. Decided 2026-12-27: Georg confirmed Godot 4.** Candidate B is
+   not started. What follows from it is not yet ruled on and goes to the
+   Phase 3 spec: pin the engine version in the repository as the spike did,
    and take Forward+ as the renderer players get, with Compatibility as
    the CI renderer. Compatibility is not shown to be a fallback for old
    hardware: on the one GPU driver it ran on (Apple's OpenGL) one animated
