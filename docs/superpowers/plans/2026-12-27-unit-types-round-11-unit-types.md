@@ -843,7 +843,7 @@ world can hold anything but infantry.
   - `toSim` never throws: a shape that intake would refuse maps to an
     order the sim rejects.
 
-- [ ] **Step 1: Write the failing tests.** The same-tick bankruptcy of
+- [x] **Step 1: Write the failing tests.** The same-tick bankruptcy of
   Tasks 5 and 6 applies here too: `TickSchedulerTest.seedEmpire` owns
   one hex, so a typed recruit in these tests must leave the realm able
   to pay that tick's upkeep, or the world will hold nine tenths of what
@@ -880,14 +880,14 @@ world can hold anything but infantry.
     intake checks that the two stand on one hex; after each tick
     `/world/meta` shows the counts; and the world read back from the
     repository after the last tick holds the same counts.
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :server:test --tests '*OrderRoutesTest*' --tests '*TickSchedulerTest*' --tests '*WorldRoutesTest*' --tests '*EndToEndWarTest*'`.
   Expected: the typed payloads are refused as malformed; `counts` is
   missing from the shapes.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate.** Expected: all green; every existing
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the gate.** Expected: all green; every existing
   server test with its expected values untouched.
-- [ ] **Step 5: Commit** — `feat(server): orders by unit type, split and merge; composition on army shapes and reports`.
+- [x] **Step 5: Commit** — `feat(server): orders by unit type, split and merge; composition on army shapes and reports`.
 
 ### Task 8: Round close (Georg and Georg's session)
 
