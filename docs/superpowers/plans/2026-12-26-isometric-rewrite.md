@@ -576,7 +576,18 @@ of it was done by 2026-12-27.
 ### Phase 1 — Client technology spike
 
 Throwaway code on a branch, no review process, time-boxed to one round.
-Candidate A first; candidate B only if A fails a criterion.
+Candidate A first; candidate B only if A fails a criterion, and then on
+Georg's word.
+
+Georg's choices before the spike (2026-12-27):
+
+- The spike works from the exit criteria below, without a brainstorm or
+  a spec of its own.
+- The scripting language is **GDScript**.
+- The budgets are measured on Georg's own machine, which the decision
+  record names; the CI runners give a weaker point of comparison.
+- The spike picks its model kits itself, within D4. Georg judges the
+  look afterwards (criteria 2 and 8).
 
 Exit criteria, all measured against a real world served by the local
 backend through today's chunk endpoint. That endpoint carries no relief,
@@ -1106,8 +1117,9 @@ this plan's date:
 
 1. Phase 1b has its design, its first round (two-byte ownership) is
    done and its second (unit types) has its plan. Phase 0 is done.
-   Phase 1 (the spike) gets a brainstorm, a spec and a plan. Task
-   issues are created under a new milestone per round.
+   Phase 1 (the spike) runs from its exit criteria in section 7,
+   without a spec of its own. Task issues are created under a new
+   milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
    Phase 4 specs.
