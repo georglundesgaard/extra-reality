@@ -14,14 +14,36 @@ extends Node3D
 
 const STRENGTH_PER_FIGURE := 10
 const MAX_FIGURES := 36
-const FIGURE_SCALE := 0.135          # the kit's figures are about 2.3 units tall
+const AIM_HEIGHT := 0.1485           # where a click on a figure is aimed: mid-body, above its base
 const MAX_ANIMATED_ARMIES := 12
 const TYPE_NAMES: Array[String] = ["infantry", "cavalry (stand-in)"]
 
-const FIGURES := [
-	{"scene": "res://assets/kaykit_adventurers/Knight.glb", "keep": ["1H_Sword", "Round_Shield", "Knight_Helmet", "Knight_Cape"]},
-	{"scene": "res://assets/kaykit_adventurers/Mage.glb", "keep": ["2H_Staff", "Mage_Hat", "Mage_Cape"]},
-]
+## The figure kits that can be shown (--figure-kit=<name>). Per kit: the scale that makes a figure
+## about 0.31 world units tall, the name of its idle animation, and per figure type the scene,
+## which bone attachments to keep (absent: all of them) and textures to bind by material name
+## where the file does not carry them.
+const KITS := {
+	"kaykit": {
+		"scale": 0.135,                  # figures about 2.3 units tall
+		"idle": "Idle",
+		"figures": [
+			{"scene": "res://assets/kaykit_adventurers/Knight.glb", "keep": ["1H_Sword", "Round_Shield", "Knight_Helmet", "Knight_Cape"]},
+			{"scene": "res://assets/kaykit_adventurers/Mage.glb", "keep": ["2H_Staff", "Mage_Hat", "Mage_Cape"]},
+		],
+	},
+	"quaternius": {
+		"scale": 0.107,                  # figures about 2.9 units tall
+		"idle": "CharacterArmature|Idle",
+		"figures": [
+			{"scene": "res://assets/quaternius_rpg/Warrior.fbx", "textures": {
+				"Warrior_Texture": "res://assets/quaternius_rpg/Warrior_Texture.png",
+				"Warrior_Sword_Texture": "res://assets/quaternius_rpg/Warrior_Sword_Texture.png"}},
+			{"scene": "res://assets/quaternius_rpg/Ranger.fbx", "textures": {
+				"Ranger_Texture": "res://assets/quaternius_rpg/Ranger_Texture.png",
+				"Bow_Texture": "res://assets/quaternius_rpg/Ranger_Bow_Texture.png"}},
+		],
+	},
+}
 
 var armies: Dictionary = {}          # army id -> ArmyView
 var stats := {"armies": 0, "figures": 0, "animated_figures": 0, "animated_armies": 0}
@@ -29,9 +51,10 @@ var stats := {"armies": 0, "figures": 0, "animated_figures": 0, "animated_armies
 var _world: WorldView
 var _camera: CameraRig
 var _empires: Dictionary = {}        # empire id -> {name, color}
+var kit_name := "kaykit"
+var _kit: Dictionary = KITS["kaykit"]
 var _scenes: Array[PackedScene] = []
 var _posed: Array[Mesh] = []
-var _posed_material: Array[Material] = []
 var _places: Array[Node3D] = []      # capitals and garrisons
 var _place_hexes: Dictionary = {}    # Vector2i -> true
 var _selection_ring: MeshInstance3D
@@ -56,15 +79,18 @@ class ArmyView:
 	var offset := Vector3.ZERO       # where the formation stands in its hex (south of a building)
 
 
-func setup(meta: Dictionary, world: WorldView, camera: CameraRig) -> void:
+func setup(meta: Dictionary, world: WorldView, camera: CameraRig, kit := "kaykit") -> void:
 	_world = world
 	_camera = camera
+	if KITS.has(kit):
+		kit_name = kit
+		_kit = KITS[kit]
 	for e in meta["empires"]:
 		_empires[int(e["id"])] = {"name": e["name"], "color": Color.html(e["color"]), "capital": int(e["capitalHex"]), "eliminated": e["eliminated"]}
-	for f in FIGURES:
+	for f: Dictionary in _kit["figures"]:
 		var scene: PackedScene = load(f["scene"])
 		_scenes.append(scene)
-		_bake_posed(scene, f["keep"])
+		_bake_posed(scene, f)
 
 	var castle: PackedScene = load("res://assets/kaykit_hexagon/building_castle_blue.gltf")
 	var tower: PackedScene = load("res://assets/kaykit_hexagon/building_tower_A_blue.gltf")
@@ -274,7 +300,6 @@ func _add_army(id: int, empire_id: int, hex_id: int, strength: int) -> void:
 				k += 1
 		var mmi := MultiMeshInstance3D.new()
 		mmi.multimesh = mm
-		mmi.material_override = _posed_material[t]
 		a.formation.add_child(mmi)
 		a.posed.append(mmi)
 	armies[id] = a
@@ -283,48 +308,77 @@ func _add_army(id: int, empire_id: int, hex_id: int, strength: int) -> void:
 
 func _figure_transform(a: ArmyView, i: int) -> Transform3D:
 	var yaw := (WorldView.hex_rand(a.id * 64 + i, 13) - 0.5) * 0.5
-	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * FIGURE_SCALE), a.slots[i] + Vector3(0, 0.014, 0))
+	return Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3.ONE * float(_kit["scale"])), a.slots[i] + Vector3(0, 0.014, 0))
 
 
-## One static mesh per figure type, in the first frame of the Idle animation, with only the
-## kit accessories this spike keeps. L2 draws these through MultiMesh.
-func _bake_posed(scene: PackedScene, keep: Array) -> void:
+## One static mesh per figure type, in the first frame of the idle animation, with only the
+## kit accessories this spike keeps: one surface per material. L2 draws these through MultiMesh.
+func _bake_posed(scene: PackedScene, figure: Dictionary) -> void:
 	var inst: Node3D = scene.instantiate()
 	add_child(inst)
-	_strip(inst, keep)
+	_prepare(inst, figure)
 	var player: AnimationPlayer = inst.get_node("AnimationPlayer")
-	player.play("Idle")
+	player.play(_kit["idle"])
 	player.advance(0.0)
 	var skeleton: Skeleton3D = inst.find_child("Skeleton3D", true, false)
 	skeleton.force_update_all_bone_transforms()
-	var st := SurfaceTool.new()
-	var material: Material = null
+	var skeleton_xf := _local_to(inst, skeleton)
+	var tools: Dictionary = {}           # Material -> SurfaceTool
+	var order: Array[Material] = []
 	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
 		if not mi.visible:
 			continue
 		var mesh: Mesh = mi.mesh
-		var xf := Transform3D.IDENTITY
+		var xf: Transform3D
 		if mi.skin != null:
 			mesh = mi.bake_mesh_from_current_skeleton_pose()
+			xf = _local_to(inst, mi)
 		else:
 			var parent := mi.get_parent()
 			if parent is BoneAttachment3D:
-				xf = skeleton.get_bone_global_pose(skeleton.find_bone(parent.bone_name)) * mi.transform
+				xf = skeleton_xf * skeleton.get_bone_global_pose(skeleton.find_bone(parent.bone_name)) * mi.transform
 			else:
-				xf = mi.transform
-		if material == null:
-			material = mi.get_active_material(0)
-		st.append_from(mesh, 0, xf)
-	_posed.append(st.commit())
-	_posed_material.append(material)
+				xf = _local_to(inst, mi)
+		for surface in mesh.get_surface_count():
+			var material := mi.get_active_material(surface)
+			if not tools.has(material):
+				tools[material] = SurfaceTool.new()
+				order.append(material)
+			tools[material].append_from(mesh, surface, xf)
+	var posed := ArrayMesh.new()
+	for material in order:
+		tools[material].commit(posed)
+		posed.surface_set_material(posed.get_surface_count() - 1, material)
+	_posed.append(posed)
 	remove_child(inst)
 	inst.free()
 
 
-func _strip(inst: Node, keep: Array) -> void:
+## The transform of `node` in the space of its ancestor `root`, without needing the scene tree.
+func _local_to(root: Node, node: Node3D) -> Transform3D:
+	var xf := Transform3D.IDENTITY
+	var n: Node = node
+	while n != root and n != null:
+		if n is Node3D:
+			xf = (n as Node3D).transform * xf
+		n = n.get_parent()
+	return xf
+
+
+## What every instance of a figure needs before it is shown: accessories the spike does not keep
+## are hidden, and textures the file does not carry are bound (the materials belong to the loaded
+## scene, so binding them once holds for every instance).
+func _prepare(inst: Node, figure: Dictionary) -> void:
+	var keep: Array = figure.get("keep", [])
+	var textures: Dictionary = figure.get("textures", {})
 	for mi: MeshInstance3D in inst.find_children("*", "MeshInstance3D", true, false):
-		if mi.get_parent() is BoneAttachment3D and not keep.has(String(mi.name)):
+		if not keep.is_empty() and mi.get_parent() is BoneAttachment3D and not keep.has(String(mi.name)):
 			mi.visible = false
+		for surface in mi.mesh.get_surface_count():
+			var material := mi.get_active_material(surface) as BaseMaterial3D
+			if material != null and material.albedo_texture == null and textures.has(material.resource_name):
+				material.albedo_texture = load(textures[material.resource_name])
+				material.albedo_color = Color.WHITE
 
 
 func set_animation_paused(paused: bool) -> void:
@@ -337,23 +391,23 @@ func set_animation_paused(paused: bool) -> void:
 func _apply_pause(root: Node) -> void:
 	for p: AnimationPlayer in root.find_children("*", "AnimationPlayer", true, false):
 		if _anim_paused:
-			p.play("Idle")
+			p.play(_kit["idle"])
 			p.seek(0.0, true)
 			p.pause()
 		else:
-			p.play("Idle")
+			p.play(_kit["idle"])
 
 
 func _spawn_animated(a: ArmyView) -> void:
 	a.animated = Node3D.new()
 	for i in a.slots.size():
 		var fig: Node3D = _scenes[a.types[i]].instantiate()
-		_strip(fig, FIGURES[a.types[i]]["keep"])
+		_prepare(fig, _kit["figures"][a.types[i]])
 		fig.transform = _figure_transform(a, i)
 		a.animated.add_child(fig)
 		var player: AnimationPlayer = fig.get_node("AnimationPlayer")
-		player.get_animation("Idle").loop_mode = Animation.LOOP_LINEAR
-		player.play("Idle")
+		player.get_animation(_kit["idle"]).loop_mode = Animation.LOOP_LINEAR
+		player.play(_kit["idle"])
 		if not _anim_paused:
 			# Out of step with each other, by a fixed amount per figure.
 			player.seek(WorldView.hex_rand(a.id * 64 + i, 14) * 1.0, true)
@@ -460,7 +514,7 @@ func pick_figure(screen: Vector2) -> Dictionary:
 			continue
 		for i in a.slots.size():
 			# Aim at the figure's middle, not its feet.
-			var w := figure_world_position(a, i) + Vector3(0, FIGURE_SCALE * 1.1 * a.formation.scale.x, 0)
+			var w := figure_world_position(a, i) + Vector3(0, AIM_HEIGHT * a.formation.scale.x, 0)
 			var d := _camera.unproject_position(w).distance_to(screen)
 			if d < best_d:
 				best_d = d

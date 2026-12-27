@@ -221,7 +221,7 @@ func _handle(p: StreamPeerTCP, line: String) -> void:
 				return
 			var a = main.entities.armies[army_id]
 			var idx := int(req.get("figure", 0))
-			var w: Vector3 = main.entities.figure_world_position(a, idx) + Vector3(0, Entities.FIGURE_SCALE * 1.1 * a.formation.scale.x, 0)
+			var w: Vector3 = main.entities.figure_world_position(a, idx) + Vector3(0, Entities.AIM_HEIGHT * a.formation.scale.x, 0)
 			var screen: Vector2 = main.camera.unproject_position(w)
 			await _click(screen)
 			_reply(p, id, {"ok": true, "screen": [screen.x, screen.y], "selection": main.selection})

@@ -78,10 +78,31 @@ The licence texts as shipped in the packs are next to the files (`LICENSE.txt`).
 | `kaykit_hexagon/building_castle_blue.gltf` + `.bin` | capital | same | same | CC0 1.0 |
 | `kaykit_hexagon/building_tower_A_blue.gltf` + `.bin` | garrison and city | same | same | CC0 1.0 |
 | `kaykit_hexagon/hexagons_medieval.png` | the pack's shared colour atlas | same | same | CC0 1.0 |
+| `quaternius_rpg/Warrior.fbx` + `Warrior_Texture.png`, `Warrior_Sword_Texture.png` | infantry figure of the second kit (`--figure-kit=quaternius`), rigged, animated | RPG Characters (Nov 2020), Quaternius | opengameart.org/content/lowpoly-rpg-characters (`rpg_characters_-_nov_2020.zip`, SHA-256 `5399e0cf…a15fd7`) | CC0 1.0 |
+| `quaternius_rpg/Ranger.fbx` + `Ranger_Texture.png`, `Ranger_Bow_Texture.png` | second figure type of the second kit (stand-in for cavalry) | same | same | CC0 1.0 |
 
 `Knight_knight_texture.png` and `Mage_mage_texture.png` are the textures Godot extracted from
 the two `.glb` files on import; they are part of those files. SHA-256 sums of the files as
 downloaded are in the decision memo.
+
+The second kit was added after the memo, to compare figures before a kit is settled on
+(`frames/local-macos-metal-quaternius/`, and `frames/compare-figure-kits/` with the first kit on
+the left and the second on the right). Its licence file is `quaternius_rpg/LICENSE.txt`; the page
+it was downloaded from states CC0 too. SHA-256 of its files as taken from the archive:
+
+| File | SHA-256 |
+|---|---|
+| `Warrior.fbx` | `5840e821aba0f4cfbc7316db456dd28042d35fcd1173f8809e22d25d040b265f` |
+| `Ranger.fbx` | `f1547ebf853bd2f7849642d7a5d98b7dfa0619bba7a2aa37d43dcaedc49eb6d2` |
+| `Warrior_Texture.png` | `5d016c19db78e8b6077eead3e1086a3bb3453cfaa8adb5e583b08dc39869ff17` |
+| `Ranger_Texture.png` | `21679f0faf9c5243a58fdc952a5427e2bbb0ea29a00b117308e6fb5fd6d94588` |
+| `Warrior_Sword_Texture.png` | `ae902ecaba0eb6d15d47ef428e81d63f9ca2d8a266aad7dae393a8363ea9344a` |
+| `Ranger_Bow_Texture.png` | `36f9ff48610b97c0f599c133d95de62c6678b29c4ec1a54e03c1aee838b9ba3d` |
+
+What it took to bring in: Godot imports the FBX files as they are, animations included, but the
+materials arrive without their textures, so the client binds them by material name; the idle
+animation has another name; and the armature carries a scale of 100, which the posed meshes for
+L2 have to take into account. All of that is per-kit data in `godot/src/entities.gd` (`KITS`).
 
 Terrain, borders, rivers, banners, tokens and the relief are drawn by the spike's own shader and
 code; the relief is a stand-in derived from the terrain class, as the plan allows for Phase 1.

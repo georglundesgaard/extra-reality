@@ -193,6 +193,8 @@ def main():
     ap.add_argument("--deadline", type=float, default=0.0,
                     help="seconds one attempt may take before its client is killed; what was "
                          "captured until then is still written (0: no limit)")
+    ap.add_argument("--client-arg", action="append", default=[],
+                    help="an extra argument for the client, e.g. --figure-kit=quaternius (repeatable)")
     ap.add_argument("--bench-seconds", type=float, default=0.0,
                     help="after the scenario, run the zoom benchmark this long with the same variant")
     args = ap.parse_args(argv)
@@ -201,7 +203,7 @@ def main():
 
     out = os.path.abspath(args.out)
     os.makedirs(out, exist_ok=True)
-    common = ["--size=1920x1080", "--fixed-viewport", "--quit-on-error"]
+    common = ["--size=1920x1080", "--fixed-viewport", "--quit-on-error"] + args.client_arg
     if args.world:
         common.append("--world-cache=" + os.path.abspath(args.world))
     else:
@@ -226,6 +228,7 @@ def main():
                 result = scenario(b, run)
                 attempt["ready"] = True
                 result["variant"] = variant
+                result["clientArgs"] = args.client_arg
                 result["tried"] = tried
                 result["wallSecondsToReady"] = round(result.pop("readyWall") - started, 2)
                 result["wallSecondsToEnd"] = round(time.monotonic() - started, 2)

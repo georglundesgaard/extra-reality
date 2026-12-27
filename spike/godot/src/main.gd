@@ -220,7 +220,7 @@ func _on_meta(meta: Dictionary) -> void:
 	world.setup(meta)
 	entities = Entities.new()
 	add_child(entities)
-	entities.setup(meta, world, camera)
+	entities.setup(meta, world, camera, args.get("figure-kit", "kaykit"))
 	entities.set_animation_paused(frozen)
 	camera.fit(world.world_bounds())
 	marks["scene_built"] = Time.get_ticks_msec()
