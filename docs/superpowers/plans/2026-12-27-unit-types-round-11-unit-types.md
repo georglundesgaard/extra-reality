@@ -179,7 +179,7 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
   `counts` always has `UnitTypes.COUNT` entries (`require` in `init`).
   `Army.strength` no longer exists. `Garrison` is unchanged.
 
-- [ ] **Step 1: Record today's war.** On the untouched code, write
+- [x] **Step 1: Record today's war.** On the untouched code, write
   `ParityWarTest`: one war, run tick by tick, whose state after every
   tick is folded into one digest, compared with a constant.
   - The map is built in the test by integer arithmetic — plains with
@@ -222,7 +222,7 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
 @Test fun `the war is the same war twice`() = assertEquals(war(), war())
 ```
 
-- [ ] **Step 2: Run it** — `./gradlew :sim:test --tests '*ParityWarTest*'`.
+- [x] **Step 2: Run it** — `./gradlew :sim:test --tests '*ParityWarTest*'`.
   Expected: green on the untouched code, with the digest the run itself
   printed pasted in as the constant. Commit this alone —
   `test(sim): record the war as it is fought today` — push it, and open
@@ -232,7 +232,7 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
   test file and nothing else; the constants' lines are byte for byte
   the same at the PR's head; and the test's diff from that commit to the
   head is `.strength` to `.size` only.
-- [ ] **Step 3: Write the failing tests** — `CompositionTest`:
+- [x] **Step 3: Write the failing tests** — `CompositionTest`:
 
 ```kotlin
 @Test fun `a loss falls across the types in proportion, ties to the lowest id`() {
@@ -267,9 +267,9 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
 }
 ```
 
-- [ ] **Step 4: Run them.** Expected: do not compile, `UnitTypes` and
+- [x] **Step 4: Run them.** Expected: do not compile, `UnitTypes` and
   `Composition` unresolved.
-- [ ] **Step 5: Implement.** `UnitTypes`, `Composition.size` and
+- [x] **Step 5: Implement.** `UnitTypes`, `Composition.size` and
   `spreadLoss`, the `Army` above. Every read of an army's `strength`
   becomes `size`; every subtraction goes through `lose`; reinforce goes
   through `add`. `Snapshot` still writes version 6, with `size` where
@@ -277,11 +277,11 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
   changes by the "Test edits" forms only.
   `TickPipeline.checkInvariants` gains: every army has no negative
   count and a size of one or more.
-- [ ] **Step 6: Run the gate.** Expected: all green, `ParityWarTest`
+- [x] **Step 6: Run the gate.** Expected: all green, `ParityWarTest`
   with its constant untouched. Then
   `grep -rnE "(army|it|a)\.strength" sim/src/main` — expected: only
   garrison lines.
-- [ ] **Step 7: Commit** — `refactor(sim): an army holds a count per unit type`.
+- [x] **Step 7: Commit** — `refactor(sim): an army holds a count per unit type`.
 
 The PR description states the parity claim: which existing test files
 changed, and that each change is one of the forms in "Test edits".
@@ -357,7 +357,7 @@ object Composition {
   overrides one keeps the world it has. Where both are given, the new
   key wins. `er.tuning.splitMinUnits` is read like every other integer.
 
-- [ ] **Step 1: Write the failing tests.** `CompositionTest`:
+- [x] **Step 1: Write the failing tests.** `CompositionTest`:
 
 ```kotlin
 private val t = Tuning()
@@ -426,15 +426,15 @@ private val t = Tuning()
     reaches infantry's `cost`; with `er.tuning.unitTypes.infantry.cost = 9`
     beside it, 9 wins; the legacy `er.tuning.emissionRadiusMax = 12` sets
     both `emissionRadiusMax` and infantry's `maxRadius`.
-- [ ] **Step 2: Run them.** Expected: do not compile, `UnitType` and the
+- [x] **Step 2: Run them.** Expected: do not compile, `UnitType` and the
   `Composition` functions unresolved.
-- [ ] **Step 3: Implement**, and bring the existing tests into the forms
+- [x] **Step 3: Implement**, and bring the existing tests into the forms
   of "Test edits".
-- [ ] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
+- [x] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
   untouched. Then
   `grep -rnE "armyMovePointsPerTick|armyCostPerStrength|armyUpkeepPerStrength" sim/src/main`
   — expected: no output.
-- [ ] **Step 5: Commit** — `feat(sim): the unit type table, and pace, reach, pressure and upkeep from composition`.
+- [x] **Step 5: Commit** — `feat(sim): the unit type table, and pace, reach, pressure and upkeep from composition`.
 
 ### Task 3: Battle by the kind of target, losses by type
 
@@ -474,7 +474,7 @@ data class Combatant(
   - A blow, its shares and what lands on a force are computed in `Long`
     from the first factor on (Review Focus 2).
 
-- [ ] **Step 1: Write the failing tests** in `BattlePassTest`, on its
+- [x] **Step 1: Write the failing tests** in `BattlePassTest`, on its
   20×20 plains world with no hex owned, so no home-ground factor
   applies, and with default `Tuning()` — not the file's `flatTuning()`
   — so a garrison hits at 150 %. Realm 1's force stands at (5, 5),
@@ -518,17 +518,17 @@ data class Combatant(
     hit as by five million infantry; with the power right and the
     arithmetic in `Int`, the blow overflows at the terrain factor and
     the garrison loses one.
-- [ ] **Step 2: Run them**, in two stages. First with the report
+- [x] **Step 2: Run them**, in two stages. First with the report
   assertions left out: the infantry row and the infantry-against-a-mix
   case pass already and stay as guards; the others fail on their
   numbers (a siege army hits a garrison as 100 today, cavalry hits as
   infantry). Then add the
   report assertions: they do not compile.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate.** Expected: all green — every existing
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the gate.** Expected: all green — every existing
   `BattlePassTest` case, the #981 share tests included, with its
   expected values untouched, and `ParityWarTest`.
-- [ ] **Step 5: Commit** — `feat(sim): battle by the kind of target, losses across the types`.
+- [x] **Step 5: Commit** — `feat(sim): battle by the kind of target, losses across the types`.
 
 ### Task 4: Snapshot version 7
 
@@ -547,7 +547,7 @@ hold a composition its snapshot would lose.
   above it, the extra counts must be zero, or decoding fails with an
   `IllegalStateException` that names the army.
 
-- [ ] **Step 1: Write the failing tests.** Before touching the encoder,
+- [x] **Step 1: Write the failing tests.** Before touching the encoder,
   copy its current body into `SnapshotTest` as `encodeV6`, beside
   `encodeV1`…`encodeV5`.
 
@@ -580,16 +580,16 @@ hold a composition its snapshot would lose.
   army of each realm replaced by 40 infantry, 40 cavalry and 20 siege
   before the first tick, ends as the unbroken war does (owners,
   control, and every army's counts).
-- [ ] **Step 2: Run them.** Expected: the round trip fails (the army
+- [x] **Step 2: Run them.** Expected: the round trip fails (the army
   comes back as 100 infantry); the version test fails `expected 7`; the
   mid-way war fails on the armies' counts; the three hand-written
   version 7 records fail with `Unsupported snapshot version: 7`, the
   third for that wrong reason until Step 3. The v6 test passes already
   and must keep passing.
-- [ ] **Step 3: Implement version 7** in `encode` and `decode`.
-- [ ] **Step 4: Run the gate.** Expected: all green, the existing
+- [x] **Step 3: Implement version 7** in `encode` and `decode`.
+- [x] **Step 4: Run the gate.** Expected: all green, the existing
   version 1 to 6 tests included.
-- [ ] **Step 5: Commit** — `feat(sim): snapshot v7 — a count per unit type on every army`.
+- [x] **Step 5: Commit** — `feat(sim): snapshot v7 — a count per unit type on every army`.
 
 Once this task is on `main`, the first tick a deployed world runs is
 saved as version 7, and a build from before this task refuses to load
@@ -665,7 +665,7 @@ object UnitTypes {
 
   **Disband army** also reports `counts`.
 
-- [ ] **Step 1: Write the failing tests** — `ArmyOrdersTest`, on a
+- [x] **Step 1: Write the failing tests** — `ArmyOrdersTest`, on a
   20×20 plains world every hex of which realm 1 owns at control 100,
   its capital in the middle, treasury 5,000 unless a case says
   otherwise. The land pays 12 a tick. That matters: `IncomePass` runs
@@ -717,12 +717,12 @@ object UnitTypes {
     paths), merges and moves, valid and invalid alike. After every
     tick the realm's total per type is 300, 200 and 100, and no army
     is smaller than `splitMinUnits`. Run twice: the same armies.
-- [ ] **Step 2: Run them.** Expected: do not compile, `SplitArmy` and
+- [x] **Step 2: Run them.** Expected: do not compile, `SplitArmy` and
   `MergeArmies` unresolved.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
   untouched.
-- [ ] **Step 5: Commit** — `feat(sim): recruit and reinforce by type; split and merge`.
+- [x] **Step 5: Commit** — `feat(sim): recruit and reinforce by type; split and merge`.
 
 ### Task 6: The scripted wars
 
@@ -744,7 +744,7 @@ garrison and 270 do not.
 **Interfaces:**
 - Consumes: the orders of Task 5, default `Tuning()`.
 
-- [ ] **Step 1: Write the wars.** One test each.
+- [x] **Step 1: Write the wars.** One test each.
   - **The race** (war 2). A 110×7 plains strip. One realm recruits four
     armies — 100 infantry, 100 cavalry, 100 siege, and one of 50
     infantry, 50 cavalry and 50 siege — and gives each the same 90-step
@@ -775,20 +775,20 @@ garrison and 270 do not.
     and merge, with the invariants on. It asserts the tick budget and
     that the war was mixed: at some tick an army of more than one type
     fought.
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :sim:test --tests '*UnitTypeWarsTest*' --tests '*SoakTest*'`.
   Expected: green. These pin rules Tasks 2 to 5 built; a war that
   cannot be made to pass with the default table is not fixed by moving
   a number. Stop, and say so on the issue with the numbers the war
   produced — the table is the design's, and changing it is Georg's.
-- [ ] **Step 3: Prove each war can fail.** For each war, change the one
+- [x] **Step 3: Prove each war can fail.** For each war, change the one
   tuning value it is about in a local, uncommitted edit (cavalry's
   `movePoints` to 30; cavalry's `reach` to 100 and `maxRadius` to 15;
   cavalry's `battleVsArmies` to 500; siege's `battleVsGarrisons` to
   100), watch that war fail, and revert. The PR description lists the
   four failures seen.
-- [ ] **Step 4: Run the gate.** Expected: all green.
-- [ ] **Step 5: Commit** — `test(sim): the scripted wars of unit types`.
+- [x] **Step 4: Run the gate.** Expected: all green.
+- [x] **Step 5: Commit** — `test(sim): the scripted wars of unit types`.
 
 ### Task 7: The server takes orders by type
 
