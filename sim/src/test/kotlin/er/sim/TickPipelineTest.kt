@@ -1,5 +1,7 @@
 package er.sim
 
+import er.sim.pass.ArmySupplyPass
+import er.sim.pass.ForceKind
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
@@ -228,5 +230,112 @@ class TickPipelineTest {
             r.empire(1).events.filterIsInstance<ReportEvent.OrderRejected>().map { it.orderType to it.reason },
         )
         assertEquals(100, s.armies.single().size)
+    }
+
+    // --- Round 12 Task 3: armies live on a supply stock ---------------------------------------
+
+    /** Plains with realm 1's capital at (1, [capitalY]) and the ground that [mine] picks held at control 255. */
+    private fun plains(width: Int, height: Int, treasury: Int, capitalY: Int, mine: (Int, Int) -> Boolean): WorldState {
+        val s = WorldState.empty(width, height, 5L)
+        s.terrain.fill(Terrain.PLAINS.toByte())
+        s.empires += Empire(1, "A", Hexes.id(1, capitalY, width), treasury)
+        for (y in 0 until height) for (x in 0 until width) if (mine(x, y)) {
+            s.owner[Hexes.id(x, y, width)] = 1
+            s.control[Hexes.id(x, y, width)] = 255.toByte()
+        }
+        return s
+    }
+
+    /** [ArmySupplyPass]'s own test world: columns 0 to 5 of 40 around the capital, and money enough. */
+    private fun front() = plains(40, 9, treasury = 100, capitalY = 4) { x, _ -> x <= 5 }
+
+    /** The capital's hex and nothing else, which pays nothing, and an empty treasury. */
+    private fun pauper() = plains(40, 9, treasury = 0, capitalY = 4) { x, y -> x == 1 && y == 4 }
+
+    private fun WorldState.army(x: Int, y: Int, size: Int, stock: Int = Army.FULL_STOCK, connected: Boolean = true): Army =
+        Army(nextEntityId++, 1, Hexes.id(x, y, width), size).also {
+            it.stock = stock
+            it.connected = connected
+            armies += it
+        }
+
+    private inline fun <reified T : ReportEvent> TickReport.of(): List<T> = empire(1).events.filterIsInstance<T>()
+
+    @Test fun `an army is cut off on the tick its line decays, not the next`() {
+        // Column 45 is beyond supplyFreeRadius and held by one point, which the land rule takes.
+        val s = plains(80, 5, treasury = 1_000, capitalY = 2) { x, _ -> x <= 60 }
+        for (y in 0 until 5) s.control[Hexes.id(45, y, 80)] = 1
+        val a = s.army(58, 2, 100)
+
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+
+        assertTrue((0 until 5).all { s.owner[Hexes.id(45, it, 80)] == 0 }, "the line must break this tick")
+        assertEquals(listOf(ReportEvent.SupplyCut(a.id, a.hex, 15)), r.of<ReportEvent.SupplyCut>())
+    }
+
+    @Test fun `an army starved to nothing is lost once, to starvation`() {
+        val s = front()
+        val a = s.army(30, 4, 1, stock = 0, connected = false)
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+        assertEquals(
+            listOf(ReportEvent.ForceLost(ForceKind.ARMY, a.id, a.hex, "starvation")),
+            r.of<ReportEvent.ForceLost>(),
+        )
+        assertTrue(s.armies.isEmpty())
+    }
+
+    @Test fun `bankruptcy and starvation both take their tenth`() {
+        val s = pauper()
+        val a = s.army(30, 4, 100, stock = 0, connected = false)
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+        assertTrue(r.of<ReportEvent.Economy>().single().bankrupt)
+        assertEquals(81, a.size)                 // 10 of 100, then 9 of 90
+        assertEquals(9, r.of<ReportEvent.Starving>().single().loss)
+    }
+
+    /** A guard: it passes before the supply pass is in the tick. */
+    @Test fun `an army bankrupted to nothing is bankruptcy's, not starvation's`() {
+        val s = pauper()
+        val a = s.army(30, 4, 1, stock = 0, connected = false)
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+        assertEquals(
+            listOf(ReportEvent.ForceLost(ForceKind.ARMY, a.id, a.hex, "bankruptcy")),
+            r.of<ReportEvent.ForceLost>(),
+        )
+        assertTrue(r.of<ReportEvent.Starving>().isEmpty())
+    }
+
+    @Test fun `a realm without its capital is out on the tick its last army starves`() {
+        val s = plains(40, 9, treasury = 100, capitalY = 4) { _, _ -> false }
+        val a = s.army(38, 4, 1, stock = 0, connected = false)
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+        assertEquals(1, r.of<ReportEvent.Starving>().single().loss)
+        assertEquals(
+            listOf(ReportEvent.ForceLost(ForceKind.ARMY, a.id, a.hex, "starvation")),
+            r.of<ReportEvent.ForceLost>(),
+        )
+        assertEquals(listOf(ReportEvent.EmpireEliminated(1)), r.of<ReportEvent.EmpireEliminated>())
+        assertTrue(s.empire(1)!!.eliminated)
+    }
+
+    @Test fun `in a world from before supply only the army that is cut off reports anything`() {
+        val s = front()
+        val home = s.army(3, 4, 100)
+        val far = s.army(30, 4, 100)
+        val r = TickPipeline.tick(s, emptyList(), Tuning())
+        val supply = r.empire(1).events.filter {
+            it is ReportEvent.SupplyCut || it is ReportEvent.SupplyRestored || it is ReportEvent.Starving
+        }
+        assertEquals(listOf<ReportEvent>(ReportEvent.SupplyCut(far.id, far.hex, 15)), supply)
+        assertEquals(listOf(16, 15), listOf(home.stock, far.stock))
+    }
+
+    @Test fun `a detachment of an army already cut off reports no new cut`() {
+        val s = front()
+        val parent = s.army(30, 4, 100, stock = 7, connected = false)
+        val r = TickPipeline.tick(s, listOf(SplitArmy(1, parent.id, listOf(40, 0, 0))), Tuning())
+        assertEquals(listOf(60, 40), s.armies.map { it.size })
+        assertEquals(listOf(6 to false, 6 to false), s.armies.map { it.stock to it.connected })
+        assertTrue(r.of<ReportEvent.SupplyCut>().isEmpty())
     }
 }

@@ -1,5 +1,6 @@
 package er.sim
 
+import er.sim.pass.ArmySupplyPass
 import er.sim.pass.BattlePass
 import er.sim.pass.ForceKind
 import er.sim.pass.CapturePass
@@ -66,6 +67,10 @@ object TickPipeline {
         // tick leaves it, so a city taken this tick is found this tick rather than next (#645).
         DiscoveryPass.run(s, t, r)
         SupplyDecayPass.run(s, t, r)
+        // After every pass that moves land, so that a line cut this tick is cut this tick; before the
+        // pass that removes the dead and eliminates realms, so that a realm whose last army starves
+        // is judged without it (design 6.2).
+        ArmySupplyPass.run(s, t, r)
         CapturePass.run(s, t, r)
         // After CapturePass, which is itself capable of moving a city's ground: a capital that
         // falls reverts its empire's hexes, and the cities standing on them change hands with it.

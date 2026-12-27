@@ -293,6 +293,9 @@ class TickSchedulerTest {
         e += ReportEvent.EmpireCreated(4)
         e += ReportEvent.CityDiscovered(4, "Karsk", 45, 2)
         e += ReportEvent.CityCaptured(4, "Karsk", 45, toEmpireId = 2, fromEmpireId = 3)
+        e += ReportEvent.SupplyCut(1, 5, stock = 15)
+        e += ReportEvent.SupplyRestored(1, 5, stock = 4)
+        e += ReportEvent.Starving(1, 5, 10, listOf(10, 0, 0), 90, listOf(90, 0, 0))
 
         val events = Json.parseToJsonElement(tickCompletedJson(1, report)).jsonObject
             .getValue("perEmpire").jsonObject.getValue("1").jsonObject
@@ -303,11 +306,48 @@ class TickSchedulerTest {
             listOf(
                 "battle", "force_destroyed", "army_moved", "force_lost", "order_applied",
                 "order_rejected", "territory_delta", "territory_exchange", "economy",
-                "empire_eliminated", "empire_created", "city_discovered", "city_captured"
+                "empire_eliminated", "empire_created", "city_discovered", "city_captured",
+                "supply_cut", "supply_restored", "starving"
             ),
             tags
         )
         assertEquals(tags.size, tags.toSet().size, "every event type needs its own tag: $tags")
+    }
+
+    /** The one event of a report that holds only [event], as it goes on the wire. */
+    private fun onTheWire(event: ReportEvent): JsonObject {
+        val report = TickReport(1)
+        report.empire(1).events += event
+        return Json.parseToJsonElement(tickCompletedJson(1, report)).jsonObject
+            .getValue("perEmpire").jsonObject.getValue("1").jsonObject
+            .getValue("events").jsonArray.single().jsonObject
+    }
+
+    @Test fun `a supply cut carries the army, where it stands and what it has left`() {
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"supply_cut","forceId":7,"hex":4210,"stock":15}"""),
+            onTheWire(ReportEvent.SupplyCut(armyId = 7, hex = 4210, stock = 15)),
+        )
+        // An empty stock is a number to show, not a field to leave out.
+        assertEquals(0, onTheWire(ReportEvent.SupplyCut(7, 4210, stock = 0)).getValue("stock").jsonPrimitive.int)
+    }
+
+    @Test fun `a restored supply carries the army, where it stands and what it has now`() {
+        assertEquals(
+            Json.parseToJsonElement("""{"type":"supply_restored","forceId":7,"hex":4210,"stock":4}"""),
+            onTheWire(ReportEvent.SupplyRestored(armyId = 7, hex = 4210, stock = 4)),
+        )
+    }
+
+    @Test fun `a starving army carries its loss and what is left, in total and by type`() {
+        assertEquals(
+            Json.parseToJsonElement(
+                """{"type":"starving","forceId":7,"hex":4210,"lossTaken":10,"strengthAfter":90,
+                    "lossByType":{"infantry":6,"cavalry":3,"siege":1},
+                    "countsAfter":{"infantry":54,"cavalry":27,"siege":9}}"""
+            ),
+            onTheWire(ReportEvent.Starving(7, 4210, 10, listOf(6, 3, 1), sizeAfter = 90, countsAfter = listOf(54, 27, 9))),
+        )
     }
 
     @Test fun `a march carries the steps it took as well as what is left`() {

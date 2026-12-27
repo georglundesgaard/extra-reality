@@ -139,13 +139,15 @@ data class ReportEventDto(
     /** An applied order (round 11): `strength` by unit type name. Absent on an order that names no
      *  composition, a move or a garrison's. */
     val counts: Map<String, Int>? = null,
-    /** An applied order, or an army's battle: what army `forceId` holds after it. A destroyed army
+    /** An applied order, an army's battle or its starving: what army `forceId` holds after it. A destroyed army
      *  holds zero of every type; a disbanded one, and a garrison, carry none. */
     val countsAfter: Map<String, Int>? = null,
-    /** An army's battle: `lossTaken` by unit type name. */
+    /** An army's battle or its starving: `lossTaken` by unit type name. */
     val lossByType: Map<String, Int>? = null,
     /** A split's new army; in a merge, the army that ceased to exist. */
     val otherForceId: Int? = null,
+    /** An army's supply cut or restored (round 12): the ticks of stock it has after this one. */
+    val stock: Int? = null,
 )
 
 @Serializable
@@ -271,6 +273,27 @@ private fun ReportEvent.toDto(): ReportEventDto = when (this) {
         hex = hex,
         toEmpireId = toEmpireId,
         fromEmpireId = fromEmpireId,
+    )
+    is ReportEvent.SupplyCut -> ReportEventDto(
+        type = "supply_cut",
+        forceId = armyId,
+        hex = hex,
+        stock = stock,
+    )
+    is ReportEvent.SupplyRestored -> ReportEventDto(
+        type = "supply_restored",
+        forceId = armyId,
+        hex = hex,
+        stock = stock,
+    )
+    is ReportEvent.Starving -> ReportEventDto(
+        type = "starving",
+        forceId = armyId,
+        hex = hex,
+        lossTaken = loss,
+        strengthAfter = sizeAfter,
+        lossByType = countsByName(lossByType),
+        countsAfter = countsByName(countsAfter),
     )
 }
 

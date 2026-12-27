@@ -50,7 +50,7 @@ class ParityWarTest {
     private fun war(): War {
         val s = battlefield()
         val rng = SplittableRandom(3L)
-        val t = Tuning()
+        val t = Tuning(stockMax = 1_000_000)
         val digest = Digest()
         val checkpoints = mutableListOf<Long>()
         val seen = mutableSetOf<String>()
@@ -241,7 +241,9 @@ class ParityWarTest {
 
         fun reports(r: TickReport) {
             for (realmId in r.perEmpire.keys.sorted()) {
-                val events = r.empire(realmId).events
+                val events = r.empire(realmId).events.filterNot {
+                    it is ReportEvent.SupplyCut || it is ReportEvent.SupplyRestored || it is ReportEvent.Starving
+                }
                 fold(realmId); fold(events.size)
                 for (event in events) event(event)
             }
@@ -284,6 +286,7 @@ class ParityWarTest {
                     fold(e.byEmpireIds.size)
                     for (id in e.byEmpireIds) fold(id)
                 }
+                is ReportEvent.SupplyCut, is ReportEvent.SupplyRestored, is ReportEvent.Starving -> Unit
             }
         }
     }

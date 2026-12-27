@@ -10,7 +10,8 @@ object CapturePass {
         // (EmissionPass coerces strength up to a minimum of 1), so it must be culled here too.
         // Reported before removal so the event can name where the force stood. Cause is
         // "bankruptcy" rather than "battle": anything killed in a fight was already culled by
-        // BattlePass, so whatever is still at zero here starved.
+        // BattlePass and any army that starved by ArmySupplyPass, so whatever is still at zero here
+        // was emptied by IncomePass.
         for (army in s.armies) {
             if (army.size > 0) continue
             r.empire(army.empireId).events +=

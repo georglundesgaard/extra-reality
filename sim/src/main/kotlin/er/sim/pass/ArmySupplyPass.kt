@@ -4,8 +4,8 @@ import er.sim.*
 import java.util.ArrayDeque
 
 /**
- * The supply of armies: which land joins a realm to its capital, and whether an army stands near
- * enough to that land to be fed by it. Not the land rule of [SupplyDecayPass], which shares only
+ * The supply of armies: which land joins a realm to its capital, whether an army stands near enough
+ * to that land to be fed by it, and what becomes of the army's stock when it does not. Not the land rule of [SupplyDecayPass], which shares only
  * the word.
  */
 object ArmySupplyPass {
@@ -56,5 +56,50 @@ object ArmySupplyPass {
             }
         }
         return false
+    }
+
+    /**
+     * Fills the stock of every army within reach of its realm's connected land, takes one from every
+     * other, and shrinks those that had none left to take. Reports to the army's own realm.
+     */
+    fun run(s: WorldState, t: Tuning, r: TickReport) {
+        val land = connectedLand(s)
+        val starved = mutableListOf<Army>()
+        for (army in s.armies) {
+            // Emptied by bankruptcy earlier in the tick: CapturePass reports it, under that cause.
+            if (army.size <= 0) continue
+
+            val level = army.stockLevel(t)
+            val wasConnected = army.connected
+            army.connected = withinReach(s, land, army.empireId, army.hex, t.supplyReach)
+
+            if (army.connected) {
+                // Not a sum capped afterwards: either value may be Int.MAX_VALUE, and the sum would wrap.
+                army.stock = level + minOf(t.stockRefillPerTick, t.stockMax - level)
+                if (!wasConnected) {
+                    r.empire(army.empireId).events += ReportEvent.SupplyRestored(army.id, army.hex, army.stock)
+                }
+                continue
+            }
+
+            army.stock = maxOf(0, level - 1)
+            if (wasConnected) {
+                r.empire(army.empireId).events += ReportEvent.SupplyCut(army.id, army.hex, army.stock)
+            }
+            if (level > 0) continue
+
+            val loss = maxOf(1, army.size / t.starvationShrinkDivisor)
+            val lossByType = army.lose(loss)
+            r.empire(army.empireId).events += ReportEvent.Starving(
+                army.id, army.hex, loss, lossByType.toList(), army.size, army.counts.toList()
+            )
+            if (army.size == 0) {
+                r.empire(army.empireId).events +=
+                    ReportEvent.ForceLost(ForceKind.ARMY, army.id, army.hex, cause = "starvation")
+                starved += army
+            }
+        }
+        // Here and not in CapturePass, which would report them a second time, lost to bankruptcy.
+        s.armies.removeAll(starved)
     }
 }
