@@ -35,9 +35,11 @@ calls 5 to 8 of section 3 are the rules.
 Task 7 (#28, PR #40), which was approved and waiting for Georg when this
 plan was written. Tasks 1 and 2 here touch nothing that PR touches
 and do not wait for it. Task 3 edits the files it edits and uses its
-`countsByName`, and Tasks 4 and 5 stand on Task 3: Task 3 is cut from
-`main` and is not started until #28 is closed — merged, not merely in
-review.
+`countsByName`, and Tasks 4 and 5 stand on Task 3. Task 3 is **not
+started until #28 is closed** — merged, not merely in review, whatever
+the protocol's rule for an open blocker's PR says — and its branch
+holds both Task 2 and the merge of #28: cut from `main` when both are
+there. Task 3's issue says the same.
 
 ## Global Constraints
 
@@ -58,7 +60,7 @@ review.
   exceptions this plan names in "Test edits". This plan was checked against a prototype
   of the pass: with the default values, no other sim or server test
   changes its result — round 11's scripted wars included. The wall's
-  besieger stands two or three hexes beyond the reach for the whole of
+  besieger stands one to three hexes beyond the reach for the whole of
   its twelve-tick siege and ends it with stock to spare: a war that
   drains and does not starve, left as it is. If a test does change its
   result, stop and say which on the issue — either the pass is wrong
@@ -129,8 +131,11 @@ round's closing issue lists them for him.
 1. **A reinforce leaves the army's stock as it is.** Design 5.5 says
    only that reinforcing adds the counts. The other reading — the new
    units arrive full and the stock becomes the size-weighted average,
-   as in a merge — matters only on a capital the realm no longer holds,
-   since an army on a held capital refills four a tick anyway.
+   as in a merge — differs for at most three ticks on a held capital,
+   where the army refills four a tick anyway (100 at stock 0
+   reinforced by 100 end the tick at 4 or at 12). It lasts on a
+   capital the realm no longer holds, where a reinforce is still
+   allowed: there the new units starve with the old.
 2. **The stock an event reports is the stock after the tick**: 15 on
    the tick of a cut from full, 4 on the tick of a restoration from
    empty.
@@ -142,6 +147,17 @@ round's closing issue lists them for him.
    or after a host lowers the maximum — is read as the nearest end.
 5. **The four tuning values have floors** (`require`), so that a config
    cannot ask for a division by zero or a negative reach.
+6. **An army from a snapshot older than version 8 loads as connected**
+   (the design says only that its stock is full), so an army that is
+   in fact cut off reports its cut on the first tick.
+7. **An army that bankruptcy emptied earlier in the tick** is not the
+   supply pass's: it stays lost to `bankruptcy`.
+8. **The three events go to the army's own realm only.** The realm
+   that cut the line sees it work through the public `connected`, not
+   through an event of its own.
+9. **`stock` and `connected` go onto today's `/world/meta` army shapes
+   now**, as `counts` did in round 11; design section 9 lists them for
+   `/api/v1`, which does not exist yet.
 
 ## File structure
 
@@ -156,7 +172,7 @@ round's closing issue lists them for him.
 | `server/src/main/kotlin/er/server/Config.kt`, `resources/application.conf` | Overrides for the four values. |
 | `server/src/main/kotlin/er/server/TickScheduler.kt` | The three events on the wire. |
 | `server/src/main/kotlin/er/server/WorldRoutes.kt` | `stock` and `connected` on the army shapes. |
-| `sim/src/test/kotlin/er/sim/pass/ArmySupplyPassTest.kt`, `sim/src/test/kotlin/er/sim/SupplyWarsTest.kt` | **New.** |
+| `sim/src/test/kotlin/er/sim/pass/ArmySupplyPassTest.kt`, `sim/src/test/kotlin/er/sim/SupplyWarsTest.kt`, `server/src/test/kotlin/er/server/SupplyStateTest.kt` | **New.** |
 
 ### Test edits
 
@@ -262,6 +278,7 @@ private val still = t.copy(stockRefillPerTick = 0)
     val joining = s.addArmy(UnitTypes.counts(cavalry = 50)).also { it.stock = 9; it.connected = false }
     TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), still)
     assertEquals(5, into.stock)          // (4 × 100 + 9 × 50) / 150 = 5.67
+    assertTrue(into.connected)           // the joined army keeps its own
 }
 ```
 
@@ -475,7 +492,8 @@ data class Starving(
 
   `land` is `connectedLand(s)`, computed once per tick. An army whose
   realm is eliminated or unknown has no connected land and is cut off
-  like any other; the pass does not throw.
+  like any other, and reports as any other does; the pass does not
+  throw.
 - Produces, on the wire: `ReportEventDto` gains `stock: Int? = null`,
   and three types. `supply_cut` and `supply_restored` carry `forceId`
   (the army), `hex` and `stock`. `starving` carries `forceId`, `hex`,
@@ -486,7 +504,8 @@ data class Starving(
 
 - [ ] **Step 1: Write the failing tests.** In `ArmySupplyPassTest`,
   calling `ArmySupplyPass.run` on a 40×9 plains world where realm 1
-  holds its capital at `(1, 4)` and columns 0 to 5, an army "at home"
+  holds its capital at `(1, 4)` and columns 0 to 5 at control 255, an
+  army "at home"
   stands at `(3, 4)` and an army "far" at `(30, 4)`:
 
   | The army | Before | After `run` |
@@ -518,13 +537,19 @@ data class Starving(
   capital, is cut off. And: a far army whose realm is marked
   eliminated is cut off, and the run does not throw.
 
+  Guards among these, which pass with an empty `run` and say so: the
+  table's last row; the army at home at `Int.MAX_VALUE`; and, below,
+  the army at home that stays at 5, the garrison, and the connected
+  half of each pair when its army is built never ticked — build those
+  two at stock 5 and not connected, so that they fail first.
+
   Also there: at eight hexes from column 5 (`(13, 4)`) an army is
   connected, at nine it is cut off; with `Tuning(supplyReach = 0)` an
   army at `(6, 4)` is cut off and one at `(5, 4)` is not; with
   `Tuning(stockMax = 0)` a far army of 100 loses 10 on its first
   cut-off tick; with `Tuning(stockRefillPerTick = 0)` an army at home
   at stock 5 stays at 5; a garrison far from home is untouched and
-  reports nothing (that one a guard: it passes with an empty `run`); a far army of realm 1 that stands on land of its own
+  reports nothing; a far army of realm 1 that stands on land of its own
   that is not connected is cut off; and the two armies of one run
   report in the order of `s.armies`.
 
@@ -554,8 +579,9 @@ data class Starving(
     that hex for its own claim (within eight it would retake the
     capital and be restored): the tick's report holds the `Starving`,
     the `ForceLost` and the realm's `EmpireEliminated`;
-  - **a world from before the round:** that same world with one army at home
-    and one far, both as a version 7 snapshot leaves them
+  - **a world from before the round:** the 40×9 world of
+    `ArmySupplyPassTest`, treasury 100, with one army of 100 at home
+    and one of 100 far, both as a version 7 snapshot leaves them
     (`FULL_STOCK`, connected), reports one `SupplyCut` for the far
     army on its first tick and no supply event for the other;
   - **a detachment of a cut-off army reports no new cut:** there too, a
@@ -603,8 +629,9 @@ description uses: on the first tick, every army more than eight hexes
 from land that connects to its capital reports a cut; from the
 seventeenth tick on — two days at eight ticks a day — each of them
 still out there loses a tenth a tick; and a realm that has lost its
-capital and lives on in its armies is gone between the 52nd and the
-75th tick. That is the design's section 6.3, not a side effect. The
+capital and lives on in its armies loses them by size — an army of 10
+on the 26th tick from the cut, of 100 on the 52nd, of 1,000 on the
+75th, of 10,000 on the 97th. That is the design's section 6.3, not a side effect. The
 frozen web client tells its player none of it: it reads no event of
 this round and no `force_lost`, so an army starved away just leaves the
 roster, and on a tick with both a battle and a starvation its story's
@@ -667,11 +694,15 @@ and are there to recognise a war gone wrong, not to assert.
     hexes a tick, for three ticks, it reports `SupplyCut` on tick 1
     and is cut off on each of the three. At 20 hexes a tick — twice
     the control radius of 100 infantry, the design's own example in
-    6.4, read from `Composition` in the test and not written as 20 —
+    6.4, computed in the test as `EmissionPass.run` computes it
+    (`min(Composition.radiusCap(…), t.emissionRadiusBase +
+    Composition.reach(…) / t.emissionStrengthDivisor)`) and not
+    written as 20 —
     it is connected at the end of each of its five ticks of marching
     and reports no cut in them. Nobody else is on the map in either
-    run. (The pace sits on an equality on purpose: one hex a tick more
-    and the discs no longer meet.)
+    run. (The pace is the design's example and nothing more is
+    asserted around it: at 21 a tick the discs still touch and the
+    chain holds for three ticks; at 22 the army is cut on tick 1.)
   - **The long line** (war 8). A 120×9 map, realm 1 alone: capital
     `(3, 4)`, columns 0 to 43 at control 255, columns 44 to 110 at
     control 30, and 100 infantry standing at `(100, 4)`. Without a
@@ -688,8 +719,9 @@ and are there to recognise a war gone wrong, not to assert.
     1,000: it is connected on every tick until realm 1's capital hex
     changes owner [3]; it reports `SupplyCut` on that tick; it is lost
     with cause `starvation`, and realm 1 is eliminated in the same
-    tick's report [54 and 77]; and counting the tick of the cut as the
-    first, that is the tick the tuning gives — `t.stockMax` plus the
+    tick's report [54 and 77]; each run goes on until the field army
+    is lost, and fails if it is not within 200 ticks; and counting the
+    tick of the cut as the first, that is the tick the tuning gives — `t.stockMax` plus the
     number of steps `size −= max(1, size / t.starvationShrinkDivisor)`
     takes to reach zero, computed in the test: the 52nd for 100 and
     the 75th for 1,000 at the starting values, the design's own
@@ -723,9 +755,12 @@ and are there to recognise a war gone wrong, not to assert.
   `Starving` comes early); `supplyReach` to 0 (the front: the army at
   the edge is cut off); `supplyReach` to 30 (the sprint: the sprinter
   is not cut off on tick 1); `decayPerTick` to 0 (the long line: no
-  cut without the garrison); `starvationShrinkDivisor` to 100 (the
-  fallen capital: later than the 52nd tick). The PR description lists
-  the six failures seen.
+  cut without the garrison); the pass shrinking a starving army by
+  `max(1, size / 100)` whatever the tuning says (the fallen capital:
+  the army outlives the tick the tuning gives). The last, like the
+  second, is a change in the pass and not in the tuning: the war
+  reads its ticks from the tuning and would agree with a changed
+  value. The PR description lists the six failures seen.
 - [ ] **Step 4: Run the gate.** Expected: all green.
 - [ ] **Step 5: Commit** — `test(sim): the scripted wars of supply`.
 
@@ -799,5 +834,9 @@ Composition and supply state are public, like the rest of the map
   table: note the round on Epic 5's row.
 - [ ] The balance questions this round leaves, for the playtest round:
   whether cavalry at half pressure cuts a thin line and not a held one
-  (design 6.4), and whether sixteen ticks is the right length of an
+  (design 6.4), whether a reach of eight is right beside a garrison whose land is a
+  disc of ten — round 11's wall has its besieger nine to eleven hexes
+  from connected land, living on its stock from the first tick of an
+  ordinary siege (D29 meant the reach to cover that) — and whether
+  sixteen ticks is the right length of an
   offensive.
