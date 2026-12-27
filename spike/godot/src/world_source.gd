@@ -13,6 +13,9 @@ signal failed(message: String)
 
 const PARALLEL := 8
 
+var parallel := PARALLEL
+var threaded := true
+var net_log := false
 var base_url := ""
 var username := ""
 var password := ""
@@ -35,6 +38,7 @@ func start() -> void:
 		return
 	var login := _new_request()
 	login.request_completed.connect(_on_login.bind(login))
+	_sent(login, "login")
 	var body := JSON.stringify({"username": username, "password": password})
 	var err := login.request(base_url + "/auth/login", ["content-type: application/json"], HTTPClient.METHOD_POST, body)
 	if err != OK:
@@ -43,13 +47,25 @@ func start() -> void:
 
 func _new_request() -> HTTPRequest:
 	var r := HTTPRequest.new()
-	r.use_threads = true
+	r.use_threads = threaded
 	r.timeout = 30.0
 	add_child(r)
 	return r
 
 
+func _sent(r: HTTPRequest, what: String) -> void:
+	r.set_meta("what", what)
+	r.set_meta("sent", Time.get_ticks_msec())
+
+
+func _log(r: HTTPRequest, result: int, code: int, size: int) -> void:
+	if net_log:
+		var now := Time.get_ticks_msec()
+		print("SPIKE_NET t=%d %s took=%dms result=%d status=%d bytes=%d" % [now, r.get_meta("what", "?"), now - int(r.get_meta("sent", now)), result, code, size])
+
+
 func _on_login(result: int, code: int, headers: PackedStringArray, _body: PackedByteArray, req: HTTPRequest) -> void:
+	_log(req, result, code, _body.size())
 	req.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		failed.emit("login failed (result %d, status %d)" % [result, code])
@@ -59,10 +75,12 @@ func _on_login(result: int, code: int, headers: PackedStringArray, _body: Packed
 			_cookie = h.substr(11).strip_edges().get_slice(";", 0)
 	var m := _new_request()
 	m.request_completed.connect(_on_meta.bind(m))
+	_sent(m, "meta")
 	m.request(base_url + "/world/meta", ["cookie: " + _cookie])
 
 
 func _on_meta(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, req: HTTPRequest) -> void:
+	_log(req, result, code, body.size())
 	req.queue_free()
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		failed.emit("meta failed (result %d, status %d)" % [result, code])
@@ -72,7 +90,7 @@ func _on_meta(result: int, code: int, _headers: PackedStringArray, body: PackedB
 		DirAccess.make_dir_recursive_absolute(record_dir.path_join("chunks"))
 		_write(record_dir.path_join("meta.json"), body)
 	_accept_meta(JSON.parse_string(body.get_string_from_utf8()))
-	for i in PARALLEL:
+	for i in parallel:
 		var r := _new_request()
 		r.request_completed.connect(_on_chunk.bind(r))
 		_idle.append(r)
@@ -102,11 +120,13 @@ func _pump() -> void:
 		var c: Vector2i = _queue.pop_front()
 		var r: HTTPRequest = _idle.pop_back()
 		r.set_meta("chunk", c)
+		_sent(r, "chunk %d,%d" % [c.x, c.y])
 		r.request(base_url + "/world/chunks/%d/%d" % [c.x, c.y], ["cookie: " + _cookie])
 
 
 func _on_chunk(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, req: HTTPRequest) -> void:
 	var c: Vector2i = req.get_meta("chunk")
+	_log(req, result, code, body.size())
 	if result != HTTPRequest.RESULT_SUCCESS or code != 200:
 		failed.emit("chunk %d,%d failed (result %d, status %d)" % [c.x, c.y, result, code])
 		return

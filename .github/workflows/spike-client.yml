@@ -234,13 +234,34 @@ jobs:
       - name: "Criterion 10: the client starts, uses and stops the bundled backend"
         if: ${{ !cancelled() }}
         continue-on-error: true
-        timeout-minutes: 12
+        timeout-minutes: 25
         run: |
+          if [ "$RUNNER_OS" = macOS ] && ! ls /opt/homebrew/opt/postgresql*/bin/initdb /usr/local/opt/postgresql*/bin/initdb >/dev/null 2>&1; then
+            # The macOS runner images carry no PostgreSQL; the criterion lets the database live outside the bundle.
+            HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install postgresql@17 > out/brew.txt 2>&1 || tail -n 20 out/brew.txt
+          fi
           bash spike/standalone/ci/start_postgres.sh 28101 "$RUNNER_TEMP/pg" > out/postgres.txt 2>&1 || true
           cat out/postgres.txt
-          $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle \
-            --db-url jdbc:postgresql://127.0.0.1:28101/er --out out/standalone \
-            -- $CLIENT $VARIANT
+          DB=jdbc:postgresql://127.0.0.1:28101/er
+          # The backend by itself first: the same runtime, class path and launcher, no client.
+          $PY spike/standalone/ci/probe_backend.py --bundle out/bundle --db-url $DB --out out/backend-probe.json || true
+          rc=0
+          $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle --db-url $DB --out out/standalone \
+            -- $CLIENT $VARIANT || rc=$?
+          if [ $rc -ne 0 ]; then
+            # Not through: the same check with one thing changed at a time, to see what it hangs on.
+            tail -n 60 out/standalone/standalone-client-0.log || true
+            $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle --db-url $DB --out out/standalone-serial \
+              --port 28134 --client-arg=--chunk-parallel=1 --client-arg=--http-threads=0 -- $CLIENT $VARIANT > out/standalone-serial.txt 2>&1 || true
+            $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle --db-url $DB --out out/standalone-small \
+              --port 28136 --client-arg=--size=320x180 -- $CLIENT $VARIANT > out/standalone-small.txt 2>&1 || true
+            $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle --db-url $DB --out out/standalone-headless \
+              --port 28138 --variant=--headless -- $CLIENT > out/standalone-headless.txt 2>&1 || true
+            for v in serial small headless; do
+              echo "== $v"; $PY -c "import json,sys; r=json.load(open('out/standalone-$v/standalone.json')); print(r['failed'] or 'all checks ok')" || true
+            done
+          fi
+          exit $rc
 
       - uses: actions/upload-artifact@v4
         if: always()

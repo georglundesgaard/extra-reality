@@ -6,6 +6,7 @@ extends Node3D
 ##   --world-cache=<dir>               read a recorded world instead of a backend
 ##   --record-world=<dir>              write what the backend served to <dir>
 ##   --bridge-port=<n>                 open the automation bridge on 127.0.0.1:<n>
+##   --chunk-parallel=<n> --http-threads=0|1 --net-log   how chunks are fetched, and a line per request
 ##   --size=1920x1080                  window size in pixels
 ##   --bench=<file.json>               run the zoom benchmark, write the result, quit
 ##   --freeze                          no animation and no fps counter (repeatable frames)
@@ -102,6 +103,9 @@ func _ready() -> void:
 	source.username = args.get("user", "georg")
 	source.password = args.get("password", "seedpw-1")
 	source.cache_dir = args.get("world-cache", "")
+	source.parallel = int(args.get("chunk-parallel", "8"))
+	source.threaded = args.get("http-threads", "1") != "0"
+	source.net_log = args.has("net-log")
 	source.record_dir = args.get("record-world", "")
 	source.meta_loaded.connect(_on_meta)
 	source.chunk_loaded.connect(_on_chunk)
@@ -197,7 +201,9 @@ func _on_failed(message: String) -> void:
 	if shutting_down:
 		return
 	last_error = message
-	printerr("SPIKE_ERROR " + message)
+	printerr("SPIKE_ERROR t=%d " % Time.get_ticks_msec() + message)
+	if backend != null:
+		printerr("SPIKE_BACKEND_LOG (last lines of the server's own output)\n" + backend.log_tail(40))
 	hud.text = "ERROR: " + message
 	if args.has("bench") or args.has("quit-on-error"):
 		stop_backend()

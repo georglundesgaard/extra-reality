@@ -74,7 +74,7 @@ def one_run(args, client, n, hard_kill):
         "--", f"--standalone-bundle={os.path.abspath(args.bundle)}", f"--db-url={args.db_url}",
         f"--db-user={args.db_user}", f"--db-password={args.db_password}",
         f"--backend-port={args.backend_port}", f"--bridge-port={args.port + n}",
-        "--size=1280x720", "--freeze", "--quit-on-error"]
+        "--size=1280x720", "--freeze", "--quit-on-error", "--net-log"] + args.client_arg
     log = open(os.path.join(args.out, f"standalone-client-{n}.log"), "wb")
     started = time.monotonic()
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
@@ -136,6 +136,8 @@ def main():
     ap.add_argument("--port", type=int, default=28130)
     ap.add_argument("--backend-port", type=int, default=28150)
     ap.add_argument("--variant", default="")
+    ap.add_argument("--client-arg", action="append", default=[],
+                    help="one more argument for the client's own command line (repeatable)")
     args = ap.parse_args(argv)
     os.makedirs(args.out, exist_ok=True)
 
@@ -147,7 +149,8 @@ def main():
         "restart: world on screen": runs[1].get("ready") is True,
         "client killed: backend left by itself": runs[1].get("backendGone") is True,
     }
-    result = {"runs": runs, "checks": checks, "failed": [k for k, v in checks.items() if not v]}
+    result = {"runs": runs, "checks": checks, "failed": [k for k, v in checks.items() if not v],
+              "variant": args.variant, "clientArgs": args.client_arg}
     with open(os.path.join(args.out, "standalone.json"), "w") as f:
         json.dump(result, f, indent=1, sort_keys=True)
     print(json.dumps(result, indent=1, sort_keys=True))
