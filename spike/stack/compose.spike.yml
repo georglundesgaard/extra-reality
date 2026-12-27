@@ -1,0 +1,45 @@
+# Phase 1 client spike — overrides for the local stack. deploy/docker-compose.yml stays
+# unchanged; this file only moves the published ports into 28100–28199, binds them to the
+# loopback address, seeds throwaway dev accounts (the two documented ones plus more realms, so the control
+# field has borders to show), and adds a second game service so
+# both measurement worlds (1,008,000 and 175,000 hexes) are served from one project.
+#
+# Always run with:  -p er-spike -f deploy/docker-compose.yml -f spike/stack/compose.spike.yml
+# (see spike/stack/README.md).
+
+services:
+  db:
+    ports:
+      - "127.0.0.1:28101:5432"
+
+  # The 1,008,000-hex world (1200×840, the compose default) on 28100.
+  game:
+    ports: !override
+      - "127.0.0.1:28100:8080"
+    environment:
+      ER_SEED_TEST_USERS: georg:seedpw-1:Georg,opponent:seedpw-2222:Opponent,aster:seedpw-0003:Aster,birch:seedpw-0004:Birch,cinder:seedpw-0005:Cinder,dune:seedpw-0006:Dune,ember:seedpw-0007:Ember,fjord:seedpw-0008:Fjord,gale:seedpw-0009:Gale,heath:seedpw-0010:Heath,iris:seedpw-0011:Iris,juniper:seedpw-0012:Juniper,kestrel:seedpw-0013:Kestrel,lumen:seedpw-0014:Lumen,moss:seedpw-0015:Moss,nettle:seedpw-0016:Nettle,ochre:seedpw-0017:Ochre,pike:seedpw-0018:Pike,quill:seedpw-0019:Quill,rook:seedpw-0020:Rook,sable:seedpw-0021:Sable,tarn:seedpw-0022:Tarn,umber:seedpw-0023:Umber,vale:seedpw-0024:Vale
+
+  # The 175,000-hex world (500×350, the size of the last production world) on 28102, in a
+  # second database (`er175`) of the same Postgres.
+  game175:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ER_DB_URL: jdbc:postgresql://db:5432/er175
+      ER_DB_USER: er
+      ER_DB_PASSWORD: er
+      ER_TICK_MINUTES: "180"
+      ER_WORLD_SEED: "1"
+      ER_WORLD_WIDTH: "500"
+      ER_WORLD_HEIGHT: "350"
+      ER_SESSION_SECRET: dev-only-secret-change-me-before-prod
+      ER_COOKIE_SECURE: "false"
+      ER_PORT: "8080"
+      ER_SEED_TEST_USERS: georg:seedpw-1:Georg,opponent:seedpw-2222:Opponent,aster:seedpw-0003:Aster,birch:seedpw-0004:Birch,cinder:seedpw-0005:Cinder,dune:seedpw-0006:Dune,ember:seedpw-0007:Ember,fjord:seedpw-0008:Fjord,gale:seedpw-0009:Gale,heath:seedpw-0010:Heath,iris:seedpw-0011:Iris,juniper:seedpw-0012:Juniper
+    ports:
+      - "127.0.0.1:28102:8080"
