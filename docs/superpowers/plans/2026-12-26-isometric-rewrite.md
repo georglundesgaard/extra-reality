@@ -27,7 +27,7 @@ places: hosted, self-hosted from a published image or server app, and as
 a local process the desktop client starts for standalone play.
 
 **Tech Stack:** Kotlin + Ktor + PostgreSQL (kept). Desktop client:
-**Godot 4, pinned to 4.8-stable, GDScript (Georg's choice, confirmed 2026-12-27 after the Phase 1 spike)**. Admin GUI:
+**Godot 4, pinned to 4.8-stable, GDScript (Georg's choice, confirmed 2026-12-27 after the Phase 1 spike)**, with the Forward+ renderer for players and the Compatibility renderer in CI. Admin GUI:
 TypeScript + Vite + Vitest (the toolchain already here) plus a committed
 Playwright suite (new). Homepage: static site on GitHub Pages. CI and
 release builds: GitHub Actions.
@@ -112,7 +112,7 @@ not**, and D1 moves the most.
 |---|---|---|---|
 | D1 | What is an "individual unit"? The sim had only a strength number per army. | **Real unit types in the rules, before the client work on units. An army holds a count per type.** (The recommendation was figures as presentation only.) | Epic 5 joins the critical path as Phase 1b. Strength, speed and the rest derive from an army's composition; the figures on screen show exactly that composition. New orders, battle rules, snapshot version and balance work come before `/api/v1` is fixed. |
 | D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | `Hexes`, `Rivers`, `Corners`, `MapGen` and the snapshots are untouched by the camera. |
-| D3 | Client technology. | **Godot 4.** Confirmed by Georg on 2026-12-27 after the Phase 1 spike (section 4; memo: `docs/superpowers/specs/2026-12-27-client-technology-spike.md`). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The engine version is pinned in the repository, 4.8-stable to begin with. |
+| D3 | Client technology. | **Godot 4.** Confirmed by Georg on 2026-12-27 after the Phase 1 spike (section 4; memo: `docs/superpowers/specs/2026-12-27-client-technology-spike.md`). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The engine version is pinned in the repository, 4.8-stable to begin with. Players get the Forward+ renderer; CI renders with Compatibility (Georg, 2026-12-27). |
 | D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | 3D, not sprites. The kits must cover one figure per unit type (D1). |
 | D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | One client to maintain. Phone check-ins are gone until that epic. Phones do get notifications before they get a client, through ntfy (D17). |
 | D6 | How do players hear about events when the client is closed? | **Superseded by D17.** Web push is dropped; e-mail, the desktop client with OS notifications, and push to phones through ntfy replace it. (The first ruling was to keep web push behind an opt-in page.) | No opt-in page, no service worker and no VAPID keys in `/api/v1`. Delivery works only once a backend is hosted (Phase 8). |
@@ -530,7 +530,8 @@ are inside them with a wide margin, at both world sizes; a start is
 inside 5 s except the first start of a new build, which took up to
 12.6 s for a reason that was not found. With the Compatibility renderer
 on the same machine one animated army of 36 figures brought L3 to
-22 fps. The budgets stand as targets until they are measured on the
+22 fps; players get Forward+, so that number bears on CI only. The
+budgets stand as targets until they are measured on the
 machine they name; the memo has the numbers.
 
 ## 7. Phases
@@ -596,7 +597,15 @@ of it was done by 2026-12-27.
 **Done on 2026-12-27.** The decision record is
 `docs/superpowers/specs/2026-12-27-client-technology-spike.md`; the code, frames
 and measurements are on the branch `spike/client`, which is never
-merged. Georg confirmed D3 the same day. Still his to rule on from the
+merged.
+
+Georg's choices after the spike (2026-12-27):
+
+- **D3 is confirmed:** the client is built in Godot 4.
+- **Players get the Forward+ renderer; CI renders with the Compatibility
+  renderer.** Compatibility is not a renderer players are given.
+
+Still his to rule on from the
 record: D4 (from the frames of criteria 2 and 8), the machine the
 budgets are measured on, and signing (D9). Criterion 9 is open on
 Windows, where nothing confirmed that a banner was shown.
@@ -669,9 +678,9 @@ settles how.
 | The scenario frames are bit-identical on the same kind of machine with the same renderer, software rendering across CPU vendors included, and never across graphics stacks. A screenshot gate renders with the Compatibility renderer on llvmpipe on Linux and compares exactly; frames from other machines are for people to look at. | 3 |
 | The automation bridge (JSON lines over a loopback socket, opened by a command-line flag), a recorded world for scenario runs without a server, and a small headless test runner without an add-on were enough for the spike's tests, clicks and frames. | 3 |
 | Building the chunk meshes of a view in one frame at a band threshold costs up to 22 ms on Georg's machine and 0.4–0.5 s on a virtual GPU. The work has to be spread over frames, and shaders warmed, before the crossing budget can be met on a modest machine. | 3 |
-| The two renderers differ in ways only frames show (colour space of shader output, the sign of a screen-space derivative). The memo recommends Forward+ for players and Compatibility for CI; which renderer players get is the Phase 3 spec's call. | 3 |
+| The two renderers differ in ways only frames show (colour space of shader output, the sign of a screen-space derivative): on the same machine no frame was identical between them, and about 1 % of the pixels differed by more than 8 of 255. With Forward+ for players and Compatibility in CI (Georg's ruling), a fault that shows on Forward+ only passes the CI gate. The screenshot pass and Georg's own look at a change need Forward+ frames from a machine with a GPU; where those come from, and what a machine that cannot run Forward+ is given, are for the Phase 3 spec. | 3 |
 | Picking has to be tested on relief: a click on the centre of a mountain hex selected the hex behind it. | 3, 4 |
-| Skinned, animated figures are cheap on Forward+ and expensive on Compatibility (measured on Apple's OpenGL only). Crowds need a cheaper path — baked poses or vertex-animation textures — and more than one army in view was not measured. | 5 |
+| Skinned, animated figures are cheap on Forward+ and expensive on Compatibility (measured on Apple's OpenGL only). With Forward+ for players the Compatibility cost does not reach them; CI freezes animation for its frames. More than one animated army in view was not measured on either renderer, so whether crowds need a cheaper path — baked poses or vertex-animation textures — is still to be found out. | 5 |
 | The CC0 kits tried have no mounted figure, so D25's cavalry has no model yet. | 5 |
 | Gatekeeper's assessment rejects the ad-hoc-signed Mac build, and the Windows build is unsigned. Opening a downloaded build by hand was not tried on any system; the install notes of D9 cannot be written before it is. | 7b |
 | All three builds are exported by one Linux job from a pinned editor and templates fetched with checksums, with GitHub's own actions only. Artifacts lose the executable bit, so a Linux release is a `.tar.gz`. | 7b |
