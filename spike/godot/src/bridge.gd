@@ -77,6 +77,8 @@ func _state() -> Dictionary:
 		"error": main.last_error,
 		"marks": main.marks,
 		"frames": main.frames_drawn,
+		"backend": main.backend_info,
+		"notify": main.notify_result,
 	}
 	if main.world != null:
 		var vp: Vector2 = main.camera.viewport_px()
@@ -114,8 +116,11 @@ func _click(screen: Vector2) -> void:
 		var ev := InputEventMouseButton.new()
 		ev.button_index = MOUSE_BUTTON_LEFT
 		ev.pressed = pressed
-		ev.position = screen
-		ev.global_position = screen
+		# Events enter in window coordinates; `screen` is in viewport coordinates. The two differ
+		# only under --fixed-viewport on a window that is not the viewport's size.
+		var at: Vector2 = get_viewport().get_final_transform() * screen
+		ev.position = at
+		ev.global_position = at
 		Input.parse_input_event(ev)
 		await _frames(2)
 
@@ -136,15 +141,26 @@ func _handle(p: StreamPeerTCP, line: String) -> void:
 			"renderingMethod": RenderingServer.get_current_rendering_method(),
 			"renderingDriver": RenderingServer.get_current_rendering_driver_name(),
 			"adapter": RenderingServer.get_video_adapter_name(),
+			"adapterVendor": RenderingServer.get_video_adapter_vendor(),
+			"adapterApi": RenderingServer.get_video_adapter_api_version(),
+			"window": [get_window().size.x, get_window().size.y],
+			"screen": [DisplayServer.screen_get_size().x, DisplayServer.screen_get_size().y],
+			"cpu": OS.get_processor_name(),
+			"cores": OS.get_processor_count(),
+			"osVersion": OS.get_version(),
 		})
 		return
 	if cmd == "state":
 		_reply(p, id, _state())
 		return
 	if cmd == "quit":
-		_reply(p, id, {"ok": true})
+		main.stop_backend()
+		_reply(p, id, {"ok": true, "backend": main.backend_info})
 		await _frames(2)
 		get_tree().quit(0)
+		return
+	if cmd == "notify":
+		_reply(p, id, {"ok": true, "result": main.raise_notification(str(req.get("title", "Extra Reality")), str(req.get("body", "Notification test")), str(req.get("method", "")))})
 		return
 	if main.world == null:
 		if cmd == "wait_ready":
@@ -188,7 +204,7 @@ func _handle(p: StreamPeerTCP, line: String) -> void:
 		"click_hex":
 			var col := int(req["col"])
 			var row := int(req["row"])
-			var screen: Vector2 = main.camera.unproject_position(main.world.ground_point(col, row))
+			var screen: Vector2 = main.camera.unproject_position(main.world.click_point(col, row))
 			await _click(screen)
 			_reply(p, id, {"ok": true, "screen": [screen.x, screen.y], "selection": main.selection})
 		"click_figure":

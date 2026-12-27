@@ -1,0 +1,267 @@
+name: Spike client (Godot 4.8)
+
+# Throwaway CI for the client-technology spike (master plan, "Phase 1"). This file exists only
+# on spike branches and runs only when one of them is pushed; the branch is never merged.
+# Only GitHub's own actions are used. Godot is a plain download of a pinned release from
+# Godot's release page, checked against its SHA-512 before anything in it runs
+# (spike/ci/fetch_godot.sh).
+
+on:
+  push:
+    branches: ["spike/**"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-client-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WORLD: spike/fixtures/world-175k
+
+jobs:
+  build:
+    name: Tests, frames and builds (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch Godot (pinned release, SHA-512 checked)
+        run: |
+          echo "GODOT_HOME=$HOME/godot" >> "$GITHUB_ENV"
+          GODOT_HOME=$HOME/godot spike/ci/fetch_godot.sh editor templates
+
+      - name: Import the project
+        run: $GODOT_HOME/godot --headless --path spike/godot --import
+
+      - name: "Criterion 4: unit tests, no display"
+        run: |
+          env -u DISPLAY -u WAYLAND_DISPLAY \
+            $GODOT_HOME/godot --headless --path spike/godot -s res://tests/run_tests.gd
+
+      - name: Software rendering (Xvfb + Mesa llvmpipe from Ubuntu's own packages)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 \
+            libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libfontconfig1 mesa-utils
+          Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          sleep 2
+          DISPLAY=:99 glxinfo -B | tee glxinfo.txt || true
+
+      - name: "Criterion 5: the scripted scenario, twice (editor binary)"
+        run: |
+          mkdir -p out
+          cp glxinfo.txt out/ || true
+          for n in 1 2; do
+            python3 spike/scenario/run_scenario.py --out out/frames-$n --world $WORLD \
+              --port $((28120 + n * 4)) \
+              --variant "--rendering-driver opengl3 --audio-driver Dummy" \
+              $([ $n = 1 ] && echo "--bench-seconds 8") \
+              -- $GODOT_HOME/godot --path spike/godot
+          done
+
+      - name: "Criterion 7: export for Linux, Windows and macOS"
+        run: |
+          mkdir -p build/linux build/windows build/macos
+          G="$GODOT_HOME/godot --headless --path spike/godot"
+          $G --export-release linux "$PWD/build/linux/xr-spike.x86_64" 2>&1 | tail -n 3
+          $G --export-release windows "$PWD/build/windows/xr-spike.exe" 2>&1 | tail -n 3
+          $G --export-release macos "$PWD/build/macos/xr-spike-macos.zip" 2>&1 | tail -n 12
+          test -s build/linux/xr-spike.x86_64
+          test -s build/windows/xr-spike.exe
+          test -s build/macos/xr-spike-macos.zip
+          ls -l build/*
+          (cd build && sha256sum */* | tee ../out/build-sha256.txt)
+          ls -l build/* > out/build-sizes.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-linux-editor
+          path: out
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-linux
+          path: build/linux
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-windows
+          path: build/windows
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-macos
+          path: build/macos
+          retention-days: 30
+
+  run:
+    name: Clean machine (${{ matrix.name }})
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: linux
+            os: ubuntu-24.04
+            v1: "--rendering-driver opengl3 --audio-driver Dummy"
+            v2: "--rendering-driver opengl3 --rendering-method gl_compatibility --audio-driver Dummy"
+          - name: macos
+            os: macos-15
+            v1: "--audio-driver Dummy"
+            v2: "--rendering-driver opengl3 --audio-driver Dummy"
+          - name: windows
+            os: windows-2025
+            v1: "--audio-driver Dummy"
+            v2: "--rendering-driver opengl3 --audio-driver Dummy"
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-${{ matrix.name }}
+          path: build
+
+      - name: Unpack the build and describe the machine
+        run: |
+          mkdir -p out
+          case "$RUNNER_OS" in
+            Linux)
+              sudo apt-get update -qq
+              sudo apt-get install -y -qq --no-install-recommends xvfb libgl1-mesa-dri libglx-mesa0 \
+                libxcursor1 libxinerama1 libxi6 libxrandr2 libxkbcommon0 libfontconfig1 \
+                dbus dbus-x11 dunst libnotify-bin libglib2.0-bin
+              Xvfb :99 -screen 0 1920x1080x24 -nolisten tcp &
+              echo "DISPLAY=:99" >> "$GITHUB_ENV"
+              # The artifact store drops the executable bit.
+              ls -l build > out/as-downloaded.txt
+              chmod +x build/xr-spike.x86_64
+              echo "CLIENT=build/xr-spike.x86_64" >> "$GITHUB_ENV"
+              echo "PY=python3" >> "$GITHUB_ENV"
+              { uname -a; nproc; free -m; } | tee out/machine.txt
+              ;;
+            macOS)
+              (cd build && ditto -x -k xr-spike-macos.zip .)
+              APP="build/Extra Reality client spike.app"
+              {
+                sw_vers; sysctl -n machdep.cpu.brand_string hw.ncpu hw.memsize
+                system_profiler SPDisplaysDataType || true
+                echo "--- codesign"; codesign -dv --verbose=2 "$APP" 2>&1 || true
+                echo "--- codesign verify"; codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 || true
+                echo "--- spctl"; spctl --assess --type execute -vv "$APP" 2>&1 || true
+                echo "--- xattr"; xattr -lr "$APP" | head -n 5 || true
+              } | tee out/machine.txt
+              printf '#!/bin/sh\nexec "%s/%s/Contents/MacOS/Extra Reality client spike" "$@"\n' "$PWD" "$APP" > build/client.sh
+              chmod +x build/client.sh
+              echo "CLIENT=build/client.sh" >> "$GITHUB_ENV"
+              echo "PY=python3" >> "$GITHUB_ENV"
+              ;;
+            Windows)
+              echo "CLIENT=build/xr-spike.exe" >> "$GITHUB_ENV"
+              echo "PY=python" >> "$GITHUB_ENV"
+              {
+                systeminfo | head -n 30 || true
+                powershell -NoProfile -Command "Get-CimInstance Win32_VideoController | Format-List Name,DriverVersion,AdapterRAM,CurrentHorizontalResolution,CurrentVerticalResolution" || true
+                powershell -NoProfile -Command "Get-AuthenticodeSignature build\\xr-spike.exe | Format-List Status,StatusMessage" || true
+              } | tee out/machine.txt
+              ;;
+          esac
+          ls -la build | tee -a out/machine.txt
+
+      - name: "Criteria 5 and 7: start the build, run the scripted scenario"
+        run: |
+          $PY spike/scenario/run_scenario.py --out out/frames --world $WORLD --bench-seconds 8 \
+            --variant "${{ matrix.v1 }}" --variant "${{ matrix.v2 }}" -- $CLIENT
+          VARIANT=$($PY -c "import json;print(json.load(open('out/frames/result.json')).get('variant',''))")
+          echo "VARIANT=$VARIANT" >> "$GITHUB_ENV"
+          echo "variant that started: $VARIANT"
+
+      - name: "Criterion 5: the same scenario again"
+        if: always()
+        continue-on-error: true
+        run: |
+          $PY spike/scenario/run_scenario.py --out out/frames-2 --world $WORLD --port 28124 \
+            --variant "$VARIANT" -- $CLIENT
+
+      - name: "Criterion 9: an OS notification from the running client"
+        if: always()
+        continue-on-error: true
+        run: |
+          export OUT_DIR="$PWD/out/notify" WORLD="$PWD/$WORLD"
+          case "$RUNNER_OS" in
+            Linux) bash spike/notify/ci/verify_linux.sh $CLIENT $VARIANT ;;
+            macOS) bash spike/notify/ci/verify_macos.sh $CLIENT $VARIANT ;;
+            Windows) powershell -NoProfile -ExecutionPolicy Bypass -File spike/notify/ci/verify_windows.ps1 $CLIENT $VARIANT ;;
+          esac 2>&1 | tee out/notify-evidence.txt
+
+      - uses: actions/setup-java@v4
+        if: always()
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: "Criterion 10: bundle the backend (server jars + a jlinked Java runtime)"
+        if: always()
+        continue-on-error: true
+        run: |
+          ./gradlew --no-daemon -q :server:installDist
+          sh spike/standalone/make_bundle.sh server/build/install/server out/bundle \
+            out/backend-bundle-${{ matrix.name }}.zip 2>&1 | tee out/bundle.txt
+
+      - name: "Criterion 10: the client starts, uses and stops the bundled backend"
+        if: always()
+        continue-on-error: true
+        run: |
+          bash spike/standalone/ci/start_postgres.sh 28101 "$RUNNER_TEMP/pg" 2>&1 | tee out/postgres.txt
+          $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle \
+            --db-url jdbc:postgresql://127.0.0.1:28101/er --out out/standalone \
+            -- $CLIENT $VARIANT
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.name }}
+          path: |
+            out
+            !out/bundle
+          retention-days: 30
+
+  compare:
+    name: "Criterion 5: frames across machines"
+    needs: [build, run]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Godot (pinned release, SHA-512 checked)
+        run: |
+          echo "GODOT_HOME=$HOME/godot" >> "$GITHUB_ENV"
+          GODOT_HOME=$HOME/godot spike/ci/fetch_godot.sh editor
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: results-*
+          path: all
+      - name: Compare every pair of frame sets
+        run: |
+          rm -f all/*/backend-bundle-*.zip
+          spike/ci/compare_all.sh $GODOT_HOME/godot all compare
+          cat compare/summary.md >> "$GITHUB_STEP_SUMMARY"
+          for f in all/*/standalone/standalone.json all/*/notify/notify.json; do
+            [ -f "$f" ] && { echo "== $f"; cat "$f"; echo; }
+          done || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compare
+          path: compare
+          retention-days: 30

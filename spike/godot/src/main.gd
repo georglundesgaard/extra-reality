@@ -10,6 +10,12 @@ extends Node3D
 ##   --bench=<file.json>               run the zoom benchmark, write the result, quit
 ##   --freeze                          no animation and no fps counter (repeatable frames)
 ##   --vsync                           keep vsync on (default off, to measure frame cost)
+##   --standalone-bundle=<dir>         start the bundled backend (Java runtime + server jars)
+##                                     as a child process and play on that (criterion 10);
+##                                     with --db-url= --db-user= --db-password= --world=WxH
+##   --notify                          raise an OS notification when the world is ready
+##   --fixed-viewport                  render at exactly --size whatever the window or the
+##                                     desktop turns out to be (frames comparable across machines)
 
 const Bridge := preload("res://src/bridge.gd")
 const Bench := preload("res://src/bench.gd")
@@ -27,6 +33,10 @@ var settled_frames := 0
 var frozen := false
 var last_error := ""
 
+var backend: BackendProcess
+var backend_info: Dictionary = {}
+var notify_result: Dictionary = {}
+
 var _drag_from := Vector2.ZERO
 var _dragging := false
 var _pressed := false
@@ -39,12 +49,19 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	frozen = args.has("freeze")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if args.has("vsync") else DisplayServer.VSYNC_DISABLED)
+	if args.has("size") and args.has("fixed-viewport"):
+		var fixed: PackedStringArray = args["size"].split("x")
+		get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+		get_window().content_scale_size = Vector2i(int(fixed[0]), int(fixed[1]))
 	if args.has("size"):
 		var wh: PackedStringArray = args["size"].split("x")
 		var scale := DisplayServer.screen_get_scale()
 		get_window().size = Vector2i(int(wh[0]), int(wh[1]))
 		if get_window().size.x != int(wh[0]):
 			get_window().size = Vector2i(roundi(int(wh[0]) / scale), roundi(int(wh[1]) / scale))
+	if args.has("msaa"):
+		get_viewport().msaa_3d = int(args["msaa"]) as Viewport.MSAA
 	marks["main_ready"] = Time.get_ticks_msec()
 
 	var env := Environment.new()
@@ -89,7 +106,10 @@ func _ready() -> void:
 	source.chunk_loaded.connect(_on_chunk)
 	source.all_chunks_loaded.connect(func() -> void: marks["all_chunks"] = Time.get_ticks_msec())
 	source.failed.connect(_on_failed)
-	source.start()
+	if args.has("standalone-bundle"):
+		_start_backend()
+	else:
+		source.start()
 
 	if args.has("bridge-port"):
 		var bridge := Bridge.new()
@@ -103,11 +123,73 @@ func _ready() -> void:
 		add_child(bench)
 
 
+## Criterion 10: the client starts its own backend, waits for it on the loopback address,
+## plays on it, and stops it when the game closes.
+func _start_backend() -> void:
+	backend = BackendProcess.new()
+	var bundle: String = args["standalone-bundle"]
+	if DirAccess.dir_exists_absolute(bundle.path_join("server/launcher")):
+		# The stdin-lifeline front: the backend stops by itself if this process dies.
+		backend.main_class = "StandaloneLauncher"
+		backend.extra_classpath = PackedStringArray([bundle.path_join("server/launcher")])
+	var size: PackedStringArray = args.get("world", "200x140").split("x")
+	var env := {
+		"ER_DB_URL": args.get("db-url", "jdbc:postgresql://127.0.0.1:5432/er"),
+		"ER_DB_USER": args.get("db-user", "er"),
+		"ER_DB_PASSWORD": args.get("db-password", "er"),
+		"ER_WORLD_WIDTH": size[0],
+		"ER_WORLD_HEIGHT": size[1],
+		"ER_WORLD_SEED": "1",
+		"ER_TICK_MINUTES": "180",
+		"ER_SEED_TEST_USERS": "georg:seedpw-1:Georg,opponent:seedpw-2222:Opponent",
+	}
+	var err := backend.start(bundle, env, int(args.get("backend-port", "0")))
+	if err != OK:
+		_on_failed("backend could not be started: " + backend.failure)
+		return
+	marks["backend_spawned"] = Time.get_ticks_msec()
+	hud.text = "Starting the local server…"
+
+
+func _poll_backend() -> void:
+	if backend == null:
+		return
+	var before := backend.state
+	var now := backend.poll()
+	if before == BackendProcess.State.STARTING and now == BackendProcess.State.READY:
+		marks["backend_ready"] = Time.get_ticks_msec()
+		backend_info = {"pid": backend.pid, "port": backend.port, "startedMs": backend.started_ms, "launcher": backend.main_class}
+		print("SPIKE_BACKEND " + JSON.stringify(backend_info))
+		source.base_url = "http://127.0.0.1:%d" % backend.port
+		source.start()
+	elif before != now and now == BackendProcess.State.FAILED:
+		_on_failed("backend failed: " + backend.failure + "\n" + backend.log_tail(15))
+
+
+func stop_backend() -> void:
+	if backend != null and backend.pid > 0:
+		var pid := backend.pid
+		var gone := backend.stop(5000, 3000 if backend.main_class == "StandaloneLauncher" else 0)
+		print("SPIKE_BACKEND_STOPPED " + JSON.stringify({"pid": pid, "gone": gone, "graceful": backend.stopped_gracefully}))
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST or what == NOTIFICATION_PREDELETE:
+		stop_backend()
+
+
+func raise_notification(title: String, body: String, method: String = "") -> Dictionary:
+	notify_result = OsNotifier.notify(title, body) if method.is_empty() else OsNotifier.notify_with(method, title, body)
+	print("SPIKE_NOTIFY " + JSON.stringify(notify_result))
+	return notify_result
+
+
 func _on_failed(message: String) -> void:
 	last_error = message
 	printerr("SPIKE_ERROR " + message)
 	hud.text = "ERROR: " + message
 	if args.has("bench") or args.has("quit-on-error"):
+		stop_backend()
 		get_tree().quit(2)
 
 
@@ -149,6 +231,7 @@ func _process(delta: float) -> void:
 	frames_drawn += 1
 	if not marks.has("first_frame") and frames_drawn == 2:
 		marks["first_frame"] = Time.get_ticks_msec()
+	_poll_backend()
 	if world == null:
 		return
 	camera.apply()
@@ -159,6 +242,8 @@ func _process(delta: float) -> void:
 		if settled_frames == 3 and not marks.has("world_ready"):
 			marks["world_ready"] = Time.get_ticks_msec()
 			print("SPIKE_READY " + JSON.stringify(marks))
+			if args.has("notify"):
+				raise_notification("Extra Reality", "The world is loaded: %d hexes, tick %d." % [world.width * world.height, int(source.meta.get("tick", 0))])
 	else:
 		settled_frames = 0
 	if delta > 0.0:

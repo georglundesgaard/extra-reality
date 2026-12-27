@@ -50,7 +50,22 @@ var _tree_mesh: Mesh
 var _visible := Rect2i()
 
 
+## Hexes that carry an army or a place when the world loads: no trees are planted there, so the
+## figures and buildings stay visible. (An army that walks into a forest later would need the
+## hex's trees thinned at that moment; the spike's world stands still.)
+var clear_hexes: Dictionary = {}
+
+
 func setup(meta: Dictionary) -> void:
+	for e in meta.get("empires", []):
+		clear_hexes[HexMath.from_id(int(e["capitalHex"]), int(meta["width"]))] = true
+	for c in meta.get("cities", []):
+		clear_hexes[HexMath.from_id(int(c["hex"]), int(meta["width"]))] = true
+	for force in meta.get("forces", []):
+		for g in force["garrisons"]:
+			clear_hexes[HexMath.from_id(int(g["hex"]), int(meta["width"]))] = true
+		for a in force["armies"]:
+			clear_hexes[HexMath.from_id(int(a["hex"]), int(meta["width"]))] = true
 	width = int(meta["width"])
 	height = int(meta["height"])
 	chunks_x = int(meta["chunksX"])
@@ -275,6 +290,14 @@ func ground_point(col: int, row: int) -> Vector3:
 	return Vector3(c.x, hex_height(col, row) * relief, c.y)
 
 
+## A point of the hex that faces the camera (which looks north): a quarter of the way from the
+## centre to the southern corner, on the drawn ground. The centre itself is the apex of the
+## hex's fan, and a ray through an apex grazes it — on a mountain it lands on the hex behind.
+func click_point(col: int, row: int) -> Vector3:
+	var c := HexMath.center(col, row) + Vector2(0.0, HexMath.RADIUS * 0.3)
+	return Vector3(c.x, ground_height(c), c.y)
+
+
 ## The hex under a ray, walking down from above the highest relief until the ray is under
 ## the ground. Returns (-1, -1) when the ray misses the world.
 func pick_hex(origin: Vector3, dir: Vector3) -> Vector2i:
@@ -289,7 +312,18 @@ func pick_hex(origin: Vector3, dir: Vector3) -> Vector2i:
 	for i in steps + 1:
 		var q := origin + dir * (t + dt * i)
 		if q.y <= ground_height(Vector2(q.x, q.z)):
-			p = q
+			# Halve the last step a few times: the first point under the ground, not a point
+			# up to one step behind it.
+			var lo := t + dt * maxi(i - 1, 0)
+			var hi := t + dt * i
+			for _j in 6:
+				var mid := (lo + hi) * 0.5
+				var m := origin + dir * mid
+				if m.y <= ground_height(Vector2(m.x, m.z)):
+					hi = mid
+				else:
+					lo = mid
+			p = origin + dir * hi
 			break
 	var h := HexMath.hex_at(Vector2(p.x, p.z))
 	if h.x < 0 or h.y < 0 or h.x >= width or h.y >= height:
@@ -384,6 +418,8 @@ func _build_trees(key: Vector2i) -> MultiMeshInstance3D:
 			var col := key.x * CHUNK + lx
 			if col >= width:
 				break
+			if clear_hexes.has(Vector2i(col, row)):
+				continue
 			var c := HexMath.center(col, row)
 			var base := 0.04 + 0.5 * (0.02 + 0.05 * hex_rand(col, row))
 			for i in 3:

@@ -22,7 +22,6 @@ uniform float canopy = 1.0;                  // 1 forest drawn as canopy mass (L
 uniform float grid = 0.0;                    // hex outline strength (L2+)
 uniform ivec2 selected = ivec2(-9999, -9999);
 uniform int visual_seed = 20261227;
-uniform float facet_sign = -1.0;
 
 const float ROW = 0.8660254037844386;
 const float RAD = 0.5773502691896258;
@@ -230,6 +229,10 @@ void fragment() {
 	ROUGHNESS = 1.0;
 	// Flat facets: the low-poly look of the kit's models, and no per-vertex normals to derive.
 	if (relief > 0.0) {
-		NORMAL = normalize(cross(dFdx(VERTEX), dFdy(VERTEX))) * facet_sign;
+		// Flat facets from screen-space derivatives. Which way the cross product points depends
+		// on the graphics API's framebuffer orientation (Metal/Vulkan and OpenGL disagree about
+		// dFdy), so the normal is turned to face the viewer instead of trusting a fixed sign.
+		vec3 facet = normalize(cross(dFdx(VERTEX), dFdy(VERTEX)));
+		NORMAL = facet.z < 0.0 ? -facet : facet;
 	}
 }

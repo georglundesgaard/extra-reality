@@ -72,11 +72,16 @@ func setup(meta: Dictionary, world: WorldView, camera: CameraRig) -> void:
 		var e: Dictionary = _empires[id]
 		if e.eliminated or e.capital < 0:
 			continue
-		_add_place(castle, 0.42, HexMath.from_id(e.capital, world.width), e.color, true)
+		_add_place(castle, 0.34, HexMath.from_id(e.capital, world.width), e.color, "capital")
+	for c in meta.get("cities", []):
+		# A city nobody holds is off-white; a held one wears its owner's colour.
+		var owner_id := int(c["ownerEmpireId"])
+		var color: Color = _empires[owner_id].color if _empires.has(owner_id) else Color(0.91, 0.91, 0.94)
+		_add_place(tower, 0.24, HexMath.from_id(int(c["hex"]), world.width), color, "city")
 	for force in meta["forces"]:
 		var empire_id := int(force["empireId"])
 		for g in force["garrisons"]:
-			_add_place(tower, 0.40, HexMath.from_id(int(g["hex"]), world.width), _empires[empire_id].color, false)
+			_add_place(tower, 0.32, HexMath.from_id(int(g["hex"]), world.width), _empires[empire_id].color, "garrison")
 		for a in force["armies"]:
 			_add_army(int(a["id"]), empire_id, int(a["hex"]), int(a["strength"]))
 
@@ -147,15 +152,26 @@ func _banner(color: Color) -> Node3D:
 	return root
 
 
-func _add_place(model: PackedScene, model_scale: float, hex: Vector2i, color: Color, capital: bool) -> void:
+func _add_place(model: PackedScene, model_scale: float, hex: Vector2i, color: Color, kind: String) -> void:
+	if _place_hexes.has(hex):
+		return
 	var root := Node3D.new()
 	root.set_meta("hex", hex)
-	root.set_meta("capital", capital)
-	var building: Node3D = model.instantiate()
-	building.scale = Vector3.ONE * model_scale
+	root.set_meta("kind", kind)
+	root.set_meta("scale", model_scale)
+	var building := Node3D.new()
 	building.name = "Building"
+	var model_node: Node3D = model.instantiate()
+	building.add_child(model_node)
+	if kind != "capital":
+		# A pennant in the holder's colour over a tower: garrisons and held cities.
+		var flag := _banner(color)
+		flag.scale = Vector3.ONE * 0.9
+		flag.position = Vector3(0.0, 2.1, 0.0)
+		building.add_child(flag)
 	root.add_child(building)
-	# The far-zoom token: a disc with a spike, in the empire's colour.
+	# The far-zoom token: a dark disc carrying a shape in the holder's colour — a spike for a
+	# capital, a block for a garrison, a dome for a city.
 	var token := Node3D.new()
 	token.name = "Token"
 	var disc := MeshInstance3D.new()
@@ -167,12 +183,20 @@ func _add_place(model: PackedScene, model_scale: float, hex: Vector2i, color: Co
 	disc.material_override = _flat_material(Color(0.08, 0.07, 0.06), true)
 	token.add_child(disc)
 	var inner := MeshInstance3D.new()
-	var im := CylinderMesh.new()
-	im.top_radius = 0.0 if capital else 0.34
-	im.bottom_radius = 0.36
-	im.height = 0.6 if capital else 0.3
-	inner.mesh = im
-	inner.position.y = 0.3
+	if kind == "city":
+		var sm := SphereMesh.new()
+		sm.radius = 0.34
+		sm.height = 0.5
+		sm.is_hemisphere = true
+		inner.mesh = sm
+		inner.position.y = 0.1
+	else:
+		var im := CylinderMesh.new()
+		im.top_radius = 0.0 if kind == "capital" else 0.34
+		im.bottom_radius = 0.36
+		im.height = 0.6 if kind == "capital" else 0.3
+		inner.mesh = im
+		inner.position.y = 0.3
 	inner.material_override = _flat_material(color, true)
 	token.add_child(inner)
 	root.add_child(token)
@@ -383,10 +407,11 @@ func update_view(ground: Rect2) -> void:
 		var building: Node3D = place.get_node("Building")
 		var token: Node3D = place.get_node("Token")
 		building.visible = relief > 0.01
-		building.scale = Vector3.ONE * 0.34 * maxf(relief, 0.01)
+		var kind: String = place.get_meta("kind")
+		building.scale = Vector3.ONE * float(place.get_meta("scale")) * maxf(relief, 0.01)
 		building.position = Vector3(0.0, 0.0, -0.14)
 		token.visible = relief < 0.99
-		token.scale = Vector3.ONE * token_world * (1.0 if place.get_meta("capital") else 0.8) * maxf(1.0 - relief, 0.01)
+		token.scale = Vector3.ONE * token_world * (1.0 if kind == "capital" else 0.62) * maxf(1.0 - relief, 0.01)
 	if _selected_army >= 0 and armies.has(_selected_army):
 		var s: ArmyView = armies[_selected_army]
 		_selection_ring.visible = true

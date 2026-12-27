@@ -33,7 +33,7 @@ services:
       ER_DB_URL: jdbc:postgresql://db:5432/er175
       ER_DB_USER: er
       ER_DB_PASSWORD: er
-      ER_TICK_MINUTES: "180"
+      ER_TICK_MINUTES: ${ER_TICK_MINUTES:-180}
       ER_WORLD_SEED: "1"
       ER_WORLD_WIDTH: "500"
       ER_WORLD_HEIGHT: "350"
