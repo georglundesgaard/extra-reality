@@ -370,6 +370,29 @@ class ArmySupplyPassTest {
         assertEquals(90, a.size)
     }
 
+    @Test fun `a stock below zero is an empty one at home too`() {
+        val s = front()
+        val a = s.army(HOME, stock = -3)
+        assertEquals(emptyList(), s.supply())
+        assertSupply(4, true, a)
+    }
+
+    @Test fun `starvation has a divisor of its own`() {
+        val s = front()
+        val a = s.army(FAR, stock = 0, connected = false)
+        assertEquals(listOf(25), s.supply(Tuning(starvationShrinkDivisor = 4)).map { (it as ReportEvent.Starving).loss })
+        assertEquals(75, a.size)
+    }
+
+    @Test fun `what starvation takes is rounded down`() {
+        for ((size, loss) in listOf(95 to 9, 19 to 1)) {
+            val s = front()
+            val a = s.army(FAR, stock = 0, connected = false, counts = UnitTypes.counts(infantry = size))
+            assertEquals(listOf(loss), s.supply().map { (it as ReportEvent.Starving).loss })
+            assertEquals(size - loss, a.size)
+        }
+    }
+
     /** A guard: it passes with a pass that does nothing. */
     @Test fun `an army bankruptcy emptied is not the supply pass's to touch`() {
         val s = front()
@@ -512,6 +535,30 @@ class ArmySupplyPassTest {
             s.supply(),
         )
         assertEquals(listOf(first, third), s.armies.toList())
+    }
+
+    // --- The cost of it ---------------------------------------------------------------------
+
+    /** Realms that count how often they are walked through. */
+    private class CountedRealms(realms: List<Empire>) : java.util.ArrayList<Empire>(realms) {
+        var walks = 0
+        override fun iterator(): MutableIterator<Empire> { walks++; return super.iterator() }
+    }
+
+    /**
+     * The land is walked once a tick, not once an army, which would give the same world and be slow
+     * only on a large map. Every walk over the land starts by going through the realms, and nothing
+     * else in the pass does.
+     */
+    @Test fun `the connected land is found once, however many armies there are`() {
+        val s = front()
+        val realms = CountedRealms(s.empires)
+        val counted = WorldState(
+            s.width, s.height, s.terrain, s.owner, s.control, realms, s.armies, s.garrisons, s.tick, s.seed, s.nextEntityId,
+        )
+        repeat(5) { counted.army(HOME); counted.army(FAR) }
+        counted.supply()
+        assertEquals(1, realms.walks)
     }
 
     private companion object {
