@@ -397,6 +397,26 @@ class ArmyOrdersTest {
         assertEquals(11, into.stock)         // 24,600,000,000 / 2,100,000,000 = 11.71
     }
 
+    /** No order leads here; a stored world that already holds two empty armies must still tick. */
+    @Test fun `a merge of two armies of nobody is applied, and the joined army keeps its stock`() {
+        for ((stock, level) in listOf(5 to 5, Army.FULL_STOCK to t.stockMax)) {
+            val s = world()
+            val into = s.addArmy(UnitTypes.counts()).also { it.stock = stock }
+            val joining = s.addArmy(UnitTypes.counts()).also { it.stock = 9 }
+            val r = TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), still)
+            assertEquals(
+                listOf(
+                    ReportEvent.OrderApplied(
+                        "merge", strength = 0, hex = capital, forceId = into.id,
+                        counts = listOf(0, 0, 0), countsAfter = listOf(0, 0, 0), otherForceId = joining.id,
+                    )
+                ),
+                r.applied(),
+            )
+            assertEquals(level, into.stock)
+        }
+    }
+
     // --- Which reason comes first ---------------------------------------------------------------
 
     @Test fun `a split with two things wrong is refused for the first of them`() {

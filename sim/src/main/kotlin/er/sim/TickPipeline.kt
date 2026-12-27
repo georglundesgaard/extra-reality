@@ -279,9 +279,10 @@ object TickPipeline {
         )
     }
 
-    /** The two stock levels averaged by size, rounded down; in Long, since the products pass Int. */
+    /** The two stock levels averaged by size, rounded down ([a]'s own when neither has a unit); in Long, since the products pass Int. */
     private fun mergedStock(a: Army, b: Army, t: Tuning): Int {
         val units = a.size.toLong() + b.size
+        if (units == 0L) return a.stockLevel(t)   // two empty armies, which only a stored world can hold
         return ((a.stockLevel(t).toLong() * a.size + b.stockLevel(t).toLong() * b.size) / units).toInt()
     }
 
