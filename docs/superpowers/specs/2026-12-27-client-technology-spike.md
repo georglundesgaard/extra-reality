@@ -2,7 +2,8 @@
 
 **Date:** 2026-12-27
 **Status:** findings and a recommendation. **D3 was confirmed by Georg on
-2026-12-27**, after reading this memo. D4, the machine the budgets are
+2026-12-27**, after reading this memo, and he ruled the same day that
+players get the Forward+ renderer and CI renders with Compatibility. D4, the machine the budgets are
 measured on, and signing (D9) are still his to rule on (section 8).
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), "Phase 1 —
@@ -565,13 +566,16 @@ will miss what a frame shows.
 
 ## 8. Decisions for Georg
 
-1. **D3. Decided 2026-12-27: Georg confirmed Godot 4.** Candidate B is
-   not started. What follows from it is not yet ruled on and goes to the
-   Phase 3 spec: pin the engine version in the repository as the spike did,
-   and take Forward+ as the renderer players get, with Compatibility as
-   the CI renderer. Compatibility is not shown to be a fallback for old
-   hardware: on the one GPU driver it ran on (Apple's OpenGL) one animated
-   army brings it to 22 fps at L3 (section 4).
+1. **D3. Decided 2026-12-27: Georg confirmed Godot 4**, and ruled that
+   players get the Forward+ renderer and CI renders with Compatibility.
+   Candidate B is not started. Left to the Phase 3 spec: pinning the
+   engine version in the repository as the spike did; where Forward+
+   frames for the screenshot pass come from, since a fault that shows on
+   Forward+ only passes a CI gate that renders with Compatibility
+   (criterion 5 found two faults of the opposite kind); and what a machine
+   that cannot run Forward+ is given. Compatibility is not shown to be a
+   fallback for old hardware: on the one GPU driver it ran on (Apple's
+   OpenGL) one animated army brings it to 22 fps at L3 (section 4).
 2. **D4.** Confirm the art direction from frames 08–12 and 14, or ask for
    another kit to be tried. Either way cavalry needs a figure that no CC0
    kit found so far provides.
