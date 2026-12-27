@@ -23,8 +23,18 @@ class UnitTypeWarsTest {
         const val LONGEST_WAR = 60
     }
 
+    /** How many units of [type] a sum buys. */
+    private fun bought(type: Int, treasury: Int): Int = treasury / t.unitTypes[type].cost
+
+    /** An army bought for these sums, one per type. */
+    private fun army(infantry: Int = 0, cavalry: Int = 0, siege: Int = 0): IntArray = UnitTypes.counts(
+        infantry = bought(UnitTypes.INFANTRY, infantry),
+        cavalry = bought(UnitTypes.CAVALRY, cavalry),
+        siege = bought(UnitTypes.SIEGE, siege),
+    )
+
     /** One war on a plains map, and everything that happened in it. */
-    private inner class War(width: Int, height: Int) {
+    private inner class War(val name: String, width: Int, height: Int) {
         val s = WorldState.empty(width, height, 1L).also { it.terrain.fill(Terrain.PLAINS.toByte()) }
 
         /** Every tick's world and events, for telling whether two runs were the same war. */
@@ -62,7 +72,9 @@ class UnitTypeWarsTest {
         }
 
         /** Has the realm spent all it was given to spend? Upkeep comes out of the reserve. */
-        fun assertSpent(realm: Int) = assertTrue(s.empire(realm)!!.treasury in 0..RESERVE, "realm $realm")
+        fun assertSpent(realm: Int) = s.empire(realm)!!.treasury.let {
+            assertTrue(it in 0..RESERVE, "$name: realm $realm has $it left, not 0 to $RESERVE")
+        }
 
         /** Along the row [army] stands on, to column [x]. */
         fun march(army: Army, x: Int): MoveArmy {
@@ -85,13 +97,13 @@ class UnitTypeWarsTest {
 
     @Test fun `the race - cavalry before infantry before siege, and a mixed army with its slowest`() {
         val arrivals = twice {
-            val war = War(110, 7)
+            val war = War("the race", 110, 7)
             war.realm(1, war.hex(5, 3), toSpend = 7_500)
             val runners = war.recruit(
-                1 to UnitTypes.counts(infantry = 100),
-                1 to UnitTypes.counts(cavalry = 100),
-                1 to UnitTypes.counts(siege = 100),
-                1 to UnitTypes.counts(infantry = 50, cavalry = 50, siege = 50),
+                1 to army(infantry = 1_000),
+                1 to army(cavalry = 2_000),
+                1 to army(siege = 2_000),
+                1 to army(infantry = 500, cavalry = 1_000, siege = 1_000),
             )
             war.assertSpent(1)
 
@@ -117,7 +129,7 @@ class UnitTypeWarsTest {
 
     /** Hexes owned after five ticks by a realm that spends [treasury] on [counts] and stands still. */
     private fun landGrabbed(treasury: Int, counts: IntArray): Int = twice {
-        val war = War(60, 60)
+        val war = War("the land grab, $treasury on ${counts.toList()}", 60, 60)
         war.realm(1, war.hex(30, 30), toSpend = treasury)
         war.recruit(1 to counts)
         war.assertSpent(1)
@@ -127,8 +139,8 @@ class UnitTypeWarsTest {
 
     @Test fun `the land grab - cavalry claims more empty land for the same treasury`() {
         for (treasury in listOf(1_000, 4_000)) {
-            val infantry = landGrabbed(treasury, UnitTypes.counts(infantry = treasury / 10))
-            val cavalry = landGrabbed(treasury, UnitTypes.counts(cavalry = treasury / 20))
+            val infantry = landGrabbed(treasury, army(infantry = treasury))
+            val cavalry = landGrabbed(treasury, army(cavalry = treasury))
             assertTrue(cavalry > infantry, "for $treasury: cavalry $cavalry hexes, infantry $infantry")
         }
     }
@@ -139,14 +151,14 @@ class UnitTypeWarsTest {
 
     /** Two realms with 3,000 each meet halfway between their capitals; whose army is left, and how much of it. */
     private fun fieldBattle(west: Arm, east: Arm): Pair<Arm, Int> = twice {
-        val war = War(60, 21)
+        val war = War("the field, $west against $east", 60, 21)
         war.realm(1, war.hex(10, 10), toSpend = 3_000)
         war.realm(2, war.hex(50, 10), toSpend = 3_000)
-        fun bought(arm: Arm) = when (arm) {
-            Arm.INFANTRY -> UnitTypes.counts(infantry = 300)
-            Arm.CAVALRY -> UnitTypes.counts(cavalry = 150)
+        fun raised(arm: Arm) = when (arm) {
+            Arm.INFANTRY -> army(infantry = 3_000)
+            Arm.CAVALRY -> army(cavalry = 3_000)
         }
-        val (a, b) = war.recruit(1 to bought(west), 2 to bought(east))
+        val (a, b) = war.recruit(1 to raised(west), 2 to raised(east))
         war.assertSpent(1)
         war.assertSpent(2)
 
@@ -172,7 +184,7 @@ class UnitTypeWarsTest {
 
     /** Realm 1 spends 3,000 on [counts] and marches it up to a garrison of 200 on realm 2's own ground. */
     private fun siege(counts: IntArray): Siege = twice {
-        val war = War(60, 31)
+        val war = War("the wall, ${counts.toList()}", 60, 31)
         val s = war.s
         val wall = war.hex(35, 15)
         war.realm(1, war.hex(7, 15), toSpend = 3_000)
@@ -205,15 +217,15 @@ class UnitTypeWarsTest {
     }
 
     @Test fun `the wall - siege troops take a garrison faster and cheaper, and cavalry fails`() {
-        val infantry = siege(UnitTypes.counts(infantry = 300))
-        val withSiege = siege(UnitTypes.counts(infantry = 200, siege = 50))
-        val cavalry = siege(UnitTypes.counts(cavalry = 150))
+        val infantry = siege(army(infantry = 3_000))
+        val withSiege = siege(army(infantry = 2_000, siege = 1_000))
+        val cavalry = siege(army(cavalry = 3_000))
 
         assertTrue(infantry.garrisonFell, "$infantry")
         assertTrue(withSiege.garrisonFell, "$withSiege")
         assertTrue(withSiege.ticks < infantry.ticks, "with siege troops $withSiege, infantry alone $infantry")
         assertTrue(withSiege.unitsLost < infantry.unitsLost, "with siege troops $withSiege, infantry alone $infantry")
-        assertEquals(150, cavalry.unitsLost, "the cavalry is destroyed: $cavalry")
+        assertEquals(bought(UnitTypes.CAVALRY, 3_000), cavalry.unitsLost, "the cavalry is destroyed: $cavalry")
         assertTrue(!cavalry.garrisonFell && cavalry.garrisonLeft > 0, "and the garrison stands: $cavalry")
     }
 }
