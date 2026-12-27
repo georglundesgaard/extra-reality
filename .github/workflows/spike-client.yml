@@ -186,11 +186,15 @@ jobs:
       - name: "Criteria 5 and 7: start the build, run the scripted scenario"
         timeout-minutes: 20
         run: |
+          rc=0
           $PY spike/scenario/run_scenario.py --out out/frames --world $WORLD --bench-seconds 8 \
-            --variant "${{ matrix.v1 }}" --variant "${{ matrix.v2 }}" -- $CLIENT
+            --ready-timeout 150 --deadline 420 \
+            --variant "${{ matrix.v1 }}" --variant "${{ matrix.v2 }}" -- $CLIENT || rc=$?
           VARIANT=$($PY -c "import json;print(json.load(open('out/frames/result.json')).get('variant',''))")
           echo "VARIANT=$VARIANT" >> "$GITHUB_ENV"
           echo "variant that started: $VARIANT"
+          tail -n 25 out/frames/client-*.log || true
+          exit $rc
 
       - name: "Criterion 5: the same scenario again"
         if: always()
@@ -198,7 +202,7 @@ jobs:
         timeout-minutes: 15
         run: |
           $PY spike/scenario/run_scenario.py --out out/frames-2 --world $WORLD --port 28124 \
-            --variant "$VARIANT" -- $CLIENT
+            --ready-timeout 150 --deadline 420 --variant "$VARIANT" -- $CLIENT
 
       - name: "Criterion 9: an OS notification from the running client"
         if: always()

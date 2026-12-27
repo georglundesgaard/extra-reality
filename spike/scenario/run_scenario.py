@@ -23,6 +23,7 @@ import math
 import os
 import subprocess
 import sys
+import threading
 import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "bridge"))
@@ -41,6 +42,7 @@ class Run:
     def __init__(self, bridge, out):
         self.b = bridge
         self.out = out
+        self.client = {}
         self.frames = []
         self.checks = []
         self.n = 0
@@ -76,9 +78,10 @@ def find_border(b, col, row, owner, width):
     return col, row
 
 
-def scenario(b, out):
-    run = Run(b, out)
+def scenario(b, run):
+    run.b = b
     hello = b.call("hello")
+    run.client = hello
     state = b.call("wait_ready", timeoutMs=120000)
     ready_wall = time.monotonic()
     state = b.call("wait_settled", timeoutMs=120000)
@@ -187,6 +190,9 @@ def main():
     ap.add_argument("--variant", action="append",
                     help="engine arguments to try, in order, until the client becomes ready "
                          "(e.g. '' then '--rendering-driver opengl3'); default: one empty variant")
+    ap.add_argument("--deadline", type=float, default=0.0,
+                    help="seconds one attempt may take before its client is killed; what was "
+                         "captured until then is still written (0: no limit)")
     ap.add_argument("--bench-seconds", type=float, default=0.0,
                     help="after the scenario, run the zoom benchmark this long with the same variant")
     args = ap.parse_args(argv)
@@ -209,9 +215,15 @@ def main():
                            os.path.join(out, f"client-{n}.log"))
         attempt = {"variant": variant, "ready": False}
         tried.append(attempt)
+        run = Run(None, out)
+        watchdog = None
+        if args.deadline > 0:
+            watchdog = threading.Timer(args.deadline, proc.kill)
+            watchdog.daemon = True
+            watchdog.start()
         try:
             with Bridge(args.port + n, connect_timeout=args.ready_timeout) as b:
-                result = scenario(b, out)
+                result = scenario(b, run)
                 attempt["ready"] = True
                 result["variant"] = variant
                 result["tried"] = tried
@@ -225,8 +237,21 @@ def main():
                 b.call("quit", check=False)
         except (BridgeError, OSError) as e:
             attempt["error"] = str(e)
-            print(f"variant '{variant}': {e}", flush=True)
+            attempt["secondsUntilError"] = round(time.monotonic() - started, 1)
+            attempt["framesBeforeError"] = len(run.frames)
+            print(f"variant '{variant}': {e} after {attempt['secondsUntilError']} s, "
+                  f"{len(run.frames)} frames captured", flush=True)
+            if run.frames:
+                # The client came up and drew, then was too slow or died: keep what there is.
+                with open(os.path.join(out, "result.json"), "w") as f:
+                    json.dump({"variant": variant, "tried": tried, "client": run.client,
+                               "frames": run.frames, "checks": run.checks,
+                               "failed": [c["name"] for c in run.checks if not c["ok"]]
+                               + [f"aborted: {e}"]}, f, indent=1, sort_keys=True)
+                code = 1
         finally:
+            if watchdog is not None:
+                watchdog.cancel()
             try:
                 proc.wait(timeout=20)
             except subprocess.TimeoutExpired:
@@ -234,6 +259,8 @@ def main():
                 proc.wait()
             attempt["exitCode"] = proc.returncode
             log.close()
+        if not attempt["ready"] and run.frames:
+            break
         if attempt["ready"]:
             if args.bench_seconds > 0:
                 bench = os.path.join(out, "bench.json")

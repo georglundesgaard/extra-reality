@@ -54,6 +54,9 @@ var log_text := ""
 var _spawned_at := 0
 var _stdio: FileAccess
 var _stderr: FileAccess
+var _drainer: Thread
+var _drain_run := false
+var _log_mutex := Mutex.new()
 
 
 ## Spawns the backend. Returns at once: OK means the process exists, not that it answers.
@@ -117,6 +120,7 @@ func start(p_bundle_dir: String, env: Dictionary, fixed_port: int = 0, port_rang
 	pid = child["pid"]
 	_stdio = child["stdio"]
 	_stderr = child["stderr"]
+	_start_drainer()
 	state = State.STARTING
 	return OK
 
@@ -126,8 +130,8 @@ func start(p_bundle_dir: String, env: Dictionary, fixed_port: int = 0, port_rang
 func poll() -> State:
 	if state != State.STARTING and state != State.READY:
 		return state
-	_drain()
 	if not OS.is_process_running(pid):
+		_stop_drainer()
 		_drain()
 		_close_pipes()
 		var code := OS.get_process_exit_code(pid)
@@ -171,6 +175,7 @@ func stop(wait_ms: int = 5000, graceful_ms: int = 0) -> bool:
 		state = State.STOPPED if state != State.FAILED else state
 		return true
 	var target := pid
+	_stop_drainer()
 	_drain()
 	var left_by_itself := false
 	if graceful_ms > 0:
@@ -198,7 +203,9 @@ func stop(wait_ms: int = 5000, graceful_ms: int = 0) -> bool:
 
 ## The last [param lines] lines of the child's output, for an error dialog or a log file.
 func log_tail(lines: int = 20) -> String:
+	_log_mutex.lock()
 	var all := log_text.split("\n")
+	_log_mutex.unlock()
 	return "\n".join(all.slice(maxi(0, all.size() - lines)))
 
 
@@ -313,6 +320,7 @@ func _fail(code: Error, why: String) -> Error:
 
 
 func _drain() -> void:
+	var got := ""
 	for pipe: FileAccess in [_stdio, _stderr]:
 		if pipe == null:
 			continue
@@ -320,9 +328,37 @@ func _drain() -> void:
 			var chunk := pipe.get_buffer(8192)
 			if chunk.is_empty():
 				break
-			log_text += chunk.get_string_from_utf8()
+			got += chunk.get_string_from_utf8()
+	if got.is_empty():
+		return
+	_log_mutex.lock()
+	log_text += got
 	if log_text.length() > LOG_KEEP:
 		log_text = log_text.right(LOG_KEEP)
+	_log_mutex.unlock()
+
+
+# The child's output is read on a thread of its own, never from the frame loop. A pipe holds
+# little (4 KiB on Windows); a server that logs a line per request fills it between two slow
+# frames and then blocks in its own logging until someone reads. Seen on the Windows runner,
+# where software rendering ran at about one frame a second and every chunk request timed out.
+func _start_drainer() -> void:
+	_drain_run = true
+	_drainer = Thread.new()
+	_drainer.start(_drain_loop)
+
+
+func _drain_loop() -> void:
+	while _drain_run:
+		_drain()
+		OS.delay_msec(15)
+
+
+func _stop_drainer() -> void:
+	if _drainer != null:
+		_drain_run = false
+		_drainer.wait_to_finish()
+		_drainer = null
 
 
 func _close_pipes() -> void:
