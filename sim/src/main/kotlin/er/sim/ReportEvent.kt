@@ -77,12 +77,23 @@ sealed class ReportEvent {
         val cause: String
     ) : ReportEvent()
 
-    /** An order that did what it said. [orderType] is the wire name, e.g. `"disband_army"`. */
+    /**
+     * An order that did what it said. [orderType] is the wire name, e.g. `"disband_army"`.
+     *
+     * The last three are for orders that change what an army is made of, and null for the others (a
+     * move, a garrison). Lists are by unit type id, with every type present.
+     */
     data class OrderApplied(
         val orderType: String,
         val strength: Int?,
         val hex: Int?,
-        val forceId: Int?
+        val forceId: Int?,
+        /** [strength] by type: recruited, added, detached, joined in, disbanded. */
+        val counts: List<Int>? = null,
+        /** Army [forceId] after the order; null when it no longer exists. */
+        val countsAfter: List<Int>? = null,
+        /** Split: the new army. Merge: the army that ceased to exist. */
+        val otherForceId: Int? = null
     ) : ReportEvent()
 
     /** An order that didn't. [reason] is the same string the existing note carries. */

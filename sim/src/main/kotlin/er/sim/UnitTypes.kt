@@ -45,4 +45,15 @@ object UnitTypes {
 
     fun counts(infantry: Int = 0, cavalry: Int = 0, siege: Int = 0): IntArray =
         intArrayOf(infantry, cavalry, siege)
+
+    /**
+     * The counts as an army holds them, or null when the list names more types than exist, holds a
+     * negative count, or sums to zero or past Int.MAX_VALUE. An extra count is refused even when it
+     * is zero: an order is fresh input, where a snapshot is stored data.
+     */
+    fun normalize(counts: List<Int>): IntArray? {
+        if (counts.size > COUNT || counts.any { it < 0 }) return null
+        if (counts.sumOf { it.toLong() } !in 1..Int.MAX_VALUE) return null
+        return IntArray(COUNT) { counts.getOrElse(it) { 0 } }
+    }
 }

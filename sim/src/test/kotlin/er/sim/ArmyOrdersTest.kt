@@ -1,7 +1,10 @@
 package er.sim
 
+import java.util.SplittableRandom
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * Recruit, reinforce, split and merge, each played through a whole tick.
@@ -31,7 +34,112 @@ class ArmyOrdersTest {
     private fun TickReport.rejections(realm: Int = 1) =
         empire(realm).events.filterIsInstance<ReportEvent.OrderRejected>().map { it.orderType to it.reason }
 
+    /** Realm 2, solvent and with an army of its own in the corner, out of reach of any battle. */
+    private fun WorldState.addRival(counts: IntArray): Army {
+        empires += Empire(2, "Borealis", 0, 5_000)
+        owner[0] = 2; control[0] = 255.toByte()
+        return addArmy(counts, hex = 0, realm = 2)
+    }
+
+    /** Untouched by upkeep, for armies too large for any treasury to pay. */
+    private val free = (0 until UnitTypes.COUNT).fold(t) { tuning, id -> tuning.withUnitType(id) { it.copy(upkeep = 0) } }
+
+    /**
+     * [order] is refused with [reason], as an event and as a note, and the tick leaves the very
+     * world it leaves with no order at all.
+     */
+    private fun assertRefused(
+        order: Order, orderType: String, reason: String, tuning: Tuning = t, build: () -> WorldState,
+    ) {
+        val s = build()
+        val r = TickPipeline.tick(s, listOf(order), tuning)
+        assertEquals(listOf(orderType to reason), r.rejections(), "$order")
+        assertEquals(emptyList(), r.applied(), "$order")
+        assertTrue("$orderType: $reason" in r.empire(1).notes, "$order: ${r.empire(1).notes}")
+
+        val untouched = build()
+        TickPipeline.tick(untouched, emptyList(), tuning)
+        assertContentEquals(Snapshot.encode(untouched), Snapshot.encode(s), "$order must change nothing")
+    }
+
+    // --- Recruit ------------------------------------------------------------------------------
+
+    @Test fun `a recruit by type costs each type's price and reports its composition`() {
+        val order = RecruitArmy(1, listOf(100, 50, 10))
+        assertRefused(order, "recruit", "cannot afford") { world(treasury = 2_199) }
+
+        val s = world(treasury = 2_200)
+        val r = TickPipeline.tick(s, listOf(order), t)
+
+        val army = s.armies.single()
+        assertContentEquals(intArrayOf(100, 50, 10), army.counts)
+        assertEquals(capital, army.hex)
+        assertEquals(
+            listOf(
+                ReportEvent.OrderApplied(
+                    "recruit", strength = 160, hex = capital, forceId = army.id,
+                    counts = listOf(100, 50, 10), countsAfter = listOf(100, 50, 10),
+                ),
+            ),
+            r.applied(),
+        )
+    }
+
+    private val notAnArmy = listOf(
+        listOf(-5, 10), listOf(0, 0, 0), listOf(1, 1, 1, 1), listOf(1, 1, 1, 0), emptyList(),
+    )
+
+    @Test fun `a recruit whose counts are no army is refused and costs nothing`() {
+        for (counts in notAnArmy) {
+            assertRefused(RecruitArmy(1, counts), "recruit", "strength must be positive") { world() }
+        }
+    }
+
+    @Test fun `one number still means that many infantry`() {
+        assertEquals(RecruitArmy(1, listOf(70, 0, 0)), RecruitArmy(1, 70))
+        assertEquals(ReinforceArmy(1, 4, listOf(70, 0, 0)), ReinforceArmy(1, 4, 70))
+    }
+
     // --- Reinforce ----------------------------------------------------------------------------
+
+    @Test fun `a reinforce by type adds to the army at the capital`() {
+        val s = world()
+        val army = s.addArmy(UnitTypes.counts(infantry = 100, cavalry = 5))
+
+        val r = TickPipeline.tick(s, listOf(ReinforceArmy(1, army.id, listOf(0, 20))), t)
+
+        assertContentEquals(intArrayOf(100, 25, 0), army.counts)
+        assertEquals(5_000 - 400 + 12 - 3, s.empire(1)!!.treasury)
+        assertEquals(
+            listOf(
+                ReportEvent.OrderApplied(
+                    "reinforce", strength = 20, hex = capital, forceId = army.id,
+                    counts = listOf(0, 20, 0), countsAfter = listOf(100, 25, 0),
+                ),
+            ),
+            r.applied(),
+        )
+    }
+
+    @Test fun `a reinforce away from the capital, or of no units, is refused`() {
+        assertRefused(ReinforceArmy(1, 1, listOf(0, 20)), "reinforce", "army not at capital") {
+            world().also { it.addArmy(UnitTypes.counts(infantry = 100), hex = capital + 1) }
+        }
+        for (counts in notAnArmy) {
+            assertRefused(ReinforceArmy(1, 1, counts), "reinforce", "amount must be positive") {
+                world().also { it.addArmy(UnitTypes.counts(infantry = 100)) }
+            }
+        }
+    }
+
+    @Test fun `a reinforce that would pass Int is refused, and one that just fits is applied`() {
+        fun nearlyFull() = world().also { it.addArmy(UnitTypes.counts(infantry = Int.MAX_VALUE - 47)) }
+        assertRefused(ReinforceArmy(1, 1, listOf(0, 48)), "reinforce", "too many units", free, ::nearlyFull)
+
+        val s = nearlyFull()
+        TickPipeline.tick(s, listOf(ReinforceArmy(1, 1, listOf(0, 47))), free)
+        assertEquals(Int.MAX_VALUE, s.armies.single().size)
+    }
 
     @Test fun `a reinforce one coin short is refused, and the exact price buys it`() {
         for ((treasury, size) in listOf(499 to 100, 500 to 150)) {
@@ -44,5 +152,223 @@ class ArmyOrdersTest {
             assertEquals(if (size == 100) listOf("reinforce" to "cannot afford") else emptyList(), r.rejections())
             assertEquals(if (size == 100) emptyList() else listOf("reinforce"), r.applied().map { it.orderType })
         }
+    }
+
+    // --- Disband ------------------------------------------------------------------------------
+
+    @Test fun `a disbanded army is reported by type`() {
+        val s = world()
+        val army = s.addArmy(UnitTypes.counts(60, 30, 10))
+
+        val r = TickPipeline.tick(s, listOf(DisbandArmy(1, army.id)), t)
+
+        assertEquals(
+            listOf(
+                ReportEvent.OrderApplied(
+                    "disband_army", strength = 100, hex = capital, forceId = army.id, counts = listOf(60, 30, 10),
+                ),
+            ),
+            r.applied(),
+        )
+    }
+
+    // --- Split --------------------------------------------------------------------------------
+
+    private val eastFive = (1..5).map { capital + it }
+    private val westThree = (1..3).map { capital - it }
+
+    @Test fun `a detachment marches its own path in the tick it is made, and the parent keeps its own`() {
+        val s = world()
+        val parent = s.addArmy(UnitTypes.counts(infantry = 100, cavalry = 40))
+        parent.path.addAll(westThree)
+        val nextId = s.nextEntityId
+
+        val r = TickPipeline.tick(s, listOf(SplitArmy(1, parent.id, listOf(0, 40), eastFive)), t)
+
+        assertEquals(listOf(parent.id, nextId), s.armies.map { it.id })
+        val detached = s.armies.last()
+        assertEquals(1, detached.empireId)
+        assertContentEquals(intArrayOf(0, 40, 0), detached.counts)
+        assertEquals(eastFive.last(), detached.hex)
+        assertContentEquals(intArrayOf(100, 0, 0), parent.counts)
+        assertEquals(westThree.last(), parent.hex)
+        assertEquals(
+            listOf(
+                ReportEvent.OrderApplied(
+                    "split", strength = 40, hex = capital, forceId = parent.id,
+                    counts = listOf(0, 40, 0), countsAfter = listOf(100, 0, 0), otherForceId = nextId,
+                ),
+            ),
+            r.applied(),
+        )
+    }
+
+    @Test fun `a detachment without a path stands where it was made`() {
+        val s = world()
+        val parent = s.addArmy(UnitTypes.counts(infantry = 100, cavalry = 40))
+        parent.path.addAll(westThree)
+
+        TickPipeline.tick(s, listOf(SplitArmy(1, parent.id, listOf(0, 40))), t)
+
+        val detached = s.armies.last()
+        assertContentEquals(intArrayOf(0, 40, 0), detached.counts)
+        assertEquals(capital, detached.hex)
+        assertTrue(detached.path.isEmpty())
+        assertEquals(westThree.last(), parent.hex)
+    }
+
+    @Test fun `a split that cannot be made changes nothing`() {
+        fun splitOf(units: IntArray, take: List<Int>, reason: String) =
+            assertRefused(SplitArmy(1, 1, take, eastFive), "split", reason) { world().also { it.addArmy(units) } }
+
+        val mixed = UnitTypes.counts(infantry = 100, cavalry = 40)
+        splitOf(mixed, listOf(0, 41), "not enough units")
+        splitOf(UnitTypes.counts(infantry = 15), listOf(6), "half too small")
+        splitOf(UnitTypes.counts(infantry = 15), listOf(10), "half too small")
+        for (counts in notAnArmy + listOf(listOf(-1, 1))) splitOf(mixed, counts, "counts invalid")
+
+        assertRefused(SplitArmy(1, 1, listOf(0, 40)), "split", "army not found or not owned") {
+            world().also { it.addRival(mixed) }
+        }
+        assertRefused(SplitArmy(1, 99, listOf(0, 40)), "split", "army not found or not owned") { world() }
+    }
+
+    @Test fun `both halves of a split may hold exactly the fewest units`() {
+        val s = world()
+        s.addArmy(UnitTypes.counts(infantry = 20))
+        TickPipeline.tick(s, listOf(SplitArmy(1, 1, listOf(10))), t)
+        assertEquals(listOf(10, 10), s.armies.map { it.size })
+    }
+
+    @Test fun `a split never leaves an army of nobody, whatever the floor is set to`() {
+        assertRefused(SplitArmy(1, 1, listOf(20)), "split", "half too small", Tuning(splitMinUnits = 0)) {
+            world().also { it.addArmy(UnitTypes.counts(infantry = 20)) }
+        }
+    }
+
+    // --- Merge --------------------------------------------------------------------------------
+
+    @Test fun `a merged army joins the other, which keeps its id and its path`() {
+        val s = world()
+        val joining = s.addArmy(UnitTypes.counts(infantry = 30, cavalry = 40))
+        joining.path.addAll(eastFive)
+        val into = s.addArmy(UnitTypes.counts(infantry = 100, siege = 10))
+        into.path.addAll(westThree)
+
+        val r = TickPipeline.tick(s, listOf(MergeArmies(1, joining.id, into.id)), t)
+
+        assertEquals(listOf(into.id), s.armies.map { it.id })
+        assertContentEquals(intArrayOf(130, 40, 10), into.counts)
+        assertEquals(westThree.last(), into.hex)
+        assertEquals(emptyList(), r.empire(1).events.filterIsInstance<ReportEvent.ForceLost>())
+        assertEquals(
+            listOf(
+                ReportEvent.OrderApplied(
+                    "merge", strength = 70, hex = capital, forceId = into.id,
+                    counts = listOf(30, 40, 0), countsAfter = listOf(130, 40, 10), otherForceId = joining.id,
+                ),
+            ),
+            r.applied(),
+        )
+    }
+
+    @Test fun `a merge that cannot be made changes nothing`() {
+        val hundred = UnitTypes.counts(infantry = 100)
+        assertRefused(MergeArmies(1, 1, 2), "merge", "armies not on the same hex") {
+            world().also { it.addArmy(hundred); it.addArmy(hundred, hex = capital + 1) }
+        }
+        assertRefused(MergeArmies(1, 1, 1), "merge", "cannot merge an army with itself") {
+            world().also { it.addArmy(hundred) }
+        }
+        for (order in listOf(MergeArmies(1, 1, 2), MergeArmies(1, 2, 1), MergeArmies(1, 2, 2))) {
+            assertRefused(order, "merge", "army not found or not owned") {
+                world().also { it.addArmy(hundred); it.addRival(hundred) }
+            }
+        }
+    }
+
+    @Test fun `a merge that would pass Int is refused, and one that just fits is applied`() {
+        fun two(cavalry: Int) = world().also {
+            it.addArmy(UnitTypes.counts(infantry = 1_500_000_000))
+            it.addArmy(UnitTypes.counts(cavalry = cavalry))
+        }
+        assertRefused(MergeArmies(1, 1, 2), "merge", "too many units", free) { two(cavalry = 647_483_648) }
+
+        val s = two(cavalry = 647_483_647)
+        TickPipeline.tick(s, listOf(MergeArmies(1, 1, 2)), free)
+        assertEquals(Int.MAX_VALUE, s.armies.single().size)
+    }
+
+    @Test fun `an army merged away can take no more orders that tick`() {
+        val s = world()
+        val a = s.addArmy(UnitTypes.counts(infantry = 100))
+        val b = s.addArmy(UnitTypes.counts(infantry = 100))
+
+        val r = TickPipeline.tick(s, listOf(MergeArmies(1, a.id, b.id), MoveArmy(1, a.id, eastFive)), t)
+
+        assertEquals(listOf("merge"), r.applied().map { it.orderType })
+        assertEquals(listOf("move" to "army not found or not owned"), r.rejections())
+        assertEquals(capital, s.armies.single().hex)
+    }
+
+    // --- Conservation -------------------------------------------------------------------------
+
+    /** The steps from [from] towards [to], at most [most] of them. */
+    private fun steps(from: Int, to: Int, most: Int): List<Int> {
+        val around = IntArray(6)
+        return generateSequence(from) { h ->
+            if (h == to) return@generateSequence null
+            val n = Hexes.neighbors(h, 20, 20, around)
+            around.take(n).minBy { Hexes.distance(it, to, 20) }
+        }.drop(1).take(most).toList()
+    }
+
+    private fun shuffleOrders(s: WorldState, rng: SplittableRandom): List<Order> = List(6) {
+        val army = s.armies[rng.nextInt(s.armies.size)]
+        // Mostly to the capital, so that armies meet again; sometimes a path that starts nowhere near.
+        val path = when (rng.nextInt(8)) {
+            0 -> listOf(rng.nextInt(s.size))
+            1, 2 -> steps(army.hex, rng.nextInt(s.size), 1 + rng.nextInt(12))
+            else -> steps(army.hex, capital, 20)
+        }
+        when (rng.nextInt(5)) {
+            0, 1 -> SplitArmy(
+                1, army.id, army.counts.map { rng.nextInt(it + 2) - if (rng.nextInt(20) == 0) 1 else 0 },
+                if (rng.nextBoolean()) path else emptyList(),
+            )
+            2, 3 -> {
+                val here = s.armies.filter { it.hex == army.hex }
+                val into = if (rng.nextInt(4) == 0) rng.nextInt(s.nextEntityId + 1) else here[rng.nextInt(here.size)].id
+                MergeArmies(1, army.id, into)
+            }
+            else -> MoveArmy(1, army.id, path)
+        }
+    }
+
+    /** 200 ticks of splits, merges and marches; returns the armies as they stood after each. */
+    private fun shuffle(): List<List<List<Any>>> {
+        val s = world(treasury = 1_000_000)
+        s.addArmy(UnitTypes.counts(300, 200, 100))
+        val rng = SplittableRandom(26L)
+        val seen = mutableMapOf<String, Int>()
+        val history = (1..200).map { tick ->
+            val r = TickPipeline.tick(s, shuffleOrders(s, rng), t)
+
+            val total = (0 until UnitTypes.COUNT).map { type -> s.armies.sumOf { it.counts[type] } }
+            assertEquals(listOf(300, 200, 100), total, "tick $tick")
+            assertTrue(s.armies.all { it.size >= t.splitMinUnits }, "tick $tick: ${s.armies.map { it.size }}")
+
+            r.applied().forEach { seen.merge("${it.orderType} applied", 1, Int::plus) }
+            r.rejections().forEach { (type, _) -> seen.merge("$type rejected", 1, Int::plus) }
+            s.armies.map { listOf(it.id, it.hex, it.counts.toList(), it.path.toList()) }
+        }
+        for (what in listOf("split applied", "split rejected", "merge applied", "merge rejected", "move applied")) {
+            assertTrue((seen[what] ?: 0) >= 20, "the shuffle must hold enough of each to mean anything: $seen")
+        }
+        return history
+    }
+
+    @Test fun `splitting and merging conserve every unit, the same way twice`() {
+        assertEquals(shuffle(), shuffle())
     }
 }
