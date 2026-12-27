@@ -559,17 +559,18 @@ and should be expected to take several rounds each. Phases 1c, 2b and
 ### Phase 0 — Launch follow-up and freeze
 
 The repository went public on 2026-12-26 (section 8). What remains makes
-it a place to work in: real CI, contributor documents, the freeze.
+it a place to work in: real CI, contributor documents, the freeze. All
+of it was done by 2026-12-27.
 
 | Task | Deliverable |
 |---|---|
-| 0.1 License and notices | `LICENSE` (MIT) — **done**. README says the game is paused — **done**. Still to do: a third-party notice for assets (the game-icons.net SVGs are CC BY 3.0 and are not relicensed by MIT), `license` fields in the package manifests, and the new layout in the README. |
+| 0.1 License and notices | **Done 2026-12-27.** `LICENSE` (MIT), and a README that says the game is paused. `THIRD-PARTY-NOTICES.md` names what MIT does not cover: the game-icons.net SVGs (CC BY 3.0, listed per file in `client/CREDITS.md`) and the Gradle wrapper (Apache-2.0). The copy of the credits that the web client serves had lost two icons and lists all twelve again. Both package manifests carry a `license` field. The README marks `client/` frozen and points to the layout the rewrite brings; it does not list the new directories as present, because they arrive with Phase 2. |
 | 0.2 Secret scan | **Done 2026-12-26**, on the private history and tracker before the decision for a fresh repository, and on the published tree: clean, one throwaway test key pair in `PushTest.kt` aside, confirmed not to be the pair either hosted environment used. |
 | 0.3 Disclosure review | **Decided 2026-12-26 (D8): fresh repository.** |
 | 0.4 Agent protocol for a public repo | **Done 2026-12-26.** Trusted-authors rule in `agent-protocol.md`, in each role prompt, and in the repository settings (8.3 step 4). |
 | 0.5 CI | **Done 2026-12-27.** GitHub Actions is on, limited to GitHub's own actions: `ci.yml` runs the sim and server tests and the legacy client gate on every PR and on `main`, with a read-only token and no secrets; every outside contributor's PR needs approval before it runs. CI green at the head is a merge condition in the protocol, and since 2026-12-27 (Georg) the ruleset `protect-main` requires both jobs: nothing reaches `main` without them, so documents go through a pull request too. |
-| 0.6 Contributor documents | `CONTRIBUTING.md` stating D11, and `SECURITY.md`. |
-| 0.7 Freeze and backlog | `client/` marked frozen in `CLAUDE.md`; the surviving backlog re-filed per section 10. |
+| 0.6 Contributor documents | **Done 2026-12-27.** `CONTRIBUTING.md` states D11. `SECURITY.md` sends reports through GitHub's private vulnerability reporting, switched on the same day; no e-mail address is published. |
+| 0.7 Freeze and backlog | **Done 2026-12-27.** `CLAUDE.md` and the README mark `client/` frozen, and the client gate is run when `client/` is touched (CI runs it on every PR regardless). The backlog was re-filed on 2026-12-26 as issues #1–#6, with the old-to-new table in `docs/HISTORY.md` (section 10). |
 | 0.8 Go public | **Done 2026-12-26.** |
 
 ### Phase 1 — Client technology spike
@@ -1104,9 +1105,9 @@ this plan's date:
 ## Next steps
 
 1. Phase 1b has its design, its first round (two-byte ownership) is
-   done and its second (unit types) has its plan. Phase 0's
-   remaining tasks and Phase 1 (the spike) each get a brainstorm, a spec
-   and a plan. Task issues are created under a new milestone per round.
+   done and its second (unit types) has its plan. Phase 0 is done.
+   Phase 1 (the spike) gets a brainstorm, a spec and a plan. Task
+   issues are created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
    Phase 4 specs.
