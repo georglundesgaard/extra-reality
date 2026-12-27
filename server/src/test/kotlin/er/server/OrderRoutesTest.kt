@@ -2,6 +2,7 @@ package er.server
 
 import er.sim.Army
 import er.sim.Empire
+import er.sim.Garrison
 import er.sim.Hexes
 import er.sim.Terrain
 import er.sim.Tuning
@@ -572,4 +573,94 @@ class OrderRoutesTest {
         assertTrue(errorReasons(resp).any { it.contains("water") }, "reasons=${errorReasons(resp)}")
     }
 
+    // --- Round 11 Task 7: orders by unit type -------------------------------------------------
+
+    /**
+     * Seeds as [seedEmpire] does, logs in as empire 1, and hands [play] a `submit` that posts one
+     * submission and returns its refusals as "index: reason" — an empty list means it was queued.
+     */
+    private fun asPlayer(
+        username: String,
+        tuning: Tuning = Tuning(),
+        prepare: (WorldState) -> Unit = {},
+        play: suspend (submit: suspend (String) -> List<String>) -> Unit,
+    ) = testApplication {
+        val base = testDeps()
+        val deps = ServerDeps(base.cfg.copy(tuning = tuning), base.ds, base.accounts, base.world, base.repo, base.events)
+        cleanOrders(deps)
+        seedEmpire(deps)
+        prepare(deps.world.state)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, username, empireId = 1)
+        play { body ->
+            cleanOrders(deps)
+            val resp = client.post("/orders") {
+                contentType(ContentType.Application.Json)
+                setBody(body)
+            }
+            val held = Json.parseToJsonElement(client.get("/orders").bodyAsText())
+            if (resp.status == HttpStatusCode.OK) {
+                assertEquals(Json.parseToJsonElement(body), held, "a queued submission is stored as it was sent")
+                emptyList()
+            } else {
+                assertEquals(HttpStatusCode.UnprocessableEntity, resp.status, resp.bodyAsText())
+                assertEquals(JsonArray(emptyList()), held, "a refused submission stores nothing")
+                Json.parseToJsonElement(resp.bodyAsText()).jsonObject.getValue("errors").jsonArray.map {
+                    val error = it.jsonObject
+                    "${error.getValue("index").jsonPrimitive.int}: ${error.getValue("reason").jsonPrimitive.content}"
+                }
+            }
+        }
+    }
+
+    private fun overspend(index: Int, cost: Int, treasury: Int) =
+        "$index: insufficient treasury: cumulative cost $cost exceeds treasury $treasury"
+
+    @Test fun `a reinforce of infantry is priced at intake`() =
+        asPlayer("orders-reinforce-price", prepare = { it.empire(1)!!.treasury = 1001 }) { submit ->
+            assertEquals(emptyList(), submit("""[{"type":"reinforce","armyId":1,"amount":100}]"""))
+            assertEquals(
+                listOf(overspend(0, 1010, 1001)),
+                submit("""[{"type":"reinforce","armyId":1,"amount":101}]"""),
+            )
+        }
+
+    /** Every order the frozen web client can send, in its own shapes, at the prices it computes. */
+    @Test fun `the frozen client's six orders are queued and priced as before`() {
+        val spare = { s: WorldState ->
+            val capital = s.empire(1)!!.capitalHex
+            s.armies += Army(id = 3, empireId = 1, hex = capital, strength = 30)
+            s.garrisons += Garrison(id = 4, empireId = 1, hex = capital, strength = 10)
+        }
+        lateinit var world: WorldState
+        asPlayer("orders-frozen-client", prepare = { spare(it); world = it }) { submit ->
+            val capital = world.empire(1)!!.capitalHex
+            val body = """[{"type":"recruit","strength":50},{"type":"reinforce","armyId":1,"amount":42},""" +
+                """{"type":"move","armyId":1,"path":[$capital]},{"type":"disband_army","armyId":3},""" +
+                """{"type":"disband_garrison","garrisonId":4},{"type":"garrison","hex":$capital,"strength":10}]"""
+            assertEquals(emptyList(), submit(body), "500 + 420 + 80 is all of a treasury of 1,000")
+            world.empire(1)!!.treasury = 999
+            assertEquals(listOf(overspend(5, 1000, 999)), submit(body))
+        }
+    }
+
+    @Test fun `the old orders are refused with the sentences they always had`() =
+        asPlayer("orders-old-sentences") { submit ->
+            for (strength in listOf(0, -5, 1_000_001)) {
+                assertEquals(listOf("0: recruit strength out of range"), submit("""[{"type":"recruit","strength":$strength}]"""))
+                assertEquals(
+                    listOf("0: reinforce amount out of range"),
+                    submit("""[{"type":"reinforce","armyId":1,"amount":$strength}]"""),
+                )
+            }
+            // Two faults at once: the army comes first, as it does in the sim.
+            assertEquals(listOf("0: army 2 not yours"), submit("""[{"type":"reinforce","armyId":2,"amount":0}]"""))
+            assertEquals(listOf("0: army 77 not found"), submit("""[{"type":"reinforce","armyId":77,"amount":0}]"""))
+            assertEquals(listOf("0: army 77 not found"), submit("""[{"type":"move","armyId":77,"path":[-1]}]"""))
+            assertEquals(listOf("0: army 2 not yours"), submit("""[{"type":"disband_army","armyId":2}]"""))
+            assertEquals(listOf("0: move path leaves the map"), submit("""[{"type":"move","armyId":1,"path":[-1]}]"""))
+            val long = List(10_001) { 0 }
+            assertEquals(listOf("0: path too long"), submit("""[{"type":"move","armyId":1,"path":$long}]"""))
+        }
 }

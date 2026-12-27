@@ -1,6 +1,8 @@
 package er.server
 
+import er.sim.Army
 import er.sim.Empire
+import er.sim.Garrison
 import er.sim.Hexes
 import er.sim.ReportEvent
 import er.sim.Terrain
@@ -9,6 +11,7 @@ import er.sim.WorldState
 import er.sim.pass.ForceKind
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -496,4 +499,91 @@ class TickSchedulerTest {
         assertTrue("empireId" !in event, "empireId means something else on other events; do not overload it")
     }
 
+    // --- Round 11 Task 7: orders by unit type -------------------------------------------------
+
+    /** The events of empire 1 in the newest stored report, read back from the database. */
+    private fun storedEvents(deps: ServerDeps): List<JsonObject> {
+        val json = assertNotNull(deps.repo.latestReport())
+        return Json.parseToJsonElement(json).jsonObject.getValue("perEmpire").jsonObject
+            .getValue("1").jsonObject.getValue("events").jsonArray.map { it.jsonObject }
+    }
+
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+
+    /** A neighbour of [hex] made plain, open ground, so that a march there takes one step. */
+    private fun openNeighbour(s: WorldState, hex: Int): Int {
+        val out = IntArray(6)
+        Hexes.neighbors(hex, s.width, s.height, out)
+        s.terrain[out[0]] = Terrain.PLAINS.toByte()
+        Hexes.setEdge(s, hex, out[0], Hexes.EDGE_NONE)
+        return out[0]
+    }
+
+    /**
+     * A row queued before unit types, in the only shapes that existed then: the tick still reads
+     * it, does what it did, and reports it in the keys the frozen client reads, value for value.
+     */
+    @Test fun `a row stored in the old order shapes still runs, and reports what it always did`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        val step = openNeighbour(s, capital)
+        s.nextEntityId = 10
+        s.armies += Army(id = 1, empireId = 1, hex = capital, strength = 100)
+        s.armies += Army(id = 2, empireId = 1, hex = capital, strength = 30)
+        s.garrisons += Garrison(id = 3, empireId = 1, hex = capital, strength = 40)
+        deps.repo.replaceOrders(
+            1,
+            """[{"type":"reinforce","armyId":1,"amount":50},{"type":"recruit","strength":20},""" +
+                """{"type":"disband_army","armyId":2},{"type":"disband_garrison","garrisonId":3},""" +
+                """{"type":"garrison","hex":$capital,"strength":25},{"type":"move","armyId":1,"path":[$step]},""" +
+                """{"type":"recruit","strength":0}]""",
+            s.tick,
+        )
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        val after = deps.world.state
+        assertEquals(listOf(1 to 150, 10 to 20), after.armies.map { it.id to it.size })
+        assertEquals(step, after.armies.first { it.id == 1 }.hex)
+        assertEquals(listOf(11 to 25), after.garrisons.map { it.id to it.strength })
+        assertEquals(5000 - 500 - 200 - 200 - 5, after.empire(1)!!.treasury, "10 a head, 8 for a garrison, 5 in upkeep")
+
+        val frozen = setOf("type", "orderType", "strength", "hex", "forceId", "reason")
+        val told = storedEvents(deps).filter { it.getValue("type").jsonPrimitive.content.startsWith("order_") }
+        assertEquals(
+            listOf(
+                json("""{"type":"order_applied","orderType":"reinforce","strength":50,"hex":$capital,"forceId":1}"""),
+                json("""{"type":"order_applied","orderType":"recruit","strength":20,"hex":$capital,"forceId":10}"""),
+                json("""{"type":"order_applied","orderType":"disband_army","strength":30,"hex":$capital,"forceId":2}"""),
+                json("""{"type":"order_applied","orderType":"disband_garrison","strength":40,"hex":$capital,"forceId":3}"""),
+                json("""{"type":"order_applied","orderType":"garrison","strength":25,"hex":$capital,"forceId":11}"""),
+                json("""{"type":"order_applied","orderType":"move","hex":$step,"forceId":1}"""),
+                json("""{"type":"order_rejected","orderType":"recruit","reason":"strength must be positive"}"""),
+            ),
+            told.map { event -> JsonObject(event.filterKeys { it in frozen }) },
+        )
+        // Orders that name no composition say nothing about one: left out, as every unset field is.
+        for (event in told.filter { "garrison" in it.toString() || "\"move\"" in it.toString() }) {
+            assertTrue(event.keys.all { it in frozen }, "nothing beside the old keys: $event")
+        }
+    }
+
+    /** No realm can reach "too many units" in play; what matters is that no list of reasons stands in its way. */
+    @Test fun `a rejection's reason reaches the wire as the sim gave it`() {
+        val report = TickReport(1)
+        report.empire(1).events += ReportEvent.OrderRejected("merge", "too many units")
+        report.empire(1).events += ReportEvent.OrderRejected("anything", "a reason nobody has thought of")
+
+        val events = json(tickCompletedJson(1, report)).getValue("perEmpire").jsonObject
+            .getValue("1").jsonObject.getValue("events").jsonArray
+        assertEquals(
+            listOf(
+                json("""{"type":"order_rejected","orderType":"merge","reason":"too many units"}"""),
+                json("""{"type":"order_rejected","orderType":"anything","reason":"a reason nobody has thought of"}"""),
+            ),
+            events.map { it.jsonObject },
+        )
+    }
 }
