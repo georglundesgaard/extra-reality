@@ -104,6 +104,7 @@ def scenario(b, run):
 
     # --- Criterion 3: figures follow strength; a click on a figure selects its army ----------
     for label, a in (("weak", weak), ("mid", mid), ("strong", strong)):
+        b.call("deselect")
         run.look(a["hex"][0], a["hex"][1], 240)
         want = expected_figures(a["strength"])
         run.check(f"army {a['id']} (strength {a['strength']}) shows {want} figures",
@@ -112,7 +113,6 @@ def scenario(b, run):
                   sum(a["composition"].values()) == a["figures"] and len(a["composition"]) == 2,
                   a["composition"])
         run.frame(f"L3-army-{label}", f"army of strength {a['strength']}: {a['figures']} figures")
-        b.call("click_px", x=5, y=1075)  # far corner: clears or moves the selection away
         pick = a["figures"] // 2
         sel = b.call("click_figure", army=a["id"], figure=pick)["selection"]
         run.check(f"clicking figure {pick} of army {a['id']} selects that army",
@@ -136,7 +136,7 @@ def scenario(b, run):
                   back.get("kind") == "hex" and back.get("hex") == [h["col"], h["row"]]
                   and back.get("terrain") == terrain, back)
         # The same click again as a bare pixel position: nothing but x and y crosses the bridge.
-        b.call("click_px", x=5, y=1075)
+        b.call("deselect")
         b.call("click_px", x=r["screen"][0], y=r["screen"][1])
         back = b.call("selection")["selection"]
         run.check(f"pixel click at ({r['screen'][0]:.0f},{r['screen'][1]:.0f}) reads back as the same hex",

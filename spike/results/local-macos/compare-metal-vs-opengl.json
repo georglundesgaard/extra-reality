@@ -149,13 +149,13 @@
   },
   {
    "comparable": true,
-   "differingShare": 0.970430652006173,
+   "differingShare": 0.973262924382716,
    "file": "09-L3-army-mid.png",
    "identical": false,
    "maxDiff": 84,
-   "meanAbsDiff": 0.744799382716049,
+   "meanAbsDiff": 0.746935281635802,
    "over32Share": 0.000100308641975309,
-   "over8Share": 0.0024657600308642,
+   "over8Share": 0.00246672453703704,
    "sizeA": [
     1920,
     1080
@@ -167,13 +167,13 @@
   },
   {
    "comparable": true,
-   "differingShare": 0.973609182098765,
+   "differingShare": 0.976487750771605,
    "file": "10-L3-army-strong.png",
    "identical": false,
    "maxDiff": 83,
-   "meanAbsDiff": 0.641439203960905,
+   "meanAbsDiff": 0.643799672067901,
    "over32Share": 0.0000733024691358025,
-   "over8Share": 0.00115885416666667,
+   "over8Share": 0.00115837191358025,
    "sizeA": [
     1920,
     1080
@@ -185,13 +185,13 @@
   },
   {
    "comparable": true,
-   "differingShare": 0.973242669753086,
+   "differingShare": 0.973239293981481,
    "file": "11-L3-army-selected.png",
    "identical": false,
    "maxDiff": 83,
-   "meanAbsDiff": 0.642666859567901,
+   "meanAbsDiff": 0.642669110082305,
    "over32Share": 0.0000848765432098765,
-   "over8Share": 0.00126253858024691,
+   "over8Share": 0.00126302083333333,
    "sizeA": [
     1920,
     1080
@@ -207,9 +207,9 @@
    "file": "12-L3-figures-close.png",
    "identical": false,
    "maxDiff": 81,
-   "meanAbsDiff": 0.633509998713992,
+   "meanAbsDiff": 0.633515303497942,
    "over32Share": 0.000375192901234568,
-   "over8Share": 0.00257426697530864,
+   "over8Share": 0.00257474922839506,
    "sizeA": [
     1920,
     1080
@@ -239,13 +239,13 @@
   },
   {
    "comparable": true,
-   "differingShare": 0.84960262345679,
+   "differingShare": 0.849600212191358,
    "file": "14-L3-assets.png",
    "identical": false,
    "maxDiff": 54,
-   "meanAbsDiff": 0.539691840277778,
+   "meanAbsDiff": 0.53970502186214,
    "over32Share": 0.000074266975308642,
-   "over8Share": 0.00407986111111111,
+   "over8Share": 0.00408130787037037,
    "sizeA": [
     1920,
     1080

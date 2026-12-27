@@ -376,7 +376,7 @@
    "file": "09-L3-army-mid.png",
    "height": 1080,
    "note": "army of strength 230: 23 figures",
-   "pixelSha256": "87fd41c5c5d7aa7c7d96222a474319aa0ec40ac8ffa8dc6cbe1a53f4314cdab4",
+   "pixelSha256": "ba91d5fde6d67da104ace6db6b6527e3ce61d2065f04cac0c40a14199aa7e9d9",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -385,7 +385,7 @@
    "file": "10-L3-army-strong.png",
    "height": 1080,
    "note": "army of strength 420: 36 figures",
-   "pixelSha256": "4d73c1b9dac053de4e5b551f87ff1569b8a63738f71f9060b76c6f7a4461b5e7",
+   "pixelSha256": "7a08fd600455fd8edefd62067251f00b08ccd3941b7a8f8caee37e8dfe21ee68",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -394,7 +394,7 @@
    "file": "11-L3-army-selected.png",
    "height": 1080,
    "note": "the strong army selected by a click on one figure",
-   "pixelSha256": "a2743619d07f0b2780a5c847e48f7863d88f0d78d6525d00c03277cc8d057af8",
+   "pixelSha256": "3004feed472204ba7d9dd0fb888e365bd9e9d5b81ca97797385b9eb191f06f0a",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -403,7 +403,7 @@
    "file": "12-L3-figures-close.png",
    "height": 1080,
    "note": "figures up close: one figure is most of a hex",
-   "pixelSha256": "bae71c53490127d17e8e97f22c36c82e6f0981ae85f8013f049f414e843706ef",
+   "pixelSha256": "bbec560ae877c6c3186abd90fe97ff217af7fb61c6cfa664657393db597f5261",
    "pxPerHex": 600.0,
    "width": 1920
   },
@@ -429,15 +429,15 @@
  "marks": {
   "all_chunks": 437,
   "first_chunk": 428,
-  "first_frame": 447,
-  "main_ready": 326,
-  "meta": 330,
+  "first_frame": 446,
+  "main_ready": 329,
+  "meta": 333,
   "scene_built": 427,
   "world_ready": 458
  },
  "memory": {
   "buffer": 38219532.0,
-  "static": 96054722.0,
+  "static": 96069096.0,
   "texture": 106935936.0,
   "video": 350355456.0
  },
@@ -448,8 +448,8 @@
   }
  ],
  "variant": "",
- "wallSecondsToEnd": 3.92,
- "wallSecondsToReady": 0.57,
+ "wallSecondsToEnd": 3.86,
+ "wallSecondsToReady": 0.54,
  "world": {
   "height": 350,
   "hexes": 175000,

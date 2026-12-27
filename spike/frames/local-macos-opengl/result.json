@@ -376,7 +376,7 @@
    "file": "09-L3-army-mid.png",
    "height": 1080,
    "note": "army of strength 230: 23 figures",
-   "pixelSha256": "84dab3636033687c40bab014499a49bcc986364d170874452f796f8a37d1db7c",
+   "pixelSha256": "55b740145e63f058d21610e4b9080a005ab99ea3c13e8534ac69a630f72827ca",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -385,7 +385,7 @@
    "file": "10-L3-army-strong.png",
    "height": 1080,
    "note": "army of strength 420: 36 figures",
-   "pixelSha256": "3aab1f3d644a6e42bfbb0e55dd84374565a77cb6b69a814b311522400b82f07c",
+   "pixelSha256": "9a9e3ed8e38a4ff6b126de04c0bda04b61ef098a934b5db9e0936809fca54c62",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -394,7 +394,7 @@
    "file": "11-L3-army-selected.png",
    "height": 1080,
    "note": "the strong army selected by a click on one figure",
-   "pixelSha256": "becbb2a02568a3353f065ed0f24a202799dc29a6b88412ee7bb163393f884500",
+   "pixelSha256": "07f31f0e86e44fb81f4a46de6f54d70f35b37cc9507fba9e8d14d77d465eb985",
    "pxPerHex": 240.0,
    "width": 1920
   },
@@ -403,7 +403,7 @@
    "file": "12-L3-figures-close.png",
    "height": 1080,
    "note": "figures up close: one figure is most of a hex",
-   "pixelSha256": "671af4c8af83306fd1dd9bce066ba66136c7d96771315c0fb0f5ed1d2fca57c6",
+   "pixelSha256": "045f0a2558f8370581ba9f0e83d7aaf8adc7c45f88dd297edc59a213cf56a2ae",
    "pxPerHex": 600.0,
    "width": 1920
   },
@@ -421,23 +421,23 @@
    "file": "14-L3-assets.png",
    "height": 1080,
    "note": "castle or tower (KayKit Medieval Hexagon), knights and mages (KayKit Adventurers), trees (KayKit Medieval Hexagon)",
-   "pixelSha256": "4edf5ca0fb607afeaa4f0cbe05c9d02b676c1782b899d174e96c16ca48a700ca",
+   "pixelSha256": "65ec3e78f9661031b56b61def67989f5ad6fb4168e3584a71cbc378b92bfb424",
    "pxPerHex": 150.0,
    "width": 1920
   }
  ],
  "marks": {
-  "all_chunks": 323,
-  "first_chunk": 321,
-  "first_frame": 495,
-  "main_ready": 271,
-  "meta": 275,
-  "scene_built": 321,
-  "world_ready": 500
+  "all_chunks": 339,
+  "first_chunk": 337,
+  "first_frame": 517,
+  "main_ready": 286,
+  "meta": 290,
+  "scene_built": 337,
+  "world_ready": 523
  },
  "memory": {
   "buffer": 15710264.0,
-  "static": 78561968.0,
+  "static": 78576158.0,
   "texture": 68887547.0,
   "video": 84597811.0
  },
@@ -448,8 +448,8 @@
   }
  ],
  "variant": "--rendering-driver opengl3 --audio-driver Dummy",
- "wallSecondsToEnd": 3.63,
- "wallSecondsToReady": 0.58,
+ "wallSecondsToEnd": 3.81,
+ "wallSecondsToReady": 0.61,
  "world": {
   "height": 350,
   "hexes": 175000,

@@ -181,6 +181,12 @@ func _notification(what: int) -> void:
 		stop_backend()
 
 
+func clear_selection() -> void:
+	selection = {"kind": "none"}
+	entities.select_army(-1)
+	world.material.set_shader_parameter("selected", Vector2i(-9999, -9999))
+
+
 func raise_notification(title: String, body: String, method: String = "") -> Dictionary:
 	notify_result = OsNotifier.notify(title, body) if method.is_empty() else OsNotifier.notify_with(method, title, body)
 	print("SPIKE_NOTIFY " + JSON.stringify(notify_result))

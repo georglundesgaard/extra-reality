@@ -227,6 +227,10 @@ func _handle(p: StreamPeerTCP, line: String) -> void:
 			_reply(p, id, {"ok": true, "screen": [screen.x, screen.y], "selection": main.selection})
 		"selection":
 			_reply(p, id, {"ok": true, "selection": main.selection})
+		"deselect":
+			main.clear_selection()
+			await _frames(2)
+			_reply(p, id, {"ok": true, "selection": main.selection})
 		"armies":
 			var list := []
 			for army_id: int in main.entities.armies:
