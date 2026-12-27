@@ -5,6 +5,7 @@ import er.sim.Empire
 import er.sim.Hexes
 import er.sim.Terrain
 import er.sim.Tuning
+import er.sim.UnitTypes
 import er.sim.WorldState
 import io.ktor.client.plugins.cookies.*
 import io.ktor.client.request.*
@@ -157,7 +158,7 @@ class OrderRoutesTest {
         loginAs(client, deps, "orders-overspend", empireId = 1)
 
         // treasury is 1000; armyCostPerStrength defaults to 10, so 101 strength costs 1010.
-        val costPerStrength = deps.cfg.tuning.armyCostPerStrength
+        val costPerStrength = deps.cfg.tuning.unitTypes[UnitTypes.INFANTRY].cost
         val strength = (1000 / costPerStrength) + 1
         val resp = client.post("/orders") {
             contentType(ContentType.Application.Json)

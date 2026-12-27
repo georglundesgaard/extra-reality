@@ -1,8 +1,10 @@
 package er.server
 
+import er.sim.Composition
 import er.sim.Hexes
 import er.sim.Terrain
 import er.sim.Tuning
+import er.sim.UnitTypes
 import er.sim.WorldState
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
@@ -129,7 +131,7 @@ private fun validateStructural(dto: OrderDto, empireId: Int, s: WorldState, t: T
 }
 
 /**
- * Treasury cost of one order, using the same per-strength rates the pipeline charges at
+ * Treasury cost of one order, using the same rates the pipeline charges at
  * execution. Computed in [Long]: `strength * costPerStrength` as an [Int] multiplication can
  * wrap around to a negative (or small positive) value for a large-enough `strength`, which would
  * let an absurd recruit slip past the `cost > 0` accumulation below for free. [MAX_ORDER_STRENGTH]
@@ -137,8 +139,8 @@ private fun validateStructural(dto: OrderDto, empireId: Int, s: WorldState, t: T
  * independently — the two are separate defenses, not a substitute for each other.
  */
 private fun orderCost(dto: OrderDto, tuning: Tuning): Long = when (dto) {
-    is OrderDto.Recruit -> dto.strength.toLong() * tuning.armyCostPerStrength
-    is OrderDto.Reinforce -> dto.amount.toLong() * tuning.armyCostPerStrength
+    is OrderDto.Recruit -> Composition.cost(UnitTypes.counts(infantry = dto.strength), tuning)
+    is OrderDto.Reinforce -> Composition.cost(UnitTypes.counts(infantry = dto.amount), tuning)
     is OrderDto.Garrison -> dto.strength.toLong() * tuning.garrisonCostPerStrength
     else -> 0L
 }

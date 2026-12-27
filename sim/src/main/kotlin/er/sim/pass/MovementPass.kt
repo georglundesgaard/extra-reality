@@ -18,7 +18,7 @@ object MovementPass {
             val empire = s.empire(army.empireId)
             if (empire?.eliminated == true) continue
 
-            var budget = t.armyMovePointsPerTick
+            var budget = Composition.movePoints(army.counts, t)
 
             while (budget > 0 && army.path.isNotEmpty()) {
                 val nextHex = army.path.first()

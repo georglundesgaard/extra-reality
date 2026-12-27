@@ -201,4 +201,32 @@ class TickPipelineTest {
         )
     }
 
+    // --- Round 11 Task 2: recruiting and reinforcing cost what the type table says -----------
+
+    @Test fun `recruiting and reinforcing charge infantry's cost per unit`() {
+        val s = world()
+        s.armies += Army(50, empireId = 1, hex = s.empire(1)!!.capitalHex, strength = 100)
+        val t = Tuning(incomeDivisor = 1_000_000)
+            .withUnitType(UnitTypes.INFANTRY) { it.copy(cost = 7, upkeep = 0) }
+
+        TickPipeline.tick(s, listOf(RecruitArmy(1, 100), ReinforceArmy(1, 50, 30)), t)
+
+        assertEquals(10_000 - 130 * 7, s.empire(1)!!.treasury)
+        assertEquals(listOf(130, 100), s.armies.sortedByDescending { it.id == 50 }.map { it.size })
+    }
+
+    @Test fun `an order whose cost passes Int is refused, not wrapped into a bargain`() {
+        val s = world()
+        s.armies += Army(50, empireId = 1, hex = s.empire(1)!!.capitalHex, strength = 100)
+
+        val r = TickPipeline.tick(
+            s, listOf(RecruitArmy(1, 300_000_000), ReinforceArmy(1, 50, 300_000_000)), Tuning(),
+        )
+
+        assertEquals(
+            listOf("recruit" to "cannot afford", "reinforce" to "cannot afford"),
+            r.empire(1).events.filterIsInstance<ReportEvent.OrderRejected>().map { it.orderType to it.reason },
+        )
+        assertEquals(100, s.armies.single().size)
+    }
 }

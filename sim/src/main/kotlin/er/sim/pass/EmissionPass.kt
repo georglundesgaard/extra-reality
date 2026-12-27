@@ -5,18 +5,23 @@ import er.sim.*
 object EmissionPass {
     fun run(s: WorldState, t: Tuning, r: TickReport) {
         for (army in s.armies.sortedBy { it.id }) {
-            emit(s, t, r, army.empireId, army.hex, army.size)
+            val radius = minOf(
+                Composition.radiusCap(army.counts, t),
+                t.emissionRadiusBase + Composition.reach(army.counts, t) / t.emissionStrengthDivisor,
+            )
+            emit(s, r, army.empireId, army.hex, radius, Composition.pressure(army.counts, t))
         }
         for (garrison in s.garrisons.sortedBy { it.id }) {
-            emit(s, t, r, garrison.empireId, garrison.hex, garrison.strength)
+            val radius = minOf(t.emissionRadiusMax, t.emissionRadiusBase + garrison.strength / t.emissionStrengthDivisor)
+            emit(s, r, garrison.empireId, garrison.hex, radius, garrison.strength)
         }
     }
 
-    private fun emit(s: WorldState, t: Tuning, r: TickReport, empireId: Int, p: Int, strength: Int) {
+    /** Projects control from [p] out to [radius]: [force] at the centre, falling off with distance. */
+    private fun emit(s: WorldState, r: TickReport, empireId: Int, p: Int, radius: Int, force: Int) {
         val empire = s.empire(empireId)
         if (empire == null || empire.eliminated) return
 
-        val radius = minOf(t.emissionRadiusMax, t.emissionRadiusBase + strength / t.emissionStrengthDivisor)
         val px = Hexes.x(p, s.width); val py = Hexes.y(p, s.width)
 
         val minX = maxOf(0, px - radius); val maxX = minOf(s.width - 1, px + radius)
@@ -31,7 +36,7 @@ object EmissionPass {
                 val dist = Hexes.distance(p, h, s.width)
                 if (dist > radius) continue
 
-                val pressure = (strength * (radius - dist + 1) / (radius + 1)).coerceIn(1, 255)
+                val pressure = (force * (radius - dist + 1) / (radius + 1)).coerceIn(1, 255)
 
                 val ownerId = s.owner[h]
                 val control = s.control[h].toInt() and 0xFF

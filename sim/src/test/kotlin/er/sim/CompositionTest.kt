@@ -50,4 +50,70 @@ class CompositionTest {
         val refusal = assertFailsWith<IllegalStateException> { TickPipeline.tick(s, emptyList(), Tuning()) }
         assertTrue("army 1" in refusal.message!!, refusal.message)
     }
+
+    // --- Round 11 Task 2: the type table, and what an army derives from it -------------------
+
+    private val t = Tuning()
+
+    @Test fun `the default table is the design's`() {
+        assertEquals(listOf(
+            UnitType(0, "infantry", 30, 100, 100, 100, 15, 100, 10, 2),
+            UnitType(1, "cavalry", 45, 60, 50, 300, 20, 50, 20, 4),
+            UnitType(2, "siege", 15, 20, 500, 0, 15, 20, 20, 4)), t.unitTypes)
+        assertEquals(10, t.splitMinUnits)
+    }
+
+    @Test fun `infantry derives what strength was`() {
+        val c = UnitTypes.counts(infantry = 137)
+        assertEquals(30, Composition.movePoints(c, t))
+        assertEquals(137, Composition.powerVsArmies(c, t)); assertEquals(137, Composition.powerVsGarrisons(c, t))
+        assertEquals(137, Composition.reach(c, t)); assertEquals(15, Composition.radiusCap(c, t))
+        assertEquals(137, Composition.pressure(c, t))
+        assertEquals(3, Composition.upkeep(c, t)); assertEquals(1370L, Composition.cost(c, t))
+    }
+
+    @Test fun `a mixed army moves with its slowest and sums the rest`() {
+        val c = UnitTypes.counts(infantry = 100, cavalry = 50, siege = 10)
+        assertEquals(15, Composition.movePoints(c, t))
+        assertEquals(30, Composition.movePoints(UnitTypes.counts(100, 50, 0), t))
+        assertEquals(45, Composition.movePoints(UnitTypes.counts(cavalry = 1), t))
+        assertEquals(132, Composition.powerVsArmies(c, t)); assertEquals(175, Composition.powerVsGarrisons(c, t))
+        assertEquals(250, Composition.reach(c, t)); assertEquals(16, Composition.radiusCap(c, t))
+        assertEquals(127, Composition.pressure(c, t))
+        assertEquals(5, Composition.upkeep(c, t)); assertEquals(2200L, Composition.cost(c, t))
+    }
+
+    @Test fun `the sum is divided once, not once per type`() =
+        assertEquals(2, Composition.powerVsArmies(UnitTypes.counts(cavalry = 3, siege = 2), t))
+
+    @Test fun `an army with no units left has infantry's pace and cap and nothing else`() {
+        val c = UnitTypes.counts()
+        assertEquals(30, Composition.movePoints(c, t)); assertEquals(15, Composition.radiusCap(c, t))
+        assertEquals(0, Composition.powerVsArmies(c, t)); assertEquals(0, Composition.powerVsGarrisons(c, t))
+        assertEquals(0, Composition.reach(c, t)); assertEquals(0, Composition.pressure(c, t))
+        assertEquals(0, Composition.upkeep(c, t)); assertEquals(0L, Composition.cost(c, t))
+    }
+
+    @Test fun `five million siege troops do not overflow`() {
+        val c = UnitTypes.counts(siege = 5_000_000)
+        assertEquals(25_000_000, Composition.powerVsGarrisons(c, t))
+        assertEquals(100_000_000L, Composition.cost(c, t))
+    }
+
+    @Test fun `a table whose rows are out of order is refused`() {
+        assertFailsWith<IllegalArgumentException> { Tuning(unitTypes = UnitTypes.DEFAULTS.reversed()) }
+    }
+
+    @Test fun `a table with a row missing or misnamed is refused`() {
+        assertFailsWith<IllegalArgumentException> { Tuning(unitTypes = UnitTypes.DEFAULTS.dropLast(1)) }
+        assertFailsWith<IllegalArgumentException> { t.withUnitType(UnitTypes.CAVALRY) { it.copy(name = "horse") } }
+    }
+
+    @Test fun `changing one type leaves the others and the rest of the tuning alone`() {
+        val changed = Tuning(cityIncome = 7).withUnitType(UnitTypes.CAVALRY) { it.copy(cost = 99) }
+        assertEquals(99, changed.unitTypes[UnitTypes.CAVALRY].cost)
+        assertEquals(UnitTypes.DEFAULTS[UnitTypes.INFANTRY], changed.unitTypes[UnitTypes.INFANTRY])
+        assertEquals(UnitTypes.DEFAULTS[UnitTypes.SIEGE], changed.unitTypes[UnitTypes.SIEGE])
+        assertEquals(7, changed.cityIncome)
+    }
 }

@@ -42,14 +42,14 @@ object IncomePass {
             var upkeep = 0
             for (army in s.armies) {
                 if (army.empireId == empireId) {
-                    // Ceiling division: any positive-strength force pays >= 1 upkeep whenever the
-                    // rate is positive. Plain integer division let strength < 100 forces (e.g. the
-                    // UI's 50-strength garrison) escape upkeep entirely.
-                    upkeep += (army.size * t.armyUpkeepPerStrength + 99) / 100
+                    upkeep += Composition.upkeep(army.counts, t)
                 }
             }
             for (garrison in s.garrisons) {
                 if (garrison.empireId == empireId) {
+                    // Ceiling division, as for an army: any positive-strength force pays >= 1
+                    // upkeep whenever the rate is positive. Plain integer division let strength
+                    // < 100 forces (e.g. the UI's 50-strength garrison) escape upkeep entirely.
                     upkeep += (garrison.strength * t.garrisonUpkeepPerStrength + 99) / 100
                 }
             }

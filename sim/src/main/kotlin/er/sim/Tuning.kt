@@ -11,10 +11,12 @@ data class Tuning(
      * walls for armies, not for control.
      */
     val terrainMoveCost: IntArray = intArrayOf(-1, 1, 2, 2, -1),
-    val armyMovePointsPerTick: Int = 30,
+    /** What each unit type is, by id: an army's pace, fighting, reach, pressure, cost and upkeep. */
+    val unitTypes: List<UnitType> = UnitTypes.DEFAULTS,
+    val splitMinUnits: Int = 10,             // the fewest units either half of a split may hold
     val emissionRadiusBase: Int = 8,
-    val emissionRadiusMax: Int = 15,
-    val emissionStrengthDivisor: Int = 50,   // radius = base + strength/divisor, capped
+    val emissionRadiusMax: Int = 15,         // a garrison's cap; an army's is its types' maxRadius
+    val emissionStrengthDivisor: Int = 50,   // radius = base + (an army's reach or a garrison's strength)/divisor, capped
     val frontNeighborhoodRadius: Int = 3,
     val frontNoiseAmplitude: Int = 2,
     val frontCollapseDeficitDivisor: Int = 16,  // front collapse = (enemy - friendly) / divisor, min 1
@@ -25,9 +27,7 @@ data class Tuning(
     val terrainBattleFactor: IntArray = IntArray(Terrain.COUNT) { 100 },  // % per terrain id
     val supplyFreeRadius: Int = 40,          // hexes from anchor with zero decay
     val decayPerTick: Int = 3,               // control lost per tick beyond supply
-    val armyUpkeepPerStrength: Int = 2,      // per 100 strength, per tick
-    val garrisonUpkeepPerStrength: Int = 1,
-    val armyCostPerStrength: Int = 10,
+    val garrisonUpkeepPerStrength: Int = 1,  // per 100 strength, per tick
     val garrisonCostPerStrength: Int = 8,
     val incomeDivisor: Int = 100,            // treasury gain = hexIncomeSum / divisor
     val bankruptcyShrinkDivisor: Int = 10,   // bankrupt upkeep loss = strength / divisor, min 1
@@ -82,4 +82,19 @@ data class Tuning(
      *  escape. The default is the blanket's own disc area (3r²+3r+1): an empire whose entire
      *  reachable world cannot even fit its starting blanket has already lost. */
     val minSpawnLandmassHexes: Int = 3 * spawnBlanketRadius * spawnBlanketRadius + 3 * spawnBlanketRadius + 1,
-)
+) {
+    init {
+        require(unitTypes.size == UnitTypes.COUNT) {
+            "the unit type table has ${unitTypes.size} rows, not one for each of the ${UnitTypes.COUNT} types"
+        }
+        unitTypes.forEachIndexed { id, type ->
+            require(type.id == id && type.name == UnitTypes.NAMES[id]) {
+                "row $id of the unit type table is ${type.id} ${type.name}, not $id ${UnitTypes.NAMES[id]}"
+            }
+        }
+    }
+
+    /** This tuning with one row of the unit type table changed. */
+    fun withUnitType(id: Int, change: (UnitType) -> UnitType): Tuning =
+        copy(unitTypes = unitTypes.map { if (it.id == id) change(it) else it })
+}
