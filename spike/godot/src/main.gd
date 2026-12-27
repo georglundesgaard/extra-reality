@@ -34,6 +34,7 @@ var frozen := false
 var last_error := ""
 
 var backend: BackendProcess
+var shutting_down := false
 var backend_info: Dictionary = {}
 var notify_result: Dictionary = {}
 
@@ -167,6 +168,8 @@ func _poll_backend() -> void:
 
 
 func stop_backend() -> void:
+	# From here on a failed request is the expected end of the session, not an error.
+	shutting_down = true
 	if backend != null and backend.pid > 0:
 		var pid := backend.pid
 		var gone := backend.stop(5000, 3000 if backend.main_class == "StandaloneLauncher" else 0)
@@ -185,11 +188,14 @@ func raise_notification(title: String, body: String, method: String = "") -> Dic
 
 
 func _on_failed(message: String) -> void:
+	if shutting_down:
+		return
 	last_error = message
 	printerr("SPIKE_ERROR " + message)
 	hud.text = "ERROR: " + message
 	if args.has("bench") or args.has("quit-on-error"):
 		stop_backend()
+		shutting_down = false
 		get_tree().quit(2)
 
 

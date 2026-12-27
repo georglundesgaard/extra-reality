@@ -172,6 +172,13 @@ func _handle(p: StreamPeerTCP, line: String) -> void:
 			return
 	match cmd:
 		"wait_ready":
+			# Ready means the world is on screen: every chunk loaded and three settled frames drawn.
+			var ready_deadline := Time.get_ticks_msec() + int(req.get("timeoutMs", 60000))
+			while not main.marks.has("world_ready") and main.last_error == "" and Time.get_ticks_msec() < ready_deadline:
+				await get_tree().process_frame
+			if not main.marks.has("world_ready"):
+				_fail(p, id, "world not on screen" + ((": " + main.last_error) if main.last_error != "" else ""))
+				return
 			_reply(p, id, _state())
 		"fit":
 			main.camera.fit(main.world.world_bounds())

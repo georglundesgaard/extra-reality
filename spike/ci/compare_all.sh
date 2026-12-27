@@ -40,13 +40,20 @@ PY
 } > "$OUT/summary.md"
 
 pair linux-editor-run1-vs-run2 "$ALL/results-linux-editor/frames-1" "$ALL/results-linux-editor/frames-2"
-for os in linux macos windows; do
+for os in linux macos macos-intel windows; do
     pair "$os-run1-vs-run2" "$ALL/results-$os/frames" "$ALL/results-$os/frames-2"
 done
 pair linux-editor-vs-linux-export "$ALL/results-linux-editor/frames-1" "$ALL/results-linux/frames"
 pair linux-vs-macos "$ALL/results-linux/frames" "$ALL/results-macos/frames"
+pair linux-vs-macos-intel "$ALL/results-linux/frames" "$ALL/results-macos-intel/frames"
 pair linux-vs-windows "$ALL/results-linux/frames" "$ALL/results-windows/frames"
+pair macos-vs-macos-intel "$ALL/results-macos/frames" "$ALL/results-macos-intel/frames"
 pair macos-vs-windows "$ALL/results-macos/frames" "$ALL/results-windows/frames"
+if [ -d "$HERE/frames/local-macos-metal" ]; then
+    pair local-macos-metal-vs-linux "$HERE/frames/local-macos-metal" "$ALL/results-linux/frames"
+    pair local-macos-metal-vs-macos "$HERE/frames/local-macos-metal" "$ALL/results-macos/frames"
+    pair local-macos-metal-vs-windows "$HERE/frames/local-macos-metal" "$ALL/results-windows/frames"
+fi
 
 {
     echo
@@ -54,7 +61,7 @@ pair macos-vs-windows "$ALL/results-macos/frames" "$ALL/results-windows/frames"
     echo
     echo "| Set | Variant | Driver / method | Adapter | Seconds to world on screen |"
     echo "|---|---|---|---|---|"
-    for d in results-linux-editor/frames-1 results-linux/frames results-macos/frames results-windows/frames; do
+    for d in results-linux-editor/frames-1 results-linux/frames results-macos/frames results-macos-intel/frames results-windows/frames; do
         python3 - "$ALL/$d/result.json" "$d" <<'PY'
 import json, sys
 try:

@@ -213,6 +213,11 @@ vec3 shade(vec2 p, float height) {
 	return col;
 }
 
+vec3 srgb_to_linear(vec3 c) {
+	// The same piecewise curve the engine uses, so both renderers decode alike.
+	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
+}
+
 void fragment() {
 	vec3 col;
 	if (px_per_hex < 3.5) {
@@ -225,7 +230,11 @@ void fragment() {
 	} else {
 		col = shade(v_map, v_height);
 	}
-	ALBEDO = pow(col, vec3(2.2));
+	// The colours above are authored as sRGB. Forward+ and Mobile expect ALBEDO in linear space;
+	// the Compatibility renderer expects sRGB and converts after this function has run
+	// (OUTPUT_IS_SRGB says which). Without the distinction the ground comes out far too dark in
+	// one of the two.
+	ALBEDO = OUTPUT_IS_SRGB ? col : srgb_to_linear(col);
 	ROUGHNESS = 1.0;
 	// Flat facets: the low-poly look of the kit's models, and no per-vertex normals to derive.
 	if (relief > 0.0) {

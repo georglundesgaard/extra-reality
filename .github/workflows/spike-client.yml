@@ -114,6 +114,12 @@ jobs:
             os: macos-15
             v1: "--audio-driver Dummy"
             v2: "--rendering-driver opengl3 --audio-driver Dummy"
+          # GitHub's arm64 macOS runners were short of capacity when the spike ran (a job was
+          # cancelled unacquired after 15 minutes); the Intel image runs the same universal build.
+          - name: macos-intel
+            os: macos-15-intel
+            v1: "--audio-driver Dummy"
+            v2: "--rendering-driver opengl3 --audio-driver Dummy"
           - name: windows
             os: windows-2025
             v1: "--audio-driver Dummy"
@@ -128,7 +134,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: build-${{ matrix.name }}
+          name: build-${{ startsWith(matrix.name, 'macos') && 'macos' || matrix.name }}
           path: build
 
       - name: Unpack the build and describe the machine
@@ -178,6 +184,7 @@ jobs:
           ls -la build | tee -a out/machine.txt
 
       - name: "Criteria 5 and 7: start the build, run the scripted scenario"
+        timeout-minutes: 20
         run: |
           $PY spike/scenario/run_scenario.py --out out/frames --world $WORLD --bench-seconds 8 \
             --variant "${{ matrix.v1 }}" --variant "${{ matrix.v2 }}" -- $CLIENT
@@ -188,6 +195,7 @@ jobs:
       - name: "Criterion 5: the same scenario again"
         if: always()
         continue-on-error: true
+        timeout-minutes: 15
         run: |
           $PY spike/scenario/run_scenario.py --out out/frames-2 --world $WORLD --port 28124 \
             --variant "$VARIANT" -- $CLIENT
@@ -195,6 +203,7 @@ jobs:
       - name: "Criterion 9: an OS notification from the running client"
         if: always()
         continue-on-error: true
+        timeout-minutes: 10
         run: |
           export OUT_DIR="$PWD/out/notify" WORLD="$PWD/$WORLD"
           case "$RUNNER_OS" in
@@ -212,6 +221,7 @@ jobs:
       - name: "Criterion 10: bundle the backend (server jars + a jlinked Java runtime)"
         if: always()
         continue-on-error: true
+        timeout-minutes: 15
         run: |
           ./gradlew --no-daemon -q :server:installDist
           sh spike/standalone/make_bundle.sh server/build/install/server out/bundle \
@@ -220,8 +230,10 @@ jobs:
       - name: "Criterion 10: the client starts, uses and stops the bundled backend"
         if: always()
         continue-on-error: true
+        timeout-minutes: 12
         run: |
-          bash spike/standalone/ci/start_postgres.sh 28101 "$RUNNER_TEMP/pg" 2>&1 | tee out/postgres.txt
+          bash spike/standalone/ci/start_postgres.sh 28101 "$RUNNER_TEMP/pg" > out/postgres.txt 2>&1 || true
+          cat out/postgres.txt
           $PY spike/standalone/ci/verify_standalone.py --bundle out/bundle \
             --db-url jdbc:postgresql://127.0.0.1:28101/er --out out/standalone \
             -- $CLIENT $VARIANT

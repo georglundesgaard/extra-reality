@@ -32,7 +32,13 @@ rm -rf "$DATA"
     echo "unix_socket_directories = ''"
     echo "fsync = off"
 } >> "$DATA/postgresql.conf"
-"$BIN/pg_ctl" -D "$DATA" -l "$DATA/server.log" -w start
+# No handle of ours may stay open in the server: on Windows the postmaster inherits them, and a
+# caller that pipes this script's output then waits for an end-of-file that never comes.
+"$BIN/pg_ctl" -D "$DATA" -l "$DATA/server.log" -w start </dev/null >"$DATA/pg_ctl.out" 2>&1 || {
+    cat "$DATA/pg_ctl.out" "$DATA/server.log" 2>/dev/null
+    exit 1
+}
+cat "$DATA/pg_ctl.out"
 "$BIN/createdb" -h 127.0.0.1 -p "$PORT" -U er er
 echo "$BIN" > "$DATA/.bin"
 echo "PostgreSQL is up on 127.0.0.1:$PORT (database er, user er)"

@@ -74,7 +74,8 @@ func _initialize() -> void:
 		print("%-34s %s  differ %.3f%%  >8 %.3f%%  >32 %.3f%%  mean %.3f  max %d" % [
 			name, "identical" if any == 0 else "differs  ", 100.0 * row["differingShare"],
 			100.0 * row["over8Share"], 100.0 * row["over32Share"], row["meanAbsDiff"], largest])
-	var summary := {"a": a_dir, "b": b_dir, "compared": compared, "identical": identical, "worstOver8Share": worst_over_8, "frames": frames}
+	# Directory names only: where the sets lay on the machine that compared them is nobody's business.
+	var summary := {"a": a_dir.trim_suffix("/").get_file(), "b": b_dir.trim_suffix("/").get_file(), "compared": compared, "identical": identical, "worstOver8Share": worst_over_8, "frames": frames}
 	print("SUMMARY %d compared, %d identical, worst share of pixels off by more than 8: %.3f%%" % [compared, identical, 100.0 * worst_over_8])
 	if args.size() > 2:
 		var f := FileAccess.open(args[2], FileAccess.WRITE)
