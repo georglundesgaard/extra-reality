@@ -597,8 +597,9 @@ will miss what a frame shows.
 Carried into later phases whatever is decided: a bind-address setting and
 a stop-with-the-parent behaviour in the server (Phase 2 or 7b), a store
 for standalone play (D31), native notification code for macOS (Phase 2c
-or 4), work at band crossings spread over frames, and crowd animation
-that is cheap on the Compatibility renderer (Phase 5).
+or 4), work at band crossings spread over frames, and a cheaper path
+for crowd animation if many armies in one view prove to need it
+(Phase 5; with Forward+ for players the Compatibility cost stays in CI).
 
 ## 9. Evidence
 
