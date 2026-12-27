@@ -80,13 +80,19 @@ and [`CLAUDE.md`](CLAUDE.md).
 |---|---|
 | `sim/` | Pure Kotlin world simulation — deterministic tick pipeline over flat arrays |
 | `server/` | Ktor API/WS server + Postgres persistence, bearer-gated `/admin` surface, CLI (`genworld`, `create-account`) |
-| `client/` | Vite + PixiJS map client (TypeScript, WebGL) |
+| `client/` | Vite + PixiJS map client (TypeScript, WebGL). **Frozen:** the legacy web client, kept as the behavioural reference until the rewrite's client replaces it |
 | `deploy/` | Dockerfile + compose stack, production promotion and watchdog runbooks — see [`deploy/README.md`](deploy/README.md) |
 | `.railway/` | Railway infrastructure as code for the `dev` and `production` environments |
 | `.github/workflows/` | CI (sim and server tests, the web client's gate) and the production watchdog (health + tick-freshness probe; manual only while nothing is hosted) |
 | `tools/` | Agent-orchestration dashboard (dev only) and the watchdog probe script |
 | `docs/superpowers/` | Design specs, implementation plans, and the agent workflow docs |
 | `.claude/` | The `agent-loop` skill and the `review-deep` multi-agent PR review workflow |
+
+The rewrite changes this layout: `server/` becomes `backend/`, and
+`protocol/`, `game/`, `admin/` and `site/` are added. None of them
+exists yet — see
+[Repository layout](docs/superpowers/plans/2026-12-26-isometric-rewrite.md#repository-layout)
+in the master plan.
 
 ## Running it
 
@@ -137,11 +143,19 @@ This repository starts from a snapshot of a privately developed project.
 Issue and PR numbers up to #1084 in code comments and documents refer to
 that private tracker — see [`docs/HISTORY.md`](docs/HISTORY.md).
 
+## Contributing and security
+
+The repository is open to read; it does not take contributions in the
+usual way. [`CONTRIBUTING.md`](CONTRIBUTING.md) says what happens to an
+issue or a pull request from outside, and [`SECURITY.md`](SECURITY.md)
+how to report a vulnerability privately.
+
 ## License
 
-Code is released under the [MIT License](LICENSE). Third-party assets keep
-their own licenses: the icons are from game-icons.net under CC BY 3.0, as
-listed per file in [`client/CREDITS.md`](client/CREDITS.md).
+Code is released under the [MIT License](LICENSE). Third-party files keep
+their own licenses — see [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md):
+the icons are from game-icons.net under CC BY 3.0, as listed per file in
+[`client/CREDITS.md`](client/CREDITS.md).
 
 A rewrite into a desktop client, a backend for game clients, a web admin
 GUI and a homepage is planned — see the

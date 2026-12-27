@@ -1,6 +1,7 @@
 {
   "name": "xr-railway-iac",
   "private": true,
+  "license": "MIT",
   "devDependencies": {
     "railway": "^3.11.0"
   }

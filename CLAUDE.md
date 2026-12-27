@@ -13,13 +13,16 @@ publish history that was deliberately left out.
 
 - `sim/` — pure world simulation (tick pipeline, terrain, orders)
 - `server/` — Ktor API/WS + persistence (Testcontainers for tests)
-- `client/` — Vite + PixiJS map client, Vitest (+jsdom) tests
-- `deploy/` — Dockerfile + compose; Railway auto-deploys `main` and PR previews
+- `client/` — **frozen** legacy web client (Vite + PixiJS, Vitest + jsdom tests): the
+  behavioural reference until the rewrite's client replaces it. Change it only
+  where an approved design or plan names the change
+- `deploy/` — Dockerfile + compose; nothing is hosted while the rewrite is planned
+  (Railway is switched off)
 - `docs/superpowers/` — specs, implementation plans, and the agent workflow docs
 
 ## Commands
 
-- Client gate (run after every change): `cd client && npx vitest run && npx tsc --noEmit && npx vite build`
+- Client gate (when `client/` is touched; CI runs it on every PR regardless): `cd client && npx vitest run && npx tsc --noEmit && npx vite build`
 - Server/sim tests: `./gradlew :server:test :sim:test` (Docker required; Colima needs `TESTCONTAINERS_RYUK_DISABLED=true`, already set in the build)
 - Local dev stack recipe: `deploy/README.md` → "Dev loop"
 - CI (`.github/workflows/ci.yml`) runs both gates on every PR and on `main`. Both jobs are required on `main`: nothing merges, and nothing can be pushed there directly, without them — documents go through a PR too
