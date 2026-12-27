@@ -490,6 +490,43 @@ class BattlePassTest {
         assertTrue(eventsOf(r, 1).isEmpty())
     }
 
+    // --- unit types: the blow by the kind of target, losses across the types -------------------
+
+    /**
+     * Realm 1's army 1 of [mine] at (5, 5) against realm 2, all within contact: an army per entry
+     * of [armies], ids from 11, and a garrison, id 21, when [garrison] is not zero. Nothing is
+     * owned, so everyone fights and no home-ground factor applies.
+     */
+    private fun clash(mine: IntArray, armies: List<IntArray> = emptyList(), garrison: Int = 0): WorldState {
+        val s = world()
+        s.armies += Army(1, 1, Hexes.id(5, 5, s.width), mine.copyOf())
+        val spots = listOf(Hexes.id(6, 5, s.width), Hexes.id(4, 5, s.width))
+        armies.forEachIndexed { i, counts -> s.armies += Army(11 + i, 2, spots[i], counts.copyOf()) }
+        if (garrison > 0) s.garrisons += Garrison(21, 2, Hexes.id(5, 6, s.width), garrison)
+        return s
+    }
+
+    private fun countsOf(s: WorldState, armyId: Int): List<Int> =
+        s.armies.first { it.id == armyId }.counts.toList()
+
+    private fun garrisonOf(s: WorldState): Int = s.garrisons.single().strength
+
+    @Test fun `infantry hits a garrison as it always did`() {
+        val s = clash(UnitTypes.counts(infantry = 100), garrison = 200)
+        BattlePass.run(s, Tuning(), TickReport(s.tick))
+        assertEquals(190, garrisonOf(s))
+        assertEquals(listOf(70, 0, 0), countsOf(s, 1), "a garrison of 200 at 150% is 300")
+    }
+
+    @Test fun `infantry facing armies and a garrison at once keeps exact shares`() {
+        // Its blow is the same against both kinds, so the unit left over by the floors still lands.
+        val hundred = UnitTypes.counts(infantry = 100)
+        val s = clash(hundred, armies = listOf(hundred, hundred), garrison = 100)
+        BattlePass.run(s, flatTuning(attritionDivisor = 1), TickReport(s.tick))
+        assertEquals(listOf(66, 67), listOf(strengthOf(s, 11), strengthOf(s, 12)))
+        assertEquals(67, garrisonOf(s))
+    }
+
     // --- combatants ------------------------------------------------------------------------
 
     @Test fun `combatants lists armies then garrisons, each by ascending id, alive only`() {
