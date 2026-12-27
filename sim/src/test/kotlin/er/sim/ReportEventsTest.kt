@@ -47,7 +47,7 @@ class ReportEventsTest {
         val r = TickReport(0)
 
         // one point of budget buys exactly one plains step, so the army advances once
-        MovementPass.run(s, Tuning(armyMovePointsPerTick = 1), r)
+        MovementPass.run(s, Tuning().withUnitType(UnitTypes.INFANTRY) { it.copy(movePoints = 1) }, r)
         val moved = eventsOf<ReportEvent.ArmyMoved>(r, 1)
 
         assertEquals(to, army.hex, "the world must actually have moved")
@@ -71,7 +71,7 @@ class ReportEventsTest {
         val r = TickReport(0)
 
         // two points of budget buy exactly the two plains steps
-        MovementPass.run(s, Tuning(armyMovePointsPerTick = 2), r)
+        MovementPass.run(s, Tuning().withUnitType(UnitTypes.INFANTRY) { it.copy(movePoints = 2) }, r)
         val moved = eventsOf<ReportEvent.ArmyMoved>(r, 1)
 
         assertEquals(from, army.hex, "the army walked out and back")

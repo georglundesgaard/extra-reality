@@ -36,7 +36,7 @@ class IncomePassTest {
         val s = world(); val r = TickReport(1)
         s.empire(1)!!.treasury = 0
         s.armies += Army(1, 1, hex = 0, strength = 200)
-        IncomePass.run(s, Tuning(incomeDivisor = 1000, armyUpkeepPerStrength = 100), r)
+        IncomePass.run(s, Tuning(incomeDivisor = 1000).withUnitType(UnitTypes.INFANTRY) { it.copy(upkeep = 100) }, r)
         // income 0 (50*3/1000=0), upkeep 200 -> bankrupt
         assertEquals(0, s.empire(1)!!.treasury)
         assertEquals(180, s.armies.single().size) // -10%
@@ -50,7 +50,8 @@ class IncomePassTest {
         s.garrisons += Garrison(2, 1, hex = 1, strength = 100)
         IncomePass.run(
             s,
-            Tuning(incomeDivisor = 1000, armyUpkeepPerStrength = 100, bankruptcyShrinkDivisor = 2),
+            Tuning(incomeDivisor = 1000, bankruptcyShrinkDivisor = 2)
+                .withUnitType(UnitTypes.INFANTRY) { it.copy(upkeep = 100) },
             r,
         )
         // bankrupt at divisor 2 -> each force loses half, not a tenth
@@ -204,5 +205,16 @@ class IncomePassTest {
         assertEquals(217, claimed.size)
         assertEquals(217, r.empire(1).hexesGained)
         assertTrue(claimed.all { Hexes.distance(army.hex, it, s.width) <= 8 && s.control[it].toInt() == 1 })
+    }
+
+    @Test fun `upkeep follows the types, rounded up once per army`() {
+        fun upkeep(counts: IntArray): Int {
+            val s = world(); val r = TickReport(1)
+            s.armies += Army(1, 1, hex = 0, counts = counts)
+            IncomePass.run(s, Tuning(), r)
+            return r.empire(1).upkeep
+        }
+        assertEquals(4, upkeep(UnitTypes.counts(cavalry = 100)))
+        assertEquals(2, upkeep(UnitTypes.counts(infantry = 30, cavalry = 30)))
     }
 }

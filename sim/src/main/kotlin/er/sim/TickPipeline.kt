@@ -117,7 +117,8 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "strength must be positive")
             return
         }
-        val cost = order.strength * t.armyCostPerStrength
+        val counts = UnitTypes.counts(infantry = order.strength)
+        val cost = Composition.cost(counts, t)
         if (empire.treasury < cost) {
             r.empire(order.empireId).notes.add("recruit: cannot afford")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "cannot afford")
@@ -128,8 +129,8 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("recruit", "capital not owned")
             return
         }
-        empire.treasury -= cost
-        val army = Army(s.nextEntityId++, empire.id, empire.capitalHex, order.strength)
+        empire.treasury -= cost.toInt()
+        val army = Army(s.nextEntityId++, empire.id, empire.capitalHex, counts)
         s.armies += army
         r.empire(empire.id).events += ReportEvent.OrderApplied(
             "recruit", strength = order.strength, hex = empire.capitalHex, forceId = army.id
@@ -159,14 +160,15 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "amount must be positive")
             return
         }
-        val cost = order.amount * t.armyCostPerStrength
+        val counts = UnitTypes.counts(infantry = order.amount)
+        val cost = Composition.cost(counts, t)
         if (empire.treasury < cost) {
             r.empire(order.empireId).notes.add("reinforce: cannot afford")
             r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "cannot afford")
             return
         }
-        empire.treasury -= cost
-        army.add(UnitTypes.counts(infantry = order.amount))
+        empire.treasury -= cost.toInt()
+        army.add(counts)
         r.empire(empire.id).events += ReportEvent.OrderApplied(
             "reinforce", strength = order.amount, hex = army.hex, forceId = army.id
         )

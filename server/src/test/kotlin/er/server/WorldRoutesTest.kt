@@ -8,6 +8,7 @@ import er.sim.Garrison
 import er.sim.Hexes
 import er.sim.Terrain
 import er.sim.TickReport
+import er.sim.UnitTypes
 import er.sim.WorldState
 import io.ktor.client.plugins.cookies.*
 import io.ktor.client.request.*
@@ -286,7 +287,7 @@ class WorldRoutesTest {
         // The per-tick movement budget, so the client can replay MovementPass's walk and place
         // per-tick notches and ETAs on routes rather than guessing at them.
         assertEquals(
-            deps.cfg.tuning.armyMovePointsPerTick,
+            deps.cfg.tuning.unitTypes[UnitTypes.INFANTRY].movePoints,
             json.getValue("armyMovePointsPerTick").jsonPrimitive.int,
         )
         // The supply rule SupplyDecayPass enforces, so the Legend can teach why a garrison is
@@ -331,7 +332,7 @@ class WorldRoutesTest {
         // charges against — asserted against `deps.cfg.tuning` rather than against 10 and 8, so
         // retuning the game moves both sides together instead of reddening this test.
         assertEquals(
-            deps.cfg.tuning.armyCostPerStrength,
+            deps.cfg.tuning.unitTypes[UnitTypes.INFANTRY].cost,
             json.getValue("armyCostPerStrength").jsonPrimitive.int,
         )
         assertEquals(
@@ -344,7 +345,7 @@ class WorldRoutesTest {
         // subtracting upkeep across ticks — the same shape as the #186 problem, one level down.
         // Asserted against Tuning for the same reason: a retuning moves both sides together.
         assertEquals(
-            deps.cfg.tuning.armyUpkeepPerStrength,
+            deps.cfg.tuning.unitTypes[UnitTypes.INFANTRY].upkeep,
             json.getValue("armyUpkeepPerStrength").jsonPrimitive.int,
         )
         assertEquals(

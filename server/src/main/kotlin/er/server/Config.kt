@@ -3,6 +3,8 @@ package er.server
 import com.typesafe.config.Config
 import com.typesafe.config.ConfigFactory
 import er.sim.Tuning
+import er.sim.UnitType
+import er.sim.UnitTypes
 
 /**
  * What this process was built from (issue #636). Every field can be empty: Railway injects
@@ -92,6 +94,10 @@ fun loadConfig(config: Config = ConfigFactory.load()): AppConfig {
  * Builds a [Tuning] from `er.tuning.*` HOCON overrides, falling back to the
  * [Tuning] default for any field whose key is absent. Mechanical: one line
  * per field, same pattern throughout.
+ *
+ * The unit type table is read from `er.tuning.unitTypes.<name>.<field>`. Four keys are older than
+ * the table and still set infantry's row, so a deployment that overrides one keeps the world it
+ * has; the table's own key wins where both are given.
  */
 private fun loadTuning(config: Config): Tuning {
     val d = Tuning()
@@ -102,10 +108,34 @@ private fun loadTuning(config: Config): Tuning {
     fun intArray(name: String, default: IntArray): IntArray =
         if (config.hasPath(path(name))) config.getIntList(path(name)).map { it.toInt() }.toIntArray() else default
 
+    fun unitType(type: UnitType): UnitType {
+        fun field(name: String, default: Int) = int("unitTypes.${type.name}.$name", default)
+        return type.copy(
+            movePoints = field("movePoints", type.movePoints),
+            battleVsArmies = field("battleVsArmies", type.battleVsArmies),
+            battleVsGarrisons = field("battleVsGarrisons", type.battleVsGarrisons),
+            reach = field("reach", type.reach),
+            maxRadius = field("maxRadius", type.maxRadius),
+            pressure = field("pressure", type.pressure),
+            cost = field("cost", type.cost),
+            upkeep = field("upkeep", type.upkeep),
+        )
+    }
+
+    val beforeUnitTypeKeys = d.withUnitType(UnitTypes.INFANTRY) {
+        it.copy(
+            movePoints = int("armyMovePointsPerTick", it.movePoints),
+            maxRadius = int("emissionRadiusMax", it.maxRadius),
+            cost = int("armyCostPerStrength", it.cost),
+            upkeep = int("armyUpkeepPerStrength", it.upkeep),
+        )
+    }
+
     return Tuning(
         terrainIncome = intArray("terrainIncome", d.terrainIncome),
         terrainMoveCost = intArray("terrainMoveCost", d.terrainMoveCost),
-        armyMovePointsPerTick = int("armyMovePointsPerTick", d.armyMovePointsPerTick),
+        unitTypes = beforeUnitTypeKeys.unitTypes.map(::unitType),
+        splitMinUnits = int("splitMinUnits", d.splitMinUnits),
         emissionRadiusBase = int("emissionRadiusBase", d.emissionRadiusBase),
         emissionRadiusMax = int("emissionRadiusMax", d.emissionRadiusMax),
         emissionStrengthDivisor = int("emissionStrengthDivisor", d.emissionStrengthDivisor),
@@ -113,9 +143,7 @@ private fun loadTuning(config: Config): Tuning {
         frontNoiseAmplitude = int("frontNoiseAmplitude", d.frontNoiseAmplitude),
         supplyFreeRadius = int("supplyFreeRadius", d.supplyFreeRadius),
         decayPerTick = int("decayPerTick", d.decayPerTick),
-        armyUpkeepPerStrength = int("armyUpkeepPerStrength", d.armyUpkeepPerStrength),
         garrisonUpkeepPerStrength = int("garrisonUpkeepPerStrength", d.garrisonUpkeepPerStrength),
-        armyCostPerStrength = int("armyCostPerStrength", d.armyCostPerStrength),
         garrisonCostPerStrength = int("garrisonCostPerStrength", d.garrisonCostPerStrength),
         incomeDivisor = int("incomeDivisor", d.incomeDivisor),
         starterTreasury = int("starterTreasury", d.starterTreasury),

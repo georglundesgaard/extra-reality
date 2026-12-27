@@ -1,6 +1,7 @@
 package er.server
 
 import er.sim.ChunkCodec
+import er.sim.UnitTypes
 import er.sim.WorldState
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
@@ -123,12 +124,12 @@ data class WorldMetaDto(
      */
     val terrainMoveCost: List<Int>,
     /**
-     * [er.sim.Tuning.armyMovePointsPerTick] — lets the client replay MovementPass's budget walk
+     * Infantry's [er.sim.UnitType.movePoints] — lets the client replay MovementPass's budget walk
      * to place per-tick notches and ETAs on routes.
      */
     val armyMovePointsPerTick: Int,
     /**
-     * [er.sim.Tuning.armyCostPerStrength] and [er.sim.Tuning.garrisonCostPerStrength] — the same
+     * Infantry's [er.sim.UnitType.cost] and [er.sim.Tuning.garrisonCostPerStrength] — the same
      * rates `OrderRoutes.orderCost` charges when it validates a submission, exposed so the client
      * can price an action and sum a queue BEFORE the player confirms. Without them the client has
      * no way to name a price short of hardcoding a copy of the tuning, which would then drift
@@ -194,7 +195,7 @@ data class WorldMetaDto(
     val cityIncome: Int = 0,
     val incomeDivisor: Int = 1,
     /**
-     * [er.sim.Tuning.armyUpkeepPerStrength] and [er.sim.Tuning.garrisonUpkeepPerStrength] — what
+     * Infantry's [er.sim.UnitType.upkeep] and [er.sim.Tuning.garrisonUpkeepPerStrength] — what
      * every 100 strength costs its owner EVERY tick, charged by [er.sim.pass.IncomePass] as a
      * ceiling per force.
      *
@@ -296,6 +297,8 @@ fun Route.worldRoutes(deps: ServerDeps) {
             )
         }
 
+        // The army rates on the wire date from before unit types, when every army was infantry.
+        val infantry = deps.cfg.tuning.unitTypes[UnitTypes.INFANTRY]
         call.respond(
             WorldMetaDto(
                 width = s.width,
@@ -308,12 +311,12 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 vapidPublicKey = deps.cfg.vapidPublicKey.ifEmpty { null },
                 tickMinutes = deps.cfg.tickMinutes,
                 terrainMoveCost = deps.cfg.tuning.terrainMoveCost.toList(),
-                armyMovePointsPerTick = deps.cfg.tuning.armyMovePointsPerTick,
+                armyMovePointsPerTick = infantry.movePoints,
                 supplyFreeRadius = deps.cfg.tuning.supplyFreeRadius,
                 decayPerTick = deps.cfg.tuning.decayPerTick,
                 homeGroundFactor = deps.cfg.tuning.homeGroundFactor,
                 attritionDivisor = deps.cfg.tuning.attritionDivisor,
-                armyCostPerStrength = deps.cfg.tuning.armyCostPerStrength,
+                armyCostPerStrength = infantry.cost,
                 garrisonCostPerStrength = deps.cfg.tuning.garrisonCostPerStrength,
                 empires = empires,
                 me = me,
@@ -323,7 +326,7 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 cities = cities,
                 cityIncome = deps.cfg.tuning.cityIncome,
                 incomeDivisor = deps.cfg.tuning.incomeDivisor,
-                armyUpkeepPerStrength = deps.cfg.tuning.armyUpkeepPerStrength,
+                armyUpkeepPerStrength = infantry.upkeep,
                 garrisonUpkeepPerStrength = deps.cfg.tuning.garrisonUpkeepPerStrength,
             )
         )

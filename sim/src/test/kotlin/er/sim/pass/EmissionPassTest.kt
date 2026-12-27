@@ -14,6 +14,7 @@ class EmissionPassTest {
         return s
     }
     private val t = Tuning(emissionRadiusBase = 3, emissionRadiusMax = 5, emissionStrengthDivisor = 100)
+        .withUnitType(UnitTypes.INFANTRY) { it.copy(maxRadius = 5) }
 
     @Test fun `army claims neutral land around it`() {
         val s = world(); val c = Hexes.id(10, 10, 20)
@@ -117,5 +118,22 @@ class EmissionPassTest {
     @Test fun `infantry and garrisons stop at radius 15`() {
         assertEquals(721, claimed { it.armies += Army(1, 1, mid, 400) }.first)
         assertEquals(721, claimed { it.garrisons += Garrison(1, 1, mid, 400) }.first)
+    }
+
+    private fun claimedBy(counts: IntArray) = claimed { it.armies += Army(1, 1, mid, counts) }
+
+    @Test fun `cavalry claims wider than infantry, at half the pressure`() {
+        assertEquals(631 to 50, claimedBy(UnitTypes.counts(cavalry = 100)))
+        assertEquals(1261, claimedBy(UnitTypes.counts(cavalry = 200)).first)
+        assertEquals(817, claimedBy(UnitTypes.counts(infantry = 100, cavalry = 100)).first)
+    }
+
+    @Test fun `the radius cap is the types' caps weighted by count`() {
+        assertEquals(1261, claimedBy(UnitTypes.counts(cavalry = 300)).first)                 // 26 without the cap
+        assertEquals(817, claimedBy(UnitTypes.counts(infantry = 300, cavalry = 100)).first)  // cap 16; 20 without
+    }
+
+    @Test fun `siege troops reach no further than the base radius, at a fifth of the pressure`() {
+        assertEquals(217 to 20, claimedBy(UnitTypes.counts(siege = 100)))
     }
 }
