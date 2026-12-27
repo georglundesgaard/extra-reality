@@ -1,0 +1,21 @@
+{
+ "os": "Linux",
+ "results": [
+  {
+   "exit_code": 0,
+   "method": "notify-send",
+   "ok": true,
+   "output": "",
+   "asked": "notify-send",
+   "title": "Extra Reality spike: notification test (notify-send)"
+  },
+  {
+   "exit_code": 0,
+   "method": "gdbus",
+   "ok": true,
+   "output": "(uint32 3,)",
+   "asked": "gdbus",
+   "title": "Extra Reality spike: notification test (gdbus)"
+  }
+ ]
+}

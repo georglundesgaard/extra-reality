@@ -1,0 +1,15 @@
+{
+ "tried": [
+  {
+   "variant": "--rendering-driver opengl3 --audio-driver Dummy",
+   "ready": false,
+   "error": "wait_settled: not settled before the timeout",
+   "secondsUntilError": 290.2,
+   "framesBeforeError": 0,
+   "exitCode": -9
+  }
+ ],
+ "failed": [
+  "the client never became ready"
+ ]
+}

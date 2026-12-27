@@ -80,7 +80,7 @@ def one_run(args, client, n, hard_kill):
     proc = subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT)
     try:
         with Bridge(args.port + n, connect_timeout=120) as b:
-            state = b.call("wait_ready", timeoutMs=180000, check=False)
+            state = b.call("wait_ready", timeoutMs=300000, check=False)
             out["wallSecondsToWorld"] = round(time.monotonic() - started, 2)
             out["ready"] = bool(state.get("ready"))
             out["error"] = state.get("error")

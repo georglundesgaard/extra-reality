@@ -1,0 +1,8 @@
+openjdk version "21.0.13.1" 2026-11-17 LTS
+OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+OpenJDK 64-Bit Server VM Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS, mixed mode)
+bundle: out/bundle
+    45636 KiB  out/bundle/runtime
+    34452 KiB  out/bundle/server/lib
+       24 KiB  out/bundle
+    56428 KiB  <workspace>/out/backend-bundle-linux.zip

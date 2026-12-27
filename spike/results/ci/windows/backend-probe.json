@@ -1,0 +1,39 @@
+{
+ "eightAtOnce": {
+  "chunks": 12,
+  "slowestMs": 16,
+  "totalMs": 47
+ },
+ "healthzAfterMs": 4969,
+ "loginMs": 375,
+ "metaMs": 46,
+ "port": 28160,
+ "sequential": {
+  "bytes": 196800,
+  "chunks": 12,
+  "slowestMs": 32,
+  "totalMs": 172
+ },
+ "serverLogTail": [
+  "2026-12-27 16:57:40.685 INFO  org.flywaydb.core.FlywayExecutor - Database: jdbc:postgresql://127.0.0.1:28101/er (PostgreSQL 17.12)",
+  "2026-12-27 16:57:40.780 INFO  o.f.c.i.s.JdbcTableSchemaHistory - Schema history table \"public\".\"flyway_schema_history\" does not exist yet",
+  "2026-12-27 16:57:40.784 INFO  o.f.core.internal.command.DbValidate - Successfully validated 6 migrations (execution time 00:00.026s)",
+  "2026-12-27 16:57:40.798 INFO  o.f.c.i.s.JdbcTableSchemaHistory - Creating Schema History table \"public\".\"flyway_schema_history\" ...",
+  "2026-12-27 16:57:40.862 INFO  o.f.core.internal.command.DbMigrate - Current version of schema \"public\": << Empty Schema >>",
+  "2026-12-27 16:57:40.878 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"1 - init\"",
+  "2026-12-27 16:57:40.930 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"2 - order revision\"",
+  "2026-12-27 16:57:40.944 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"3 - accounts disabled\"",
+  "2026-12-27 16:57:40.955 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"4 - push subscriptions\"",
+  "2026-12-27 16:57:40.978 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"5 - world gen\"",
+  "2026-12-27 16:57:40.997 INFO  o.f.core.internal.command.DbMigrate - Migrating schema \"public\" to version \"6 - accounts last login\"",
+  "2026-12-27 16:57:41.015 INFO  o.f.core.internal.command.DbMigrate - Successfully applied 6 migrations to schema \"public\", now at version v6 (execution time 00:00.051s)",
+  "seed: spawn \ufffd empire #1 'Georg' for 'georg'.",
+  "seed: spawn \ufffd empire #2 'Opponent' for 'opponent'.",
+  "seed: world saved as tick 1.",
+  "2026-12-27 16:57:42.863 INFO  io.ktor.server.Application - Autoreload is disabled because the development mode is off.",
+  "2026-12-27 16:57:43.185 INFO  io.ktor.server.Application - Application started in 0.563 seconds.",
+  "2026-12-27 16:57:43.674 INFO  io.ktor.server.Application - Responding at http://127.0.0.1:28160",
+  "standalone: the client is gone, stopping"
+ ],
+ "stoppedByClosingStdinAfterMs": 1110
+}

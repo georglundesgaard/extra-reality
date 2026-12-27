@@ -1,0 +1,27 @@
+{
+ "a": "frames",
+ "b": "frames",
+ "compared": 1,
+ "frames": [
+  {
+   "comparable": true,
+   "differingShare": 0.971202256944444,
+   "file": "01-L0-continent.png",
+   "identical": false,
+   "maxDiff": 116,
+   "meanAbsDiff": 2.46380529835391,
+   "over32Share": 0.00184413580246914,
+   "over8Share": 0.0154605516975309,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  }
+ ],
+ "identical": 0,
+ "worstOver8Share": 0.0154605516975309
+}

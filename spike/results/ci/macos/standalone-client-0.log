@@ -1,0 +1,21 @@
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+Metal 3.2 - Forward+ - Using Device #0: Apple - Apple Paravirtual device (Apple5)
+
+SPIKE_BRIDGE port=28130
+SPIKE_BACKEND {"launcher":"StandaloneLauncher","pid":4557,"port":28150,"startedMs":2946}
+SPIKE_NET t=9228 login took=754ms result=0 status=200 bytes=28
+SPIKE_NET t=9290 meta took=61ms result=0 status=200 bytes=1025
+SPIKE_NET t=9652 chunk 2,1 took=100ms result=0 status=200 bytes=16400
+SPIKE_NET t=9655 chunk 1,1 took=103ms result=0 status=200 bytes=16400
+SPIKE_NET t=9661 chunk 3,1 took=109ms result=0 status=200 bytes=16400
+SPIKE_NET t=9663 chunk 2,2 took=111ms result=0 status=200 bytes=16400
+SPIKE_NET t=9670 chunk 1,0 took=118ms result=0 status=200 bytes=16400
+SPIKE_NET t=9670 chunk 0,1 took=118ms result=0 status=200 bytes=16400
+SPIKE_NET t=9670 chunk 2,0 took=118ms result=0 status=200 bytes=16400
+SPIKE_NET t=9671 chunk 1,2 took=119ms result=0 status=200 bytes=16400
+SPIKE_NET t=9671 chunk 3,0 took=16ms result=0 status=200 bytes=16400
+SPIKE_NET t=9671 chunk 0,0 took=18ms result=0 status=200 bytes=16400
+SPIKE_NET t=9671 chunk 0,2 took=9ms result=0 status=200 bytes=16400
+SPIKE_NET t=9672 chunk 3,2 took=9ms result=0 status=200 bytes=16400
+SPIKE_READY {"all_chunks":9672,"backend_ready":8474,"backend_spawned":5532,"first_chunk":9653,"first_frame":5576,"main_ready":5508,"meta":9290,"scene_built":9552,"world_ready":11863}
+SPIKE_BACKEND_STOPPED {"gone":true,"graceful":true,"pid":4557}

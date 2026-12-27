@@ -1,0 +1,8 @@
+4
+               total        used        free      shared  buff/cache   available
+Mem:           15982         979       14004          46        1335       15003
+Swap:           3071           0        3071
+total 76976
+drwxr-xr-x  2 runner runner     4096 Dec 27 16:45 .
+drwxr-xr-x 16 runner runner     4096 Dec 27 16:45 ..
+-rwxr-xr-x  1 runner runner 78813392 Dec 27 16:45 xr-spike.x86_64

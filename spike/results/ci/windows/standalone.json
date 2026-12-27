@@ -1,0 +1,30 @@
+{
+ "checks": {
+  "client killed: backend left by itself": false,
+  "first boot: healthz 200 on loopback": false,
+  "first boot: world on screen": false,
+  "quit: backend gone": false,
+  "restart: world on screen": false
+ },
+ "clientArgs": [],
+ "failed": [
+  "first boot: world on screen",
+  "first boot: healthz 200 on loopback",
+  "quit: backend gone",
+  "restart: world on screen",
+  "client killed: backend left by itself"
+ ],
+ "runs": [
+  {
+   "exception": "bridge closed the connection",
+   "hardKill": false,
+   "run": 0
+  },
+  {
+   "exception": "bridge closed the connection",
+   "hardKill": true,
+   "run": 1
+  }
+ ],
+ "variant": ""
+}

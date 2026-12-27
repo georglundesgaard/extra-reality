@@ -1,0 +1,21 @@
+{
+ "os": "Windows",
+ "results": [
+  {
+   "exit_code": 0,
+   "method": "displayserver_toast",
+   "ok": true,
+   "output": "notification id 0",
+   "asked": "displayserver_toast",
+   "title": "Extra Reality spike: notification test (displayserver_toast)"
+  },
+  {
+   "exit_code": 0,
+   "method": "powershell_toast",
+   "ok": true,
+   "output": "setting=\r\nhistory=1",
+   "asked": "powershell_toast",
+   "title": "Extra Reality spike: notification test (powershell_toast)"
+  }
+ ]
+}

@@ -1,0 +1,23 @@
+WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+     at: set_use_vsync (platform/linuxbsd/x11/gl_manager_x11.cpp:372)
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 4.5 (Core Profile) Mesa 25.2.8-0ubuntu0.24.04.5 - Compatibility - Using Device: Mesa - llvmpipe (LLVM 20.1.2, 256 bits)
+
+SPIKE_BRIDGE port=28130
+SPIKE_BACKEND {"launcher":"StandaloneLauncher","pid":3936,"port":28150,"startedMs":2708}
+SPIKE_NET t=3633 login took=540ms result=0 status=200 bytes=28
+SPIKE_NET t=3683 meta took=50ms result=0 status=200 bytes=1025
+SPIKE_NET t=4271 chunk 0,1 took=504ms result=0 status=200 bytes=16400
+SPIKE_NET t=4272 chunk 2,1 took=505ms result=0 status=200 bytes=16400
+SPIKE_NET t=4272 chunk 2,0 took=505ms result=0 status=200 bytes=16400
+SPIKE_NET t=4272 chunk 3,1 took=505ms result=0 status=200 bytes=16400
+SPIKE_NET t=4272 chunk 1,1 took=505ms result=0 status=200 bytes=16400
+SPIKE_NET t=4274 chunk 1,2 took=507ms result=0 status=200 bytes=16400
+SPIKE_NET t=4274 chunk 2,2 took=507ms result=0 status=200 bytes=16400
+SPIKE_NET t=4274 chunk 1,0 took=507ms result=0 status=200 bytes=16400
+SPIKE_NET t=4283 chunk 0,2 took=11ms result=0 status=200 bytes=16400
+SPIKE_NET t=4610 chunk 3,0 took=338ms result=0 status=200 bytes=16400
+SPIKE_NET t=4610 chunk 3,2 took=338ms result=0 status=200 bytes=16400
+SPIKE_NET t=4610 chunk 0,0 took=338ms result=0 status=200 bytes=16400
+SPIKE_READY {"all_chunks":4610,"backend_ready":3093,"backend_spawned":389,"first_chunk":4271,"first_frame":468,"main_ready":383,"meta":3683,"scene_built":3767,"world_ready":5226}
+SPIKE_BACKEND_STOPPED {"gone":true,"graceful":true,"pid":3936}

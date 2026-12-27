@@ -1,0 +1,29 @@
+ProductName:		macOS
+ProductVersion:		15.8.3
+BuildVersion:		24H241
+Apple M1 (Virtual)
+3
+7516192768
+--- codesign
+Executable=<workspace>/build/Extra Reality client spike.app/Contents/MacOS/Extra Reality client spike
+Identifier=org.extrareality.spike
+Format=app bundle with Mach-O universal (x86_64 arm64)
+CodeDirectory v=20500 size=545911 flags=0x10002(adhoc,runtime) hashes=17049+7 location=embedded
+Signature=adhoc
+Info.plist entries=26
+TeamIdentifier=not set
+Runtime Version=11.3.0
+Sealed Resources version=2 rules=13 files=3
+Internal requirements count=0 size=12
+--- codesign verify
+build/Extra Reality client spike.app: valid on disk
+build/Extra Reality client spike.app: satisfies its Designated Requirement
+--- spctl
+build/Extra Reality client spike.app: rejected
+--- xattr
+total 120624
+drwxr-xr-x   5 runner  staff       160 Dec 27 16:55 .
+drwxr-xr-x  31 runner  staff       992 Dec 27 16:55 ..
+-rwxr-xr-x   1 runner  staff       148 Dec 27 16:55 client.sh
+drwxr-xr-x   3 runner  staff        96 Dec 27 16:55 Extra Reality client spike.app
+-rw-r--r--   1 runner  staff  61551567 Dec 27 16:55 xr-spike-macos.zip

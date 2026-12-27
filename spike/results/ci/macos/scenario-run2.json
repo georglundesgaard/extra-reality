@@ -1,0 +1,458 @@
+{
+ "checks": [
+  {
+   "detail": 12,
+   "name": "world has armies",
+   "ok": true
+  },
+  {
+   "detail": "L0",
+   "name": "band at 5 px/hex is L0",
+   "ok": true
+  },
+  {
+   "detail": "L1",
+   "name": "band at 9 px/hex is L1",
+   "ok": true
+  },
+  {
+   "detail": "L1",
+   "name": "band at 18 px/hex is L1",
+   "ok": true
+  },
+  {
+   "detail": "L2",
+   "name": "band at 40 px/hex is L2",
+   "ok": true
+  },
+  {
+   "detail": "L2",
+   "name": "band at 70 px/hex is L2",
+   "ok": true
+  },
+  {
+   "detail": "L3",
+   "name": "band at 130 px/hex is L3",
+   "ok": true
+  },
+  {
+   "detail": 10,
+   "name": "army 1 (strength 100) shows 10 figures",
+   "ok": true
+  },
+  {
+   "detail": {
+    "cavalry (stand-in)": 4,
+    "infantry": 6
+   },
+   "name": "army 1 composition adds up",
+   "ok": true
+  },
+  {
+   "detail": {
+    "army": {
+     "composition": {
+      "cavalry (stand-in)": 4,
+      "infantry": 6
+     },
+     "empire": "Georg",
+     "empireId": 1,
+     "figures": 10,
+     "hex": [
+      250,
+      175
+     ],
+     "id": 1,
+     "name": "Army 1 of Georg",
+     "strength": 100
+    },
+    "figure": 5,
+    "figureType": "infantry",
+    "kind": "army"
+   },
+   "name": "clicking figure 5 of army 1 selects that army",
+   "ok": true
+  },
+  {
+   "detail": 23,
+   "name": "army 3 (strength 230) shows 23 figures",
+   "ok": true
+  },
+  {
+   "detail": {
+    "cavalry (stand-in)": 6,
+    "infantry": 17
+   },
+   "name": "army 3 composition adds up",
+   "ok": true
+  },
+  {
+   "detail": {
+    "army": {
+     "composition": {
+      "cavalry (stand-in)": 6,
+      "infantry": 17
+     },
+     "empire": "Aster",
+     "empireId": 3,
+     "figures": 23,
+     "hex": [
+      159,
+      202
+     ],
+     "id": 3,
+     "name": "Army 3 of Aster",
+     "strength": 230
+    },
+    "figure": 11,
+    "figureType": "infantry",
+    "kind": "army"
+   },
+   "name": "clicking figure 11 of army 3 selects that army",
+   "ok": true
+  },
+  {
+   "detail": 36,
+   "name": "army 11 (strength 420) shows 36 figures",
+   "ok": true
+  },
+  {
+   "detail": {
+    "cavalry (stand-in)": 18,
+    "infantry": 18
+   },
+   "name": "army 11 composition adds up",
+   "ok": true
+  },
+  {
+   "detail": {
+    "army": {
+     "composition": {
+      "cavalry (stand-in)": 18,
+      "infantry": 18
+     },
+     "empire": "Iris",
+     "empireId": 11,
+     "figures": 36,
+     "hex": [
+      301,
+      254
+     ],
+     "id": 11,
+     "name": "Army 11 of Iris",
+     "strength": 420
+    },
+    "figure": 18,
+    "figureType": "cavalry (stand-in)",
+    "kind": "army"
+   },
+   "name": "clicking figure 18 of army 11 selects that army",
+   "ok": true
+  },
+  {
+   "detail": "L3",
+   "name": "deepest zoom is L3",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 0,
+    "hex": [
+     331,
+     252
+    ],
+    "hexId": 126331,
+    "kind": "hex",
+    "owner": "",
+    "ownerId": 0,
+    "terrain": "plains"
+   },
+   "name": "click on plains hex (331,252) reads back as that hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 0,
+    "hex": [
+     331,
+     252
+    ],
+    "hexId": 126331,
+    "kind": "hex",
+    "owner": "",
+    "ownerId": 0,
+    "terrain": "plains"
+   },
+   "name": "pixel click at (960,547) reads back as the same hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 72,
+    "hex": [
+     316,
+     240
+    ],
+    "hexId": 120316,
+    "kind": "hex",
+    "owner": "Iris",
+    "ownerId": 11,
+    "terrain": "mountain"
+   },
+   "name": "click on mountain hex (316,240) reads back as that hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 72,
+    "hex": [
+     316,
+     240
+    ],
+    "hexId": 120316,
+    "kind": "hex",
+    "owner": "Iris",
+    "ownerId": 11,
+    "terrain": "mountain"
+   },
+   "name": "pixel click at (960,510) reads back as the same hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 46,
+    "hex": [
+     330,
+     254
+    ],
+    "hexId": 127330,
+    "kind": "hex",
+    "owner": "Iris",
+    "ownerId": 11,
+    "terrain": "forest"
+   },
+   "name": "click on forest hex (330,254) reads back as that hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "control": 46,
+    "hex": [
+     330,
+     254
+    ],
+    "hexId": 127330,
+    "kind": "hex",
+    "owner": "Iris",
+    "ownerId": 11,
+    "terrain": "forest"
+   },
+   "name": "pixel click at (960,545) reads back as the same hex",
+   "ok": true
+  },
+  {
+   "detail": {
+    "army": {
+     "composition": {
+      "cavalry (stand-in)": 4,
+      "infantry": 6
+     },
+     "empire": "Georg",
+     "empireId": 1,
+     "figures": 10,
+     "hex": [
+      250,
+      175
+     ],
+     "id": 1,
+     "name": "Army 1 of Georg",
+     "strength": 100
+    },
+    "kind": "army"
+   },
+   "name": "click on an army's hex at L2 selects the army",
+   "ok": true
+  }
+ ],
+ "client": {
+  "adapter": "Apple Paravirtual device (Apple5)",
+  "adapterApi": "3.2",
+  "adapterVendor": "Apple",
+  "client": "extra-reality-spike",
+  "cores": 3,
+  "cpu": "Apple M1 (Virtual)",
+  "engine": "4.8-stable (official)",
+  "id": 1.0,
+  "ok": true,
+  "os": "macOS",
+  "osVersion": "15.8.3",
+  "renderingDriver": "metal",
+  "renderingMethod": "forward_plus",
+  "screen": [
+   1024,
+   768
+  ],
+  "window": [
+   1024,
+   654
+  ]
+ },
+ "failed": [],
+ "frames": [
+  {
+   "band": "L0",
+   "file": "01-L0-continent.png",
+   "height": 1080,
+   "note": "the whole world; realms as darkened fields with inked borders",
+   "pixelSha256": "996a6ca4ef786e8b084551176379457c3dc3afcc462d2bf178d204aaa4353458",
+   "pxPerHex": 3.72,
+   "width": 1920
+  },
+  {
+   "band": "L0",
+   "file": "02-L0-border-005px.png",
+   "height": 1080,
+   "note": "a realm's edge at 5 px/hex",
+   "pixelSha256": "3df2ac59aff1b7f9012ad4d2b2077f9909f1ae83a8c43a7c5207936b2950ce54",
+   "pxPerHex": 5.0,
+   "width": 1920
+  },
+  {
+   "band": "L1",
+   "file": "03-L1-border-009px.png",
+   "height": 1080,
+   "note": "a realm's edge at 9 px/hex",
+   "pixelSha256": "16a30b5d55935ac9275db6664021d5a940172896dc0198b950e1d6dca9cd40f9",
+   "pxPerHex": 9.0,
+   "width": 1920
+  },
+  {
+   "band": "L1",
+   "file": "04-L1-border-018px.png",
+   "height": 1080,
+   "note": "a realm's edge at 18 px/hex",
+   "pixelSha256": "7a5c0beb871f6dec764b5945a749b041e76442de39901bcd7bfa546d69a82d00",
+   "pxPerHex": 18.0,
+   "width": 1920
+  },
+  {
+   "band": "L2",
+   "file": "05-L2-border-040px.png",
+   "height": 1080,
+   "note": "a realm's edge at 40 px/hex",
+   "pixelSha256": "6b396a4f37462c510b09e76036a0d9d6e327b2b8bf2c4bee89211ce3f329cfb3",
+   "pxPerHex": 40.0,
+   "width": 1920
+  },
+  {
+   "band": "L2",
+   "file": "06-L2-border-070px.png",
+   "height": 1080,
+   "note": "a realm's edge at 70 px/hex",
+   "pixelSha256": "76339488c7000561318a4ccaf5b3e3617b9e4532b836c4a3f91262acb5840a6b",
+   "pxPerHex": 70.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "07-L3-border-130px.png",
+   "height": 1080,
+   "note": "a realm's edge at 130 px/hex",
+   "pixelSha256": "68f3fa98621aee3ec0be868edff939e8b3a8e4a0367eb939f7bfb771b6eb03bb",
+   "pxPerHex": 130.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "08-L3-army-weak.png",
+   "height": 1080,
+   "note": "army of strength 100: 10 figures",
+   "pixelSha256": "2961fda862687efce331e077868f1a9a34a4ddcfa04caa9e8daa1b51700ccd78",
+   "pxPerHex": 240.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "09-L3-army-mid.png",
+   "height": 1080,
+   "note": "army of strength 230: 23 figures",
+   "pixelSha256": "8bc8e83c97a508a5f38b5806aabf949f40f853ab6a5d7894b194a8f303ddc336",
+   "pxPerHex": 240.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "10-L3-army-strong.png",
+   "height": 1080,
+   "note": "army of strength 420: 36 figures",
+   "pixelSha256": "71ff09b0162f3c088cbf0cdba7035daf33eea55fdbb938960a820342dff4abe9",
+   "pxPerHex": 240.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "11-L3-army-selected.png",
+   "height": 1080,
+   "note": "the strong army selected by a click on one figure",
+   "pixelSha256": "68e86faffd87e282bd0be38f02f0f8badb521e1f826813684d6501430ea26481",
+   "pxPerHex": 240.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "12-L3-figures-close.png",
+   "height": 1080,
+   "note": "figures up close: one figure is most of a hex",
+   "pixelSha256": "dbbc3b8dd82e3b4b864feec78165dc633d3a1a62f46712b13c8c0c34bc9f919d",
+   "pxPerHex": 600.0,
+   "width": 1920
+  },
+  {
+   "band": "L2",
+   "file": "13-L2-hex-selected.png",
+   "height": 1080,
+   "note": "a mountain hex selected by a click from outside the client",
+   "pixelSha256": "28a7495f2ac3f5f02772e213f83e1bdbdccac02cc9c0f2ecfef4a82d0b1292fd",
+   "pxPerHex": 60.0,
+   "width": 1920
+  },
+  {
+   "band": "L3",
+   "file": "14-L3-assets.png",
+   "height": 1080,
+   "note": "castle or tower (KayKit Medieval Hexagon), knights and mages (KayKit Adventurers), trees (KayKit Medieval Hexagon)",
+   "pixelSha256": "35d2a176a5a05ff6ac3447b7efeb8dfc69200c95da73bb2e286940d6a58dcb15",
+   "pxPerHex": 150.0,
+   "width": 1920
+  }
+ ],
+ "marks": {
+  "all_chunks": 5574,
+  "first_chunk": 5556,
+  "first_frame": 5598,
+  "main_ready": 5231,
+  "meta": 5242,
+  "scene_built": 5556,
+  "world_ready": 6385
+ },
+ "memory": {
+  "buffer": 38219532.0,
+  "static": 0.0,
+  "texture": 118030336.0,
+  "video": 215482368.0
+ },
+ "tried": [
+  {
+   "ready": true,
+   "variant": "--audio-driver Dummy"
+  }
+ ],
+ "variant": "--audio-driver Dummy",
+ "wallSecondsToEnd": 15.79,
+ "wallSecondsToReady": 7.13,
+ "world": {
+  "height": 350,
+  "hexes": 175000,
+  "width": 500
+ }
+}

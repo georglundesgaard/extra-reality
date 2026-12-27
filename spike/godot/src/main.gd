@@ -6,7 +6,8 @@ extends Node3D
 ##   --world-cache=<dir>               read a recorded world instead of a backend
 ##   --record-world=<dir>              write what the backend served to <dir>
 ##   --bridge-port=<n>                 open the automation bridge on 127.0.0.1:<n>
-##   --chunk-parallel=<n> --http-threads=0|1 --net-log   how chunks are fetched, and a line per request
+##   --chunk-parallel=<n> --http-threads=0|1 --http-timeout=<s> --net-log
+##                                     how chunks are fetched, and a line per request
 ##   --size=1920x1080                  window size in pixels
 ##   --bench=<file.json>               run the zoom benchmark, write the result, quit
 ##   --freeze                          no animation and no fps counter (repeatable frames)
@@ -106,6 +107,7 @@ func _ready() -> void:
 	source.parallel = int(args.get("chunk-parallel", "8"))
 	source.threaded = args.get("http-threads", "1") != "0"
 	source.net_log = args.has("net-log")
+	source.request_timeout = float(args.get("http-timeout", "120"))
 	source.record_dir = args.get("record-world", "")
 	source.meta_loaded.connect(_on_meta)
 	source.chunk_loaded.connect(_on_chunk)

@@ -1,0 +1,5 @@
+PostgreSQL binaries: /opt/homebrew/bin
+postgres (PostgreSQL) 17.12 (Homebrew)
+waiting for server to start.... done
+server started
+PostgreSQL is up on 127.0.0.1:28101 (database er, user er)

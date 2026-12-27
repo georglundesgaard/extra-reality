@@ -1,0 +1,5 @@
+PostgreSQL binaries: /usr/lib/postgresql/16/bin
+postgres (PostgreSQL) 16.16 (Ubuntu 16.16-1.pgdg24.04+1)
+waiting for server to start.... done
+server started
+PostgreSQL is up on 127.0.0.1:28101 (database er, user er)

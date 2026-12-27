@@ -1,0 +1,10 @@
+notification daemon on the bus: true
+dbus-daemon[3306]: [session uid=1001 pid=3306] Connection :1.3 (uid=1001 pid=3327 comm="dbus-monitor --session type='method_call',interfac" label="unconfined") became a monitor.
+{"exit_code": 0, "method": "notify-send", "ok": true, "output": "", "asked": "notify-send", "title": "Extra Reality spike: notification test (notify-send)"}
+{"exit_code": 0, "method": "gdbus", "ok": true, "output": "(uint32 3,)", "asked": "gdbus", "title": "Extra Reality spike: notification test (gdbus)"}
+driver exit code: 0
+dbus-daemon[3306]: [session uid=1001 pid=3306] Monitoring connection :1.3 closed.
+bus carried Notify for notify-send: yes
+daemon logged notify-send: yes
+bus carried Notify for gdbus: yes
+daemon logged gdbus: yes

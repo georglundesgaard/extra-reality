@@ -1,0 +1,5 @@
+gui session for current uid: yes
+{"exit_code": 0, "method": "osascript", "ok": true, "output": "", "asked": "auto", "title": "Extra Reality spike: notification test"}
+driver exit code: 0
+delivery: NOT confirmed by the system log (see <workspace>/out/notify/delivery.ndjson)
+log lines about the notification: 6

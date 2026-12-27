@@ -16,6 +16,11 @@ const PARALLEL := 8
 var parallel := PARALLEL
 var threaded := true
 var net_log := false
+## Seconds before a request is given up. The limit is counted by the frame loop, so it has to
+## outlast the longest frame as well as the server: on the Windows runner's software Direct3D
+## one frame of the first world view took 75 s, and a 30 s limit failed requests that the
+## server had answered within 70 ms.
+var request_timeout := 120.0
 var base_url := ""
 var username := ""
 var password := ""
@@ -48,7 +53,7 @@ func start() -> void:
 func _new_request() -> HTTPRequest:
 	var r := HTTPRequest.new()
 	r.use_threads = threaded
-	r.timeout = 30.0
+	r.timeout = request_timeout
 	add_child(r)
 	return r
 

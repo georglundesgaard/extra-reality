@@ -1,0 +1,261 @@
+{
+ "a": "frames-1",
+ "b": "frames",
+ "compared": 14,
+ "frames": [
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "01-L0-continent.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "02-L0-border-005px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "03-L1-border-009px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "04-L1-border-018px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "05-L2-border-040px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "06-L2-border-070px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "07-L3-border-130px.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "08-L3-army-weak.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "09-L3-army-mid.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "10-L3-army-strong.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "11-L3-army-selected.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "12-L3-figures-close.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "13-L2-hex-selected.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  },
+  {
+   "comparable": true,
+   "differingShare": 0.0,
+   "file": "14-L3-assets.png",
+   "identical": true,
+   "maxDiff": 0,
+   "meanAbsDiff": 0.0,
+   "over32Share": 0.0,
+   "over8Share": 0.0,
+   "sizeA": [
+    1920,
+    1080
+   ],
+   "sizeB": [
+    1920,
+    1080
+   ]
+  }
+ ],
+ "identical": 14,
+ "worstOver8Share": 0.0
+}
