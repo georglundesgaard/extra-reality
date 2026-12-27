@@ -1,5 +1,6 @@
 package er.sim.pass
 
+import er.sim.Composition
 import er.sim.Hexes
 import er.sim.ReportEvent
 import er.sim.TickReport
@@ -12,15 +13,21 @@ enum class ForceKind { ARMY, GARRISON }
  * A force as the battle model sees it — armies and garrisons flattened into one shape so
  * engagement and attrition never have to branch on which list a combatant came from.
  *
- * A snapshot, deliberately: [strength] is the value at the start of the tick, so simultaneous
- * resolution reads pre-battle numbers no matter what order losses are applied in.
+ * A snapshot, deliberately: [size] and the two powers are the values at the start of the tick, so
+ * simultaneous resolution reads pre-battle numbers no matter what order losses are applied in.
+ *
+ * [size] is how much force is here — it takes the losses and draws its share of a blow. The powers
+ * are how hard it hits, by the kind of force it hits. A garrison has no unit types: its strength is
+ * all three.
  */
 data class Combatant(
     val kind: ForceKind,
     val id: Int,
     val empireId: Int,
     val hex: Int,
-    val strength: Int
+    val size: Int,
+    val powerVsArmies: Int = size,
+    val powerVsGarrisons: Int = size,
 )
 
 object BattlePass {
@@ -30,12 +37,18 @@ object BattlePass {
      * this list, and a deterministic sim cannot inherit the order two mutable lists happen to be
      * in.
      */
-    fun combatants(s: WorldState): List<Combatant> {
+    fun combatants(s: WorldState, t: Tuning): List<Combatant> {
         val alive = s.empires.filter { !it.eliminated }.map { it.id }.toHashSet()
         val armies = s.armies
             .filter { it.empireId in alive && it.size > 0 }
             .sortedBy { it.id }
-            .map { Combatant(ForceKind.ARMY, it.id, it.empireId, it.hex, it.size) }
+            .map {
+                Combatant(
+                    ForceKind.ARMY, it.id, it.empireId, it.hex, it.size,
+                    powerVsArmies = Composition.powerVsArmies(it.counts, t),
+                    powerVsGarrisons = Composition.powerVsGarrisons(it.counts, t),
+                )
+            }
         val garrisons = s.garrisons
             .filter { it.empireId in alive && it.strength > 0 }
             .sortedBy { it.id }
@@ -113,21 +126,29 @@ object BattlePass {
     }
 
     /**
-     * How hard [c] hits, against [againstEmpire] specifically.
+     * How hard [c] hits [target] specifically.
      *
-     * Per-pair rather than per-force because home ground is relational: a force is on home ground
-     * against the empire whose claim to the disc it beats, and the same force can be at home
-     * against one enemy and adrift against another.
+     * Per-pair rather than per-force for two reasons. An army's unit types fight armies and
+     * garrisons differently, so the blow starts from its power against the kind of force [target]
+     * is. And home ground is relational: a force is on home ground against the empire whose claim
+     * to the disc it beats, and the same force can be at home against one enemy and adrift against
+     * another.
      *
      * The three factors are applied in a FIXED order — garrison, then home ground, then terrain —
      * each as an integer percentage with truncation at every step. Order matters because integer
      * division is not associative, and fixing it is what lets the tests assert exact numbers
      * rather than approximate ones.
+     *
+     * In [Long] from the first factor on: siege troops' power against a garrison is five times
+     * their number, and a percentage of that need not fit an [Int].
      */
-    private fun effective(s: WorldState, t: Tuning, c: Combatant, againstEmpire: Int): Int {
-        var v = c.strength
+    private fun effective(s: WorldState, t: Tuning, c: Combatant, target: Combatant): Long {
+        var v = when (target.kind) {
+            ForceKind.ARMY -> c.powerVsArmies
+            ForceKind.GARRISON -> c.powerVsGarrisons
+        }.toLong()
         if (c.kind == ForceKind.GARRISON) v = v * t.garrisonDefenseFactor / 100
-        if (trespassing(s, c.hex, own = againstEmpire, x = c.empireId)) {
+        if (trespassing(s, c.hex, own = target.empireId, x = c.empireId)) {
             v = v * t.homeGroundFactor / 100
         }
         val terrain = s.terrain[c.hex].toInt() and 0xFF
@@ -148,11 +169,11 @@ object BattlePass {
      * dead force still sitting in the list would go on projecting control this very tick.
      */
     fun run(s: WorldState, t: Tuning, r: TickReport) {
-        val forces = combatants(s)
+        val forces = combatants(s, t)
         if (forces.size < 2) return
 
         // force index -> accumulated effective strength aimed at it, and who aimed it
-        val incoming = IntArray(forces.size)
+        val incoming = LongArray(forces.size)
         val foes = Array(forces.size) { mutableListOf<Int>() }
 
         for (i in forces.indices) {
@@ -163,26 +184,29 @@ object BattlePass {
             }
         }
 
-        // Each force's blow is SHARED among the forces it fights, pro rata by their strength
+        // Each force's blow is SHARED among the forces it fights, pro rata by their size
         // (issue #981, Georg's ruling). It used to land in full on every one of them, so a force
         // split into three armies took three times the damage of the same force in one — and every
         // recruit arrives as its own army. Dealt damage was always summed; now taken damage no
         // longer depends on the split either. Integers only: shares are floored, and when every
-        // opponent is one empire (so the per-pair effectives are equal) the leftover goes out by
-        // largest remainder, ties to combatant order, so the shares sum EXACTLY to the blow.
+        // opponent is one empire and the blow is the same number against each of them, the leftover
+        // goes out by largest remainder, ties to combatant order, so the shares sum EXACTLY to the
+        // blow. An army that hits armies and garrisons differently and faces both at once has no
+        // one blow for the shares to sum to, and its floors stand (design 2026-12-26, section 5.4).
         for (g in forces.indices) {
             val targets = foes[g].sorted()
             if (targets.isEmpty()) continue
-            val total = targets.sumOf { forces[it].strength.toLong() }
-            val blows = LongArray(targets.size) { k -> effective(s, t, forces[g], againstEmpire = forces[targets[k]].empireId).toLong() }
+            val total = targets.sumOf { forces[it].size.toLong() }
+            val blows = LongArray(targets.size) { k -> effective(s, t, forces[g], target = forces[targets[k]]) }
             val shares = LongArray(targets.size)
             val remainders = LongArray(targets.size)
             for (k in targets.indices) {
-                val scaled = blows[k] * forces[targets[k]].strength
+                val scaled = blows[k] * forces[targets[k]].size
                 shares[k] = scaled / total
                 remainders[k] = scaled % total
             }
-            if (targets.all { forces[it].empireId == forces[targets[0]].empireId }) {
+            val oneRealm = targets.all { forces[it].empireId == forces[targets[0]].empireId }
+            if (oneRealm && blows.all { it == blows[0] }) {
                 var left = blows[0] - shares.sum()
                 val order = targets.indices.sortedWith(compareByDescending<Int> { remainders[it] }.thenBy { it })
                 for (k in order) {
@@ -191,7 +215,7 @@ object BattlePass {
                     left--
                 }
             }
-            for (k in targets.indices) incoming[targets[k]] += shares[k].toInt()
+            for (k in targets.indices) incoming[targets[k]] += shares[k]
         }
 
         // Losses first, all of them, before a single one is applied.
@@ -199,12 +223,13 @@ object BattlePass {
         for (i in forces.indices) {
             if (foes[i].isEmpty()) continue
             // A floor of 1 keeps an evenly-matched stalemate from grinding forever at zero.
-            loss[i] = minOf(forces[i].strength, maxOf(1, incoming[i] / t.attritionDivisor))
+            loss[i] = minOf(forces[i].size.toLong(), maxOf(1L, incoming[i] / t.attritionDivisor)).toInt()
         }
 
+        val byType = arrayOfNulls<TypeLosses>(forces.size)
         for (i in forces.indices) {
             if (foes[i].isEmpty()) continue
-            applyLoss(s, forces[i], loss[i])
+            byType[i] = applyLoss(s, forces[i], loss[i])
         }
 
         for (i in forces.indices) {
@@ -217,22 +242,26 @@ object BattlePass {
                     kind = o.kind,
                     forceId = o.id,
                     lossInflicted = loss[j],
-                    strengthAfter = o.strength - loss[j]
+                    strengthAfter = o.size - loss[j],
+                    lossByType = byType[j]?.lost,
+                    countsAfter = byType[j]?.left
                 )
             }
             r.empire(c.empireId).events += ReportEvent.BattleTick(
                 kind = c.kind,
                 forceId = c.id,
                 lossTaken = loss[i],
-                strengthAfter = c.strength - loss[i],
+                strengthAfter = c.size - loss[i],
                 opponents = opponents,
-                hex = c.hex
+                hex = c.hex,
+                lossByType = byType[i]?.lost,
+                countsAfter = byType[i]?.left
             )
         }
 
         // Cull after reporting, so a destroyed force still appears in this tick's exchange.
         for (i in forces.indices) {
-            if (foes[i].isEmpty() || forces[i].strength - loss[i] > 0) continue
+            if (foes[i].isEmpty() || forces[i].size - loss[i] > 0) continue
             val c = forces[i]
             val killers = foes[i].map { forces[it].empireId }.distinct().sorted()
             val event = ReportEvent.ForceDestroyed(
@@ -248,10 +277,21 @@ object BattlePass {
         }
     }
 
-    private fun applyLoss(s: WorldState, c: Combatant, loss: Int) {
+    /** What an army's exchange cost it and left it, per unit type. */
+    private class TypeLosses(val lost: List<Int>, val left: List<Int>)
+
+    /** Takes [loss] from the force behind [c]; what that was per unit type, or null for a garrison. */
+    private fun applyLoss(s: WorldState, c: Combatant, loss: Int): TypeLosses? {
         when (c.kind) {
-            ForceKind.ARMY -> s.armies.firstOrNull { it.id == c.id }?.lose(loss)
-            ForceKind.GARRISON -> s.garrisons.firstOrNull { it.id == c.id }?.let { it.strength -= loss }
+            ForceKind.ARMY -> {
+                val army = s.armies.first { it.id == c.id }
+                val lost = army.lose(loss)
+                return TypeLosses(lost.toList(), army.counts.toList())
+            }
+            ForceKind.GARRISON -> {
+                s.garrisons.first { it.id == c.id }.strength -= loss
+                return null
+            }
         }
     }
 
