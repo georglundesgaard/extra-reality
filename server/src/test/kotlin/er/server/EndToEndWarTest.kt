@@ -240,4 +240,55 @@ class EndToEndWarTest {
                 "out-pressured B's territory",
         )
     }
+
+    /** Round 11: a mixed army recruited, split on the march, and joined again, over HTTP throughout. */
+    @Test fun `a player recruits by type, splits an army and joins it again`() = testApplication {
+        val deps = testDeps()
+        cleanTables(deps)
+        val empire = Spawn.spawnEmpire(deps.world.state, deps.cfg.tuning, "Empire A")
+        val capital = empire.capitalHex
+        val starterId = deps.world.state.armies.single().id
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "typed-war-empire", empireId = empire.id)
+        val scheduler = TickScheduler(deps.cfg, deps.world, deps.repo, deps.events)
+
+        /** Submits, runs the tick, and returns each army but the starter as `/world/meta` shows it: id to (hex, counts). */
+        suspend fun play(body: String): Map<Int, Pair<Int, List<Int>>> {
+            submitOrders(client, body)
+            assertNotNull(scheduler.runOneTick())
+            return meta(client).getValue("me").jsonObject.getValue("armies").jsonArray.map { it.jsonObject }
+                .associate { army ->
+                    val counts = army.getValue("counts").jsonObject
+                    val byType = listOf("infantry", "cavalry", "siege").map { counts.getValue(it).jsonPrimitive.int }
+                    assertEquals(byType.sum(), army.getValue("strength").jsonPrimitive.int)
+                    army.getValue("id").jsonPrimitive.int to (army.getValue("hex").jsonPrimitive.int to byType)
+                }.minus(starterId)
+        }
+
+        val recruited = play("""[{"type":"recruit","counts":{"infantry":30,"cavalry":50}}]""")
+        val parent = recruited.keys.single()
+        assertEquals(mapOf(parent to (capital to listOf(30, 50, 0))), recruited)
+
+        val s = deps.world.state
+        val out = IntArray(6)
+        val step = (0 until Hexes.neighbors(capital, s.width, s.height, out)).map { out[it] }.first {
+            Traversal.isTraversable(s, deps.cfg.tuning, it) && Hexes.edgeBetween(s, capital, it) != Hexes.EDGE_RIVER
+        }
+        val apart = play("""[{"type":"split","armyId":$parent,"counts":{"cavalry":20},"path":[$step]}]""")
+        val detachment = apart.keys.single { it != parent }
+        assertEquals(mapOf(parent to (capital to listOf(30, 30, 0)), detachment to (step to listOf(0, 20, 0))), apart)
+
+        val together = play("""[{"type":"move","armyId":$parent,"path":[$step]}]""")
+        assertEquals(mapOf(parent to (step to listOf(30, 30, 0)), detachment to (step to listOf(0, 20, 0))), together)
+
+        val joined = play("""[{"type":"merge","armyId":$detachment,"intoArmyId":$parent}]""")
+        assertEquals(mapOf(parent to (step to listOf(30, 50, 0))), joined)
+
+        val stored = assertNotNull(deps.repo.latestSnapshot())
+        assertEquals(
+            mapOf(starterId to listOf(100, 0, 0), parent to listOf(30, 50, 0)),
+            stored.armies.associate { it.id to it.counts.toList() },
+        )
+    }
 }

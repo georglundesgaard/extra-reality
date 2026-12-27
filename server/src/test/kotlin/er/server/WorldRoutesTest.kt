@@ -718,4 +718,59 @@ class WorldRoutesTest {
         )
     }
 
+    /** Round 11: a report stored before unit types names no composition, and is served as it was stored. */
+    @Test fun `reports stored before unit types are still served as they were`() = testApplication {
+        clearTicks()
+        val deps = testDeps()
+        seedEmpire(deps)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "report-before-types", empireId = 1)
+        val stored = """{"type":"tick_completed","tick":6,"changedChunks":[3],"perEmpire":{"1":{"income":4,"upkeep":2,
+            "hexesGained":0,"hexesLost":0,"notes":[],"events":[
+            {"type":"battle","kind":"army","forceId":1,"lossTaken":3,"strengthAfter":97,"hex":5,"opponents":[
+            {"empireId":2,"kind":"army","forceId":3,"lossInflicted":10,"strengthAfter":70}]},
+            {"type":"order_applied","orderType":"recruit","strength":50,"hex":5,"forceId":9}]}}}"""
+        deps.world.state.tick = 6
+        deps.repo.saveTick(deps.world.state, TickReport(5), stored, emptyList())
+
+        val latest = client.get("/world/report/latest").bodyAsText()
+        assertEquals(Json.parseToJsonElement(stored), Json.parseToJsonElement(latest))
+        assertEquals(
+            listOf(Json.parseToJsonElement(stored)),
+            Json.parseToJsonElement(client.get("/world/report/history").bodyAsText()).jsonArray.toList(),
+        )
+        // The shape decodes into today's DTO too, whatever the server adds to it.
+        val events = Json.decodeFromString<TickCompletedDto>(latest).perEmpire.getValue(1).events
+        assertEquals(listOf(97, null), events.map { it.strengthAfter })
+        assertEquals(listOf(null, 50), events.map { it.strength })
+    }
+
+    @Test fun `meta shows what an army is made of, to its owner and to everyone`() = testApplication {
+        val deps = testDeps()
+        val (capital, armyHex, _) = seedEmpire(deps)
+        seedEnemyEmpire(deps, exclude = setOf(capital, armyHex))
+        deps.world.state.armies += Army(
+            id = 9, empireId = 1, hex = armyHex, counts = UnitTypes.counts(infantry = 60, cavalry = 40),
+        )
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "composition-user", empireId = 1)
+
+        val meta = Json.parseToJsonElement(client.get("/world/meta").bodyAsText()).jsonObject
+        fun armies(of: JsonElement) =
+            of.jsonObject.getValue("armies").jsonArray.map { it.jsonObject }.associateBy { it.getValue("id").jsonPrimitive.int }
+        val forces = meta.getValue("forces").jsonArray.associateBy { it.jsonObject.getValue("empireId").jsonPrimitive.int }
+
+        val mixed = Json.parseToJsonElement("""{"infantry":60,"cavalry":40,"siege":0}""")
+        for (army in listOf(armies(meta.getValue("me")).getValue(9), armies(forces.getValue(1)).getValue(9))) {
+            assertEquals(100, army.getValue("strength").jsonPrimitive.int, "strength is the size")
+            assertEquals(mixed, army.getValue("counts"))
+        }
+        assertEquals(
+            Json.parseToJsonElement("""{"infantry":80,"cavalry":0,"siege":0}"""),
+            armies(forces.getValue(2)).getValue(3).getValue("counts"),
+            "a rival's army is as public as its size",
+        )
+    }
 }

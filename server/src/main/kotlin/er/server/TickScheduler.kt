@@ -136,6 +136,16 @@ data class ReportEventDto(
      *  end. `empireId` above is already spoken for by the eliminated/exchange events. */
     val toEmpireId: Int? = null,
     val fromEmpireId: Int? = null,
+    /** An applied order (round 11): `strength` by unit type name. Absent on an order that names no
+     *  composition, a move or a garrison's. */
+    val counts: Map<String, Int>? = null,
+    /** An applied order, or an army's battle: what army `forceId` holds after it. A destroyed army
+     *  holds zero of every type; a disbanded one, and a garrison, carry none. */
+    val countsAfter: Map<String, Int>? = null,
+    /** An army's battle: `lossTaken` by unit type name. */
+    val lossByType: Map<String, Int>? = null,
+    /** A split's new army; in a merge, the army that ceased to exist. */
+    val otherForceId: Int? = null,
 )
 
 @Serializable
@@ -145,6 +155,9 @@ data class OpponentDto(
     val forceId: Int,
     val lossInflicted: Int,
     val strengthAfter: Int,
+    /** The two above by unit type name; absent for a garrison, which has no types. */
+    val lossByType: Map<String, Int>? = null,
+    val countsAfter: Map<String, Int>? = null,
 )
 
 private fun ForceKind.wire(): String = when (this) {
@@ -168,11 +181,17 @@ private fun ReportEvent.toDto(): ReportEventDto = when (this) {
         lossTaken = lossTaken,
         strengthAfter = strengthAfter,
         opponents = opponents.map {
-            OpponentDto(it.empireId, it.kind.wire(), it.forceId, it.lossInflicted, it.strengthAfter)
+            OpponentDto(
+                it.empireId, it.kind.wire(), it.forceId, it.lossInflicted, it.strengthAfter,
+                lossByType = it.lossByType?.let(::countsByName),
+                countsAfter = it.countsAfter?.let(::countsByName),
+            )
         },
         // Where this force fought from (issue #882). Reports stored before it carry no `hex` on a
         // battle, and the client falls back to deriving one for those.
         hex = hex,
+        lossByType = lossByType?.let(::countsByName),
+        countsAfter = countsAfter?.let(::countsByName),
     )
     is ReportEvent.ForceDestroyed -> ReportEventDto(
         type = "force_destroyed",
@@ -203,6 +222,9 @@ private fun ReportEvent.toDto(): ReportEventDto = when (this) {
         strength = strength,
         hex = hex,
         forceId = forceId,
+        counts = counts?.let(::countsByName),
+        countsAfter = countsAfter?.let(::countsByName),
+        otherForceId = otherForceId,
     )
     is ReportEvent.OrderRejected -> ReportEventDto(
         type = "order_rejected",

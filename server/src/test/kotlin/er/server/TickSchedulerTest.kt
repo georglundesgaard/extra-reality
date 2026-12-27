@@ -1,14 +1,18 @@
 package er.server
 
+import er.sim.Army
 import er.sim.Empire
+import er.sim.Garrison
 import er.sim.Hexes
 import er.sim.ReportEvent
 import er.sim.Terrain
 import er.sim.TickReport
+import er.sim.UnitTypes
 import er.sim.WorldState
 import er.sim.pass.ForceKind
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
@@ -496,4 +500,228 @@ class TickSchedulerTest {
         assertTrue("empireId" !in event, "empireId means something else on other events; do not overload it")
     }
 
+    // --- Round 11 Task 7: orders by unit type -------------------------------------------------
+
+    /** An empire's events in the newest stored report, read back from the database. */
+    private fun storedEvents(deps: ServerDeps, empireId: Int = 1): List<JsonObject> {
+        val json = assertNotNull(deps.repo.latestReport())
+        return Json.parseToJsonElement(json).jsonObject.getValue("perEmpire").jsonObject
+            .getValue("$empireId").jsonObject.getValue("events").jsonArray.map { it.jsonObject }
+    }
+
+    private fun json(text: String): JsonObject = Json.parseToJsonElement(text).jsonObject
+
+    /** A neighbour of [hex] made plain, open ground, so that a march there takes one step. */
+    private fun openNeighbour(s: WorldState, hex: Int): Int {
+        val out = IntArray(6)
+        Hexes.neighbors(hex, s.width, s.height, out)
+        s.terrain[out[0]] = Terrain.PLAINS.toByte()
+        Hexes.setEdge(s, hex, out[0], Hexes.EDGE_NONE)
+        return out[0]
+    }
+
+    /**
+     * A row queued before unit types, in the only shapes that existed then: the tick still reads
+     * it, does what it did, and reports it in the keys the frozen client reads, value for value.
+     */
+    @Test fun `a row stored in the old order shapes still runs, and reports what it always did`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        val step = openNeighbour(s, capital)
+        s.nextEntityId = 10
+        s.armies += Army(id = 1, empireId = 1, hex = capital, strength = 100)
+        s.armies += Army(id = 2, empireId = 1, hex = capital, strength = 30)
+        s.garrisons += Garrison(id = 3, empireId = 1, hex = capital, strength = 40)
+        deps.repo.replaceOrders(
+            1,
+            """[{"type":"reinforce","armyId":1,"amount":50},{"type":"recruit","strength":20},""" +
+                """{"type":"disband_army","armyId":2},{"type":"disband_garrison","garrisonId":3},""" +
+                """{"type":"garrison","hex":$capital,"strength":25},{"type":"move","armyId":1,"path":[$step]},""" +
+                """{"type":"recruit","strength":0}]""",
+            s.tick,
+        )
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        val after = deps.world.state
+        assertEquals(listOf(1 to 150, 10 to 20), after.armies.map { it.id to it.size })
+        assertEquals(step, after.armies.first { it.id == 1 }.hex)
+        assertEquals(listOf(11 to 25), after.garrisons.map { it.id to it.strength })
+        assertEquals(5000 - 500 - 200 - 200 - 5, after.empire(1)!!.treasury, "10 a head, 8 for a garrison, 5 in upkeep")
+
+        val frozen = setOf("type", "orderType", "strength", "hex", "forceId", "reason")
+        val told = storedEvents(deps).filter { it.getValue("type").jsonPrimitive.content.startsWith("order_") }
+        assertEquals(
+            listOf(
+                json("""{"type":"order_applied","orderType":"reinforce","strength":50,"hex":$capital,"forceId":1}"""),
+                json("""{"type":"order_applied","orderType":"recruit","strength":20,"hex":$capital,"forceId":10}"""),
+                json("""{"type":"order_applied","orderType":"disband_army","strength":30,"hex":$capital,"forceId":2}"""),
+                json("""{"type":"order_applied","orderType":"disband_garrison","strength":40,"hex":$capital,"forceId":3}"""),
+                json("""{"type":"order_applied","orderType":"garrison","strength":25,"hex":$capital,"forceId":11}"""),
+                json("""{"type":"order_applied","orderType":"move","hex":$step,"forceId":1}"""),
+                json("""{"type":"order_rejected","orderType":"recruit","reason":"strength must be positive"}"""),
+            ),
+            told.map { event -> JsonObject(event.filterKeys { it in frozen }) },
+        )
+        // Orders that name no composition say nothing about one: left out, as every unset field is.
+        for (event in told.filter { "garrison" in it.toString() || "\"move\"" in it.toString() }) {
+            assertTrue(event.keys.all { it in frozen }, "nothing beside the old keys: $event")
+        }
+    }
+
+    /** No realm can reach "too many units" in play; what matters is that no list of reasons stands in its way. */
+    @Test fun `a rejection's reason reaches the wire as the sim gave it`() {
+        val report = TickReport(1)
+        report.empire(1).events += ReportEvent.OrderRejected("merge", "too many units")
+        report.empire(1).events += ReportEvent.OrderRejected("anything", "a reason nobody has thought of")
+
+        val events = json(tickCompletedJson(1, report)).getValue("perEmpire").jsonObject
+            .getValue("1").jsonObject.getValue("events").jsonArray
+        assertEquals(
+            listOf(
+                json("""{"type":"order_rejected","orderType":"merge","reason":"too many units"}"""),
+                json("""{"type":"order_rejected","orderType":"anything","reason":"a reason nobody has thought of"}"""),
+            ),
+            events.map { it.jsonObject },
+        )
+    }
+
+    @Test fun `a stored recruit by type, split and merge run, and are reported with their composition`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        val step = openNeighbour(s, capital)
+        s.nextEntityId = 10
+        s.armies += Army(id = 1, empireId = 1, hex = capital, counts = UnitTypes.counts(infantry = 100, cavalry = 40))
+        s.armies += Army(id = 2, empireId = 1, hex = capital, strength = 20)
+        s.armies += Army(id = 3, empireId = 1, hex = capital, counts = UnitTypes.counts(cavalry = 6, siege = 4))
+        deps.repo.replaceOrders(
+            1,
+            """[{"type":"recruit","counts":{"cavalry":50}},""" +
+                """{"type":"split","armyId":1,"counts":{"cavalry":30},"path":[$step]},""" +
+                """{"type":"merge","armyId":2,"intoArmyId":1},""" +
+                """{"type":"reinforce","armyId":1,"counts":{"siege":7}},{"type":"disband_army","armyId":3}]""",
+            s.tick,
+        )
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        assertEquals(
+            mapOf(1 to listOf(120, 10, 7), 10 to listOf(0, 50, 0), 11 to listOf(0, 30, 0)),
+            deps.world.state.armies.associate { it.id to it.counts.toList() },
+        )
+        assertEquals(mapOf(1 to capital, 10 to capital, 11 to step), deps.world.state.armies.associate { it.id to it.hex })
+        assertEquals(
+            listOf(
+                json("""{"type":"order_applied","orderType":"recruit","strength":50,"hex":$capital,"forceId":10,
+                    "counts":{"infantry":0,"cavalry":50,"siege":0},"countsAfter":{"infantry":0,"cavalry":50,"siege":0}}"""),
+                json("""{"type":"order_applied","orderType":"split","strength":30,"hex":$capital,"forceId":1,"otherForceId":11,
+                    "counts":{"infantry":0,"cavalry":30,"siege":0},"countsAfter":{"infantry":100,"cavalry":10,"siege":0}}"""),
+                json("""{"type":"order_applied","orderType":"merge","strength":20,"hex":$capital,"forceId":1,"otherForceId":2,
+                    "counts":{"infantry":20,"cavalry":0,"siege":0},"countsAfter":{"infantry":120,"cavalry":10,"siege":0}}"""),
+                json("""{"type":"order_applied","orderType":"reinforce","strength":7,"hex":$capital,"forceId":1,
+                    "counts":{"infantry":0,"cavalry":0,"siege":7},"countsAfter":{"infantry":120,"cavalry":10,"siege":7}}"""),
+                // Nothing is left of a disbanded army, so there is nothing to say about it: left out, not null.
+                json("""{"type":"order_applied","orderType":"disband_army","strength":10,"hex":$capital,"forceId":3,
+                    "counts":{"infantry":0,"cavalry":6,"siege":4}}"""),
+            ),
+            storedEvents(deps).filter { it.getValue("type").jsonPrimitive.content == "order_applied" },
+        )
+    }
+
+    /** Intake refuses every one of these; a row that holds one anyway must cost its own order and no more. */
+    @Test fun `a stored order in a shape intake refuses is rejected, and the rest of its row still runs`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        s.nextEntityId = 10
+        s.armies += Army(id = 1, empireId = 1, hex = capital, strength = 100)
+        val broken = listOf(
+            """{"type":"recruit","strength":5,"counts":{"cavalry":5}}""" to "recruit",
+            """{"type":"recruit","counts":{"dragons":1}}""" to "recruit",
+            """{"type":"recruit"}""" to "recruit",
+            """{"type":"recruit","counts":{"infantry":20,"dragons":1}}""" to "recruit",
+            """{"type":"recruit","counts":{"infantry":2147483647,"cavalry":2147483647,"siege":3}}""" to "recruit",
+            """{"type":"reinforce","armyId":1,"amount":5,"counts":{"cavalry":5}}""" to "reinforce",
+            """{"type":"reinforce","armyId":1}""" to "reinforce",
+            """{"type":"reinforce","armyId":1,"counts":{"cavalry":-5,"infantry":20}}""" to "reinforce",
+            """{"type":"split","armyId":1,"counts":{"infantry":20,"dragons":1}}""" to "split",
+            """{"type":"split","armyId":1,"counts":{}}""" to "split",
+            """{"type":"merge","armyId":1,"intoArmyId":1}""" to "merge",
+        )
+        deps.repo.replaceOrders(
+            1, broken.joinToString(",", "[", """,{"type":"recruit","strength":20}]""") { it.first }, s.tick,
+        )
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        assertEquals(
+            mapOf(1 to listOf(100, 0, 0), 10 to listOf(20, 0, 0)),
+            deps.world.state.armies.associate { it.id to it.counts.toList() },
+        )
+        val rejected = storedEvents(deps).filter { it.getValue("type").jsonPrimitive.content == "order_rejected" }
+        assertEquals(broken.map { it.second }, rejected.map { it.getValue("orderType").jsonPrimitive.content })
+    }
+
+    /** One fight, told by its three kinds of force: an army, an army that died of it, and a garrison. */
+    @Test fun `a battle carries losses and what is left by type, for armies only`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        val near = openNeighbour(s, capital)
+        for (h in 0 until s.size) {
+            if (s.terrain[h].toInt() != Terrain.WATER && Hexes.distance(capital, h, s.width) <= 4) {
+                s.owner[h] = 1
+                s.control[h] = 100
+            }
+        }
+        val far = farLandHex(s, capital)
+        s.owner[far] = 2
+        s.control[far] = 100
+        s.empires += Empire(id = 2, name = "Otherland", capitalHex = far, treasury = 5000)
+        s.armies += Army(id = 1, empireId = 1, hex = capital, counts = UnitTypes.counts(infantry = 60, cavalry = 40))
+        s.armies += Army(id = 2, empireId = 2, hex = near, strength = 1)
+        s.garrisons += Garrison(id = 3, empireId = 2, hex = near, strength = 60)
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        fun battles(empireId: Int) =
+            storedEvents(deps, empireId).filter { it.getValue("type").jsonPrimitive.content == "battle" }
+        fun byType(event: JsonObject, key: String): List<Int> {
+            val counts = event.getValue(key).jsonObject
+            assertEquals(setOf("infantry", "cavalry", "siege"), counts.keys, "every type is present")
+            return listOf("infantry", "cavalry", "siege").map { counts.getValue(it).jsonPrimitive.int }
+        }
+        val oldKeys = setOf("type", "kind", "forceId", "lossTaken", "strengthAfter", "opponents", "hex")
+        val oldOpponentKeys = setOf("empireId", "kind", "forceId", "lossInflicted", "strengthAfter")
+        val typed = setOf("lossByType", "countsAfter")
+
+        val mine = battles(1).single()
+        assertEquals(oldKeys + typed, mine.keys)
+        val loss = byType(mine, "lossByType")
+        assertTrue(loss[0] > 0 && loss[1] > 0 && loss[2] == 0, "both types bled: $loss")
+        assertEquals(mine.getValue("lossTaken").jsonPrimitive.int, loss.sum())
+        assertEquals(listOf(60 - loss[0], 40 - loss[1], 0), byType(mine, "countsAfter"))
+        assertEquals(deps.world.state.armies.single { it.id == 1 }.counts.toList(), byType(mine, "countsAfter"))
+
+        val opponents = mine.getValue("opponents").jsonArray.map { it.jsonObject }
+            .associateBy { it.getValue("kind").jsonPrimitive.content }
+        val dead = opponents.getValue("army")
+        assertEquals(oldOpponentKeys + typed, dead.keys)
+        assertEquals(listOf(1, 0, 0), byType(dead, "lossByType"))
+        assertEquals(listOf(0, 0, 0), byType(dead, "countsAfter"))
+        assertEquals(oldOpponentKeys, opponents.getValue("garrison").keys, "a garrison has no types")
+
+        val theirs = battles(2).associateBy { it.getValue("kind").jsonPrimitive.content }
+        assertEquals(listOf(1, 0, 0), byType(theirs.getValue("army"), "lossByType"))
+        assertEquals(listOf(0, 0, 0), byType(theirs.getValue("army"), "countsAfter"))
+        assertEquals(oldKeys, theirs.getValue("garrison").keys, "a garrison has no types")
+        val seen = theirs.getValue("garrison").getValue("opponents").jsonArray.single().jsonObject
+        assertEquals(loss, byType(seen, "lossByType"))
+    }
 }

@@ -1,10 +1,13 @@
 package er.server
 
 import er.sim.BuildGarrison
+import er.sim.MergeArmies
 import er.sim.MoveArmy
 import er.sim.Order
 import er.sim.ReinforceArmy
 import er.sim.RecruitArmy
+import er.sim.SplitArmy
+import er.sim.UnitTypes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -12,11 +15,16 @@ import er.sim.DisbandArmy as SimDisbandArmy
 import er.sim.DisbandGarrison as SimDisbandGarrison
 
 /**
- * Wire shape of a single order, mirroring [er.sim.Order]'s six variants one-to-one but carrying
+ * Wire shape of a single order, mirroring [er.sim.Order]'s eight variants one-to-one but carrying
  * no `empireId` — that comes from the submitting session, never the client, so a player can't
  * forge orders for another empire. Discriminated on the JSON key `type` (kotlinx.serialization's
  * default polymorphism discriminator, so no extra config is needed on the `Json` instance used
  * to decode it).
+ *
+ * A composition on the wire is an object keyed by unit type name; in an order, a type left out is
+ * zero. A recruit and a reinforce name either that or one number, never both: the number is that
+ * many infantry, which is all an order could say before unit types and all the frozen web client
+ * can say now.
  */
 @Serializable
 sealed class OrderDto {
@@ -26,11 +34,19 @@ sealed class OrderDto {
 
     @Serializable
     @SerialName("recruit")
-    data class Recruit(val strength: Int) : OrderDto()
+    data class Recruit(val strength: Int? = null, val counts: Map<String, Int>? = null) : OrderDto()
 
     @Serializable
     @SerialName("reinforce")
-    data class Reinforce(val armyId: Int, val amount: Int) : OrderDto()
+    data class Reinforce(val armyId: Int, val amount: Int? = null, val counts: Map<String, Int>? = null) : OrderDto()
+
+    @Serializable
+    @SerialName("split")
+    data class Split(val armyId: Int, val counts: Map<String, Int>, val path: List<Int> = emptyList()) : OrderDto()
+
+    @Serializable
+    @SerialName("merge")
+    data class Merge(val armyId: Int, val intoArmyId: Int) : OrderDto()
 
     @Serializable
     @SerialName("garrison")
@@ -55,11 +71,38 @@ sealed class OrderDto {
  */
 val ordersJson = Json { ignoreUnknownKeys = true }
 
-/** Attaches the submitting session's empire id to build the sim [Order] the pipeline consumes. */
+/** Counts by unit type id as the wire says them: by name, every type present. */
+fun countsByName(counts: List<Int>): Map<String, Int> = UnitTypes.NAMES.zip(counts).toMap()
+
+/** The inverse of [countsByName], a type left out being zero; null when a key names no unit type. */
+fun countsById(counts: Map<String, Int>): List<Int>? =
+    if (UnitTypes.NAMES.containsAll(counts.keys)) UnitTypes.NAMES.map { counts[it] ?: 0 } else null
+
+/**
+ * The units a recruit or a reinforce asks for, by type id, from its one [number] or its [counts];
+ * null when it carries both or neither, or names an unknown type.
+ */
+fun unitsById(number: Int?, counts: Map<String, Int>?): List<Int>? = when {
+    (number == null) == (counts == null) -> null
+    number != null -> UnitTypes.counts(infantry = number).toList()
+    else -> countsById(counts.orEmpty())
+}
+
+/** Counts the sim rejects, for a stored order whose own cannot be read. */
+private val NO_UNITS = emptyList<Int>()
+
+/**
+ * Attaches the submitting session's empire id to build the sim [Order] the pipeline consumes.
+ *
+ * Never throws: this runs inside the tick, over whatever is stored. A shape intake would have
+ * refused becomes an order the sim rejects, with a reason in the player's report.
+ */
 fun OrderDto.toSim(empireId: Int): Order = when (this) {
     is OrderDto.Move -> MoveArmy(empireId, armyId, path)
-    is OrderDto.Recruit -> RecruitArmy(empireId, strength)
-    is OrderDto.Reinforce -> ReinforceArmy(empireId, armyId, amount)
+    is OrderDto.Recruit -> RecruitArmy(empireId, unitsById(strength, counts) ?: NO_UNITS)
+    is OrderDto.Reinforce -> ReinforceArmy(empireId, armyId, unitsById(amount, counts) ?: NO_UNITS)
+    is OrderDto.Split -> SplitArmy(empireId, armyId, countsById(counts) ?: NO_UNITS, path)
+    is OrderDto.Merge -> MergeArmies(empireId, armyId, intoArmyId)
     is OrderDto.Garrison -> BuildGarrison(empireId, hex, strength)
     is OrderDto.DisbandArmy -> SimDisbandArmy(empireId, armyId)
     is OrderDto.DisbandGarrison -> SimDisbandGarrison(empireId, garrisonId)
