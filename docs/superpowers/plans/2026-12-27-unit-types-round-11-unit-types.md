@@ -128,10 +128,11 @@ else in an existing test stays as it is.
 
 `Army(id, empireId, hex, 100)`, `Army(…, strength = 100)`,
 `RecruitArmy(empireId, 100)` and `ReinforceArmy(empireId, armyId, 50)`
-keep compiling and mean infantry. All 64 `Army(` and 12
-`RecruitArmy(`/`ReinforceArmy(` call sites in the tests were classified
-for this table; twenty of them name the argument `strength =`, which is
-why the short constructors keep that parameter name. None is edited.
+keep compiling and mean infantry. Every `Army(` and `RecruitArmy(`
+call site in the tests, about seventy, was classified for this table
+(no test builds a `ReinforceArmy` today); twenty of them name the
+argument `strength =`, which is why the short constructors keep that
+parameter name. None is edited.
 
 ---
 
@@ -200,17 +201,23 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
     a force that fought an army and a garrison of one realm in the same
     tick; a `ForceDestroyed`; an `Economy` with `bankrupt = true`; an
     army removed with the cause `bankruptcy`; an army of 400 or more
-    standing through a tick; an applied `reinforce`; an applied
-    `disband_army`; and an `EmpireEliminated`. Script the war until
-    they all occur; 150 to 300 ticks is the scale.
+    standing through a tick; an applied `recruit`; a recruit rejected
+    `cannot afford`; an `ArmyMoved` that ends on forest or hills; an
+    applied `reinforce` (no sim test builds one today, so this war is
+    its only pin); an applied `disband_army`; and an
+    `EmpireEliminated`. Script the war until they all occur; 150 to 300
+    ticks is the scale.
+  - Besides the final digest, the running digest is recorded every 25
+    ticks, so that a failure names the first stretch that diverged.
 
 ```kotlin
 @Test fun `today's war, tick for tick`() {
-    val (digest, seen) = war()
+    val (digest, checkpoints, seen) = war()
     assertEquals(setOf("battle:army", "battle:garrison", "battle:army+garrison", "destroyed",
-        "bankrupt", "army lost to bankruptcy", "army of 400", "reinforce", "disband_army",
-        "eliminated"), seen)
-    assertEquals(PARITY_DIGEST, digest)   // recorded on main before round 11
+        "bankrupt", "army lost to bankruptcy", "army of 400", "recruit", "cannot afford",
+        "march over rough ground", "reinforce", "disband_army", "eliminated"), seen)
+    assertEquals(PARITY_CHECKPOINTS, checkpoints)   // every 25 ticks; recorded on main before round 11
+    assertEquals(PARITY_DIGEST, digest)
 }
 @Test fun `the war is the same war twice`() = assertEquals(war(), war())
 ```
@@ -222,8 +229,8 @@ class Army(val id: Int, val empireId: Int, var hex: Int, val counts: IntArray,
   the PR on it before going on, so that CI runs the recording on a
   second machine. The PR description names this commit's sha. What the
   reviewer checks: that commit's diff against the merge base is the new
-  test file and nothing else; the constant's line is byte for byte the
-  same at the PR's head; and the test's diff from that commit to the
+  test file and nothing else; the constants' lines are byte for byte
+  the same at the PR's head; and the test's diff from that commit to the
   head is `.strength` to `.size` only.
 - [ ] **Step 3: Write the failing tests** — `CompositionTest`:
 
@@ -402,8 +409,8 @@ private val t = Tuning()
     siege 15, and an army of infantry and siege 15.
   - `EmissionPassTest`, default tuning, a 60×60 map, the army at
     (30, 30), hexes owned after one pass: 100 cavalry 631, with control
-    50 under them; 100 infantry 331, with control 100; 200 cavalry
-    1,261; 100 infantry with 100 cavalry 817 (radius 16, under a cap of
+    50 under them; 100 infantry 331, with control 100 (a guard: it
+    passes already); 200 cavalry 1,261; 100 infantry with 100 cavalry 817 (radius 16, under a cap of
     17). The cap itself: 300 cavalry 1,261 (uncapped it would be radius
     26); 300 infantry with 100 cavalry 817 (the weighted cap is 16,
     uncapped 20); 400 infantry 721 and a garrison of 400 721 — these
@@ -412,8 +419,10 @@ private val t = Tuning()
     cavalry cost 2; a bankrupt army of 60, 30 and 10 is left with 54, 27
     and 9; an army bankrupted to zero in this pass is moved by
     `MovementPass` and emitted by `EmissionPass` without an exception.
-  - `ConfigTest`: `er.tuning.unitTypes.cavalry.movePoints = 60` reaches
-    cavalry's row and no other; the legacy `er.tuning.armyCostPerStrength = 7`
+  - `ConfigTest`: with all 24 keys `er.tuning.unitTypes.<name>.<field>`
+    set to 24 different values, the whole table is those values, each
+    in its own place; `er.tuning.unitTypes.cavalry.movePoints = 60`
+    alone reaches cavalry's row and no other; the legacy `er.tuning.armyCostPerStrength = 7`
     reaches infantry's `cost`; with `er.tuning.unitTypes.infantry.cost = 9`
     beside it, 9 wins; the legacy `er.tuning.emissionRadiusMax = 12` sets
     both `emissionRadiusMax` and infantry's `maxRadius`.
@@ -467,7 +476,9 @@ data class Combatant(
 
 - [ ] **Step 1: Write the failing tests** in `BattlePassTest`, on its
   20×20 plains world with no hex owned, so no home-ground factor
-  applies. Realm 1's force stands at (5, 5), realm 2's within contact.
+  applies, and with default `Tuning()` — not the file's `flatTuning()`
+  — so a garrison hits at 150 %. Realm 1's force stands at (5, 5),
+  realm 2's within contact.
 
   | Realm 1 | Realm 2 | After one pass |
   |---|---|---|
@@ -486,19 +497,32 @@ data class Combatant(
   same two lists on its `Opponent`.
   A garrison's `BattleTick` carries `null` for both.
 
-  Two more cases:
+  Four more cases:
   - **Infantry keeps today's shares against a mix** (a guard, passes
     already): with `flatTuning(attritionDivisor = 1)`, 100 infantry of
     realm 1 against realm 2's two armies of 100 and its garrison of
     100, nothing owned. The shares are 34, 33 and 33: the lower-id
     army is left with 66 and the other army and the garrison with 67.
-  - **Five million siege troops** against a garrison of 1,000 destroy
-    it in one pass. In `Int` the blow overflows at the terrain factor
-    and the garrison loses one.
+  - **The top-up is not infantry's alone.** With
+    `flatTuning(attritionDivisor = 1)`, 100 cavalry against realm 2's
+    armies of 100 and 70 infantry, nothing owned. The blow is 60
+    against both, the shares 35 and 25: the armies are left with 65
+    and 45. Without the top-up the second would have 46.
+  - **A typed blow passes through the factors.** Default `Tuning()`.
+    100 cavalry at (5, 5), whose whole seven-hex disc realm 1 owns;
+    100 infantry of realm 2 at (7, 5), owning nothing. The cavalry's
+    blow is 60 at 125 %, 75: the infantry is left with 93 and the
+    cavalry with 90.
+  - **Five million siege troops** against a garrison of 2,000,000
+    destroy it in one pass. Today the garrison is left with 1,500,000,
+    hit as by five million infantry; with the power right and the
+    arithmetic in `Int`, the blow overflows at the terrain factor and
+    the garrison loses one.
 - [ ] **Step 2: Run them**, in two stages. First with the report
   assertions left out: the infantry row and the infantry-against-a-mix
   case pass already and stay as guards; the others fail on their
-  numbers (a siege army hits a garrison as 100 today). Then add the
+  numbers (a siege army hits a garrison as 100 today, cavalry hits as
+  infantry). Then add the
   report assertions: they do not compile.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run the gate.** Expected: all green — every existing
@@ -656,8 +680,14 @@ object UnitTypes {
   - A reinforce of `listOf(0, 20)` on an army at the capital adds 20
     cavalry; the same order for an army elsewhere is rejected as today.
   - A recruit of `listOf(-5, 10)`, of `listOf(0, 0, 0)`, of
-    `listOf(1, 1, 1, 1)` and of `emptyList()` is rejected and costs
-    nothing.
+    `listOf(1, 1, 1, 1)`, of `listOf(1, 1, 1, 0)` and of `emptyList()`
+    is rejected and costs nothing.
+  - A disbanded army of 60, 30 and 10 is reported with
+    `strength == 100` and `counts == listOf(60, 30, 10)`.
+  - Where a case needs another realm's army, that realm has a treasury
+    of its own and its army stands more than `battleContactRadius`
+    from every army of realm 1 — or the tick's battle and bankruptcy
+    change the world for reasons that are not the order's.
   - A split of `listOf(0, 40)` from an army of 100 infantry and 40
     cavalry that itself has a path three steps west, with a five-step
     path east for the detachment: the new army has the next entity id
@@ -772,7 +802,8 @@ world can hold anything but infantry.
   `TickSchedulerTest.kt`, `EndToEndWarTest.kt`
 
 **Interfaces:**
-- Consumes: the orders and events of Task 5.
+- Consumes: the orders and events of Task 5; `lossByType` and
+  `countsAfter` on `BattleTick` from Task 3.
 - Produces — the wire shapes. On the wire a composition is an object
   keyed by the type's wire name, with every type present:
   `{"infantry":100,"cavalry":50,"siege":0}`. The order of the keys
@@ -812,7 +843,11 @@ world can hold anything but infantry.
   - `toSim` never throws: a shape that intake would refuse maps to an
     order the sim rejects.
 
-- [ ] **Step 1: Write the failing tests.**
+- [ ] **Step 1: Write the failing tests.** The same-tick bankruptcy of
+  Tasks 5 and 6 applies here too: `TickSchedulerTest.seedEmpire` owns
+  one hex, so a typed recruit in these tests must leave the realm able
+  to pay that tick's upkeep, or the world will hold nine tenths of what
+  was ordered.
   - `OrderRoutesTest`: with treasury 1,000, a recruit of
     `{"cavalry":50}` alone is queued; the same recruit followed by a
     recruit of one infantry is refused as a whole, the second order
@@ -839,8 +874,10 @@ world can hold anything but infantry.
     40 cavalry `strength == 100` and
     `counts == {"infantry":60,"cavalry":40,"siege":0}`, in `me.armies`
     and in `forces`.
-  - `EndToEndWarTest`, new: over HTTP a player recruits cavalry, splits
-    it with a path and merges it back the tick after; after each tick
+  - `EndToEndWarTest`, new: over HTTP a player recruits cavalry and
+    splits it with a path; the tick after, moves the parent to the
+    hex the detachment reached; the tick after that, merges them —
+    intake checks that the two stand on one hex; after each tick
     `/world/meta` shows the counts; and the world read back from the
     repository after the last tick holds the same counts.
 - [ ] **Step 2: Run them** —
