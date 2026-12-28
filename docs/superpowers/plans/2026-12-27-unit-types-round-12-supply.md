@@ -250,7 +250,7 @@ Focus 1.
   see "Choices". A **recruit** is a new army and therefore full.
   `applyMergeArmies` takes the tuning for this.
 
-- [ ] **Step 1: Write the failing tests.** Before touching the encoder,
+- [x] **Step 1: Write the failing tests.** Before touching the encoder,
   copy its current body into `SnapshotTest` as `encodeV7`, beside
   `encodeV1`…`encodeV6`; it writes the literal `7`.
 
@@ -353,20 +353,20 @@ private val still = t.copy(stockRefillPerTick = 0)
   one expectation to what the pass leaves, 4 and `false`, and says
   so.)
 
-- [ ] **Step 2: Run them.** Expected: none compiles (`stock`,
+- [x] **Step 2: Run them.** Expected: none compiles (`stock`,
   `connected`, `stockLevel`, the tuning fields); with the fields in and
   nothing else, the split and merge cases fail on their numbers, the v8
   round trip fails with the stock back at `FULL_STOCK`, the version
   test fails `expected 8`, and the server test fails with the stock
   reset. The v7 test passes as soon as it compiles and must keep
   passing.
-- [ ] **Step 3: Implement** the fields, the tuning values and their
+- [x] **Step 3: Implement** the fields, the tuning values and their
   `require`s, the config keys (with a comment line each in
   `application.conf`'s `tuning` block, as the unit type keys have),
   split and merge, and version 8 in `encode` and `decode`.
-- [ ] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
+- [x] **Step 4: Run the gate.** Expected: all green, `ParityWarTest`
   untouched and the version 1 to 7 tests included.
-- [ ] **Step 5: Commit** — `feat(sim): a supply stock on every army, snapshot v8`.
+- [x] **Step 5: Commit** — `feat(sim): a supply stock on every army, snapshot v8`.
 
 Once this task is on `main`, the first tick a world runs is saved as
 version 8, and a build from before this task refuses to load it. There
@@ -403,7 +403,7 @@ yet.
     reach, clamped to the map without `Int` overflow: a reach of
     `Int.MAX_VALUE` is legal.
 
-- [ ] **Step 1: Write the failing tests** in `ArmySupplyPassTest`, on a
+- [x] **Step 1: Write the failing tests** in `ArmySupplyPassTest`, on a
   hand-built 20×9 plains world with realm 1's capital at `(1, 4)` and
   realm 2's at `(18, 4)`:
   - realm 1 owns columns 0 to 5 and a patch at columns 8 to 9: columns
@@ -435,12 +435,12 @@ yet.
     corner of the map with a reach larger than the map, and with a
     reach of `Int.MAX_VALUE`, does not throw and is true wherever
     realm 1 has connected land at all.
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :sim:test --tests '*ArmySupplyPassTest*'`. Expected: none
   compiles.
-- [ ] **Step 3: Implement the two functions.**
-- [ ] **Step 4: Run the gate.** Expected: all green.
-- [ ] **Step 5: Commit** — `feat(sim): a realm's connected land, and an army's reach to it`.
+- [x] **Step 3: Implement the two functions.**
+- [x] **Step 4: Run the gate.** Expected: all green.
+- [x] **Step 5: Commit** — `feat(sim): a realm's connected land, and an army's reach to it`.
 
 ### Task 3: The supply pass
 
@@ -502,7 +502,7 @@ data class Starving(
   `countsByName`, as a battle event does. A `force_lost` with cause
   `starvation` needs no change: `cause` is a string on the wire.
 
-- [ ] **Step 1: Write the failing tests.** In `ArmySupplyPassTest`,
+- [x] **Step 1: Write the failing tests.** In `ArmySupplyPassTest`,
   calling `ArmySupplyPass.run` on a 40×9 plains world where realm 1
   holds its capital at `(1, 4)` and columns 0 to 5 at control 255, an
   army "at home"
@@ -603,7 +603,7 @@ data class Starving(
   they are, and a report stored before this round, which has no
   `stock`, is served as it was.
 
-- [ ] **Step 2: Run them.** Expected: none compiles (`run`, the three
+- [x] **Step 2: Run them.** Expected: none compiles (`run`, the three
   events). Declaring the events forces two things before anything
   compiles again, because both are a `when` over every event type:
   the new branch in `ParityWarTest`'s `Digest.event`, and the three
@@ -614,15 +614,15 @@ data class Starving(
   then until its other two edits are made (the `stockMax`, and the
   filter in `Digest.reports`); each of the two is needed on its own:
   watch it fail with only one.
-- [ ] **Step 3: Implement `run`,** put it in the tick with a comment
+- [x] **Step 3: Implement `run`,** put it in the tick with a comment
   that says why there — after every pass that moves land, before the
   pass that removes the dead and eliminates realms (design 6.2) — and
   map the three events in `TickScheduler`.
-- [ ] **Step 4: Run the gate.** Expected: all green, with
+- [x] **Step 4: Run the gate.** Expected: all green, with
   `PARITY_DIGEST` and `PARITY_CHECKPOINTS` as they were. If any test
   outside this task's list changes its result, stop and name it on the
   issue (Global Constraints).
-- [ ] **Step 5: Commit** — `feat(sim): armies live on a supply stock — cut off, they drain and starve`.
+- [x] **Step 5: Commit** — `feat(sim): armies live on a supply stock — cut off, they drain and starve`.
 
 What this does to a world that is already running, in the words the PR
 description uses: on the first tick, every army more than eight hexes
@@ -657,7 +657,7 @@ and are there to recognise a war gone wrong, not to assert.
 **Interfaces:**
 - Consumes: default `Tuning()`, the orders, the events of Task 3.
 
-- [ ] **Step 1: Write the wars.** One test each.
+- [x] **Step 1: Write the wars.** One test each.
   - **The cut** (war 6). An 80×9 map. Realm 1: capital `(3, 4)` with a
     garrison of 200 on it, columns 0 to 10 at control 255, columns 11
     to 30 at control 20 — the thinly held line — a treasury of 8,000,
@@ -742,13 +742,13 @@ and are there to recognise a war gone wrong, not to assert.
     `amount must be positive` — each with an order that has both
     faults; in `SoakTest`'s second soak, one assertion that at least
     one recruit was applied.
-- [ ] **Step 2: Run them** —
+- [x] **Step 2: Run them** —
   `./gradlew :sim:test --tests '*SupplyWarsTest*' --tests '*SoakTest*'`.
   Expected: green. These pin rules Tasks 1 to 3 built; a war that
   cannot be made to pass with the default values is not fixed by
   moving a number or a hex until it does. Stop, and say so on the
   issue with the ticks the war produced.
-- [ ] **Step 3: Prove each war can fail.** In a local, uncommitted
+- [x] **Step 3: Prove each war can fail.** In a local, uncommitted
   edit, change one value and watch the named war fail, then revert:
   `supplyReach` to 40 (the cut: the besieger is never cut off); the
   pass draining two a cut-off tick instead of one (the cut: the first
@@ -761,8 +761,8 @@ and are there to recognise a war gone wrong, not to assert.
   second, is a change in the pass and not in the tuning: the war
   reads its ticks from the tuning and would agree with a changed
   value. The PR description lists the six failures seen.
-- [ ] **Step 4: Run the gate.** Expected: all green.
-- [ ] **Step 5: Commit** — `test(sim): the scripted wars of supply`.
+- [x] **Step 4: Run the gate.** Expected: all green.
+- [x] **Step 5: Commit** — `test(sim): the scripted wars of supply`.
 
 ### Task 5: The server shows supply
 
@@ -784,7 +784,7 @@ Composition and supply state are public, like the rest of the map
   default value. Every field these shapes have today keeps its name
   and value.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `WorldRoutesTest`: `/world/meta` for a world with one army at home
     that has never ticked and one set to `stock = 5`, `connected =
     false`: the owner's own armies read `"stock":16,"connected":true`
@@ -802,17 +802,17 @@ Composition and supply state are public, like the rest of the map
     false` and `stock`, and that player's own report holds no supply
     event of the first player's. A realm's report is its own; the
     state of the map is everyone's.
-- [ ] **Step 2: Run them.** Expected: the new cases fail on the
+- [x] **Step 2: Run them.** Expected: the new cases fail on the
   missing keys; the guard passes already.
-- [ ] **Step 3: Implement** the two fields where the shapes are built.
-- [ ] **Step 4: Run the gate,** and the client's own, untouched:
+- [x] **Step 3: Implement** the two fields where the shapes are built.
+- [x] **Step 4: Run the gate,** and the client's own, untouched:
   `cd client && npx vitest run && npx tsc --noEmit && npx vite build`.
   Expected: all green. In the PR description, say what `client/src`
   does with a report event of a type it does not know and with an
   unknown key on an army (it filters events by the types it names, and
   reads only the keys it names — confirm both in the source, with file
   and line).
-- [ ] **Step 5: Commit** — `feat(server): an army's stock and connection on the map`.
+- [x] **Step 5: Commit** — `feat(server): an army's stock and connection on the map`.
 
 ### Task 6: Round close (Georg and Georg's session)
 
