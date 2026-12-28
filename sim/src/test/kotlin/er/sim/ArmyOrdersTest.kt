@@ -389,6 +389,35 @@ class ArmyOrdersTest {
         assertEquals(8, into.stock)
     }
 
+    /**
+     * Carries out one order and nothing else of the tick. A whole tick cannot show what the two cases
+     * below pin: its supply pass turns every marker into a number before anyone can look.
+     */
+    private fun applyAlone(s: WorldState, order: Order) {
+        val apply = TickPipeline::class.java.getDeclaredMethod(
+            "applyOrder", WorldState::class.java, Order::class.java, Tuning::class.java, TickReport::class.java,
+        )
+        apply.isAccessible = true
+        val r = TickReport(s.tick)
+        apply.invoke(TickPipeline, s, order, t, r)
+        assertEquals(emptyList(), r.rejections())
+    }
+
+    @Test fun `a detachment of an army that has never ticked holds the marker, not a number`() {
+        val s = world()
+        val parent = s.addArmy(UnitTypes.counts(infantry = 100))
+        applyAlone(s, SplitArmy(1, parent.id, listOf(40)))
+        assertEquals(listOf(Army.FULL_STOCK, Army.FULL_STOCK), s.armies.map { it.stock })
+    }
+
+    @Test fun `a merge of two armies that have never ticked leaves a number, not the marker`() {
+        val s = world()
+        val into = s.addArmy(UnitTypes.counts(infantry = 100))
+        val joining = s.addArmy(UnitTypes.counts(infantry = 50))
+        applyAlone(s, MergeArmies(1, joining.id, into.id))
+        assertEquals(listOf(t.stockMax), s.armies.map { it.stock })
+    }
+
     @Test fun `a merge of two huge armies weighs their stocks without overflow`() {
         val s = world()
         val into = s.addArmy(UnitTypes.counts(infantry = 1_500_000_000)).also { it.stock = 16 }
@@ -432,6 +461,18 @@ class ArmyOrdersTest {
         // More than the army has, before the half that would be left.
         assertRefused(SplitArmy(1, 1, listOf(16)), "split", "not enough units") {
             world().also { it.addArmy(UnitTypes.counts(infantry = 15)) }
+        }
+    }
+
+    @Test fun `a reinforce with two things wrong is refused for the first of them`() {
+        val hundred = UnitTypes.counts(infantry = 100)
+        // Another realm's army, before its standing away from the capital.
+        assertRefused(ReinforceArmy(1, 1, 50), "reinforce", "army not found or not owned") {
+            world().also { it.addRival(hundred) }
+        }
+        // Away from the capital, before the units that are none.
+        assertRefused(ReinforceArmy(1, 1, 0), "reinforce", "army not at capital") {
+            world().also { it.addArmy(hundred, hex = capital + 1) }
         }
     }
 

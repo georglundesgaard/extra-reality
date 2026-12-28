@@ -166,6 +166,9 @@ class CompositionTest {
         }
     }
 
+    /** Stored in every snapshot of a world that has not ticked: another value would load as a number. */
+    @Test fun `the full stock marker is the largest Int`() = assertEquals(Int.MAX_VALUE, Army.FULL_STOCK)
+
     @Test fun `changing one type leaves the others and the rest of the tuning alone`() {
         val changed = Tuning(cityIncome = 7).withUnitType(UnitTypes.CAVALRY) { it.copy(cost = 99) }
         assertEquals(99, changed.unitTypes[UnitTypes.CAVALRY].cost)

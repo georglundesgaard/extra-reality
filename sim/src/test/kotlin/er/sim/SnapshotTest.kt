@@ -265,6 +265,33 @@ class SnapshotTest {
         assertContentEquals(bytes, Snapshot.encode(back))
     }
 
+    @Test fun `a stock outside what the tuning allows is stored as it is`() {
+        val stocks = listOf(-3, Int.MIN_VALUE, Tuning().stockMax + 1, 40)
+        val s = sample()
+        for ((i, stock) in stocks.withIndex()) s.armies += Army(90 + i, 2, 3, 100).also { it.stock = stock }
+        assertEquals(stocks, Snapshot.decode(Snapshot.encode(s)).armies.drop(1).map { it.stock })
+    }
+
+    /**
+     * The other v8 cases go through the encoder and back, and would not see the two fields swapped,
+     * or moved, on both sides alike.
+     */
+    @Test fun `a v8 army record is its counts, its stock, its connection and its path, byte for byte`() {
+        val s = sample().also {
+            it.armies.clear()
+            it.armies += Army(90, 2, 3, UnitTypes.counts(60, 30, 10), ArrayDeque(listOf(4, 5)))
+                .also { a -> a.stock = 5; a.connected = false }
+        }
+        val written = encodeV8With(stock = 5, connected = false)
+        assertContentEquals(unzipped(written), unzipped(Snapshot.encode(s)))
+
+        val back = Snapshot.decode(written)
+        val a = back.armies.single()
+        assertEquals(5, a.stock); assertEquals(false, a.connected)
+        assertContentEquals(intArrayOf(60, 30, 10), a.counts); assertEquals(listOf(4, 5), a.path.toList())
+        assertEquals(80, back.garrisons.single().strength)
+    }
+
     @Test fun `a v7 snapshot decodes with every army full and connected`() {
         val s = sample().also { it.armies += Army(90, 1, 3, UnitTypes.counts(60, 30, 10), ArrayDeque(listOf(4, 5))) }
         val a = Snapshot.decode(encodeV7(s)).armies.first { it.id == 90 }
@@ -273,6 +300,43 @@ class SnapshotTest {
     }
 
     @Test fun `the snapshot version is 8`() = assertEquals(8, Snapshot.VERSION)
+
+    private fun unzipped(bytes: ByteArray): ByteArray =
+        java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).use { it.readBytes() }
+
+    /** The v8 layout, written by hand: [sample]'s world with army 90 alone in it, 60, 30 and 10 of the three types. */
+    private fun encodeV8With(stock: Int, connected: Boolean): ByteArray {
+        val s = sample()
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { gzip ->
+            java.io.DataOutputStream(gzip).use { dos ->
+                dos.writeInt(8)
+                dos.writeInt(s.width); dos.writeInt(s.height)
+                dos.writeLong(s.tick); dos.writeLong(s.seed); dos.writeInt(s.nextEntityId)
+                dos.write(s.terrain); dos.write(wideOwnerBytes(s)); dos.write(s.control)
+                dos.writeInt(s.empires.size)
+                for (e in s.empires) {
+                    dos.writeInt(e.id); dos.writeUTF(e.name); dos.writeInt(e.capitalHex)
+                    dos.writeInt(e.treasury); dos.writeBoolean(e.eliminated)
+                }
+                dos.writeInt(1) // one army: id, empire, hex, its counts, its stock, its connection, its path
+                dos.writeInt(90); dos.writeInt(2); dos.writeInt(3)
+                dos.writeInt(3); dos.writeInt(60); dos.writeInt(30); dos.writeInt(10)
+                dos.writeInt(stock)
+                dos.writeBoolean(connected)
+                dos.writeInt(2); dos.writeInt(4); dos.writeInt(5)
+                dos.writeInt(s.garrisons.size)
+                for (g in s.garrisons) {
+                    dos.writeInt(g.id); dos.writeInt(g.empireId); dos.writeInt(g.hex); dos.writeInt(g.strength)
+                }
+                dos.writeInt(0) // no cities
+                dos.write(s.edges)
+                dos.writeInt(0) // no news owed
+                for (e in s.empires) dos.writeInt(e.colorIndex)
+            }
+        }
+        return buffer.toByteArray()
+    }
 
     /** The v7 layout, written by hand: [sample]'s world with army 90 alone in it, holding [counts]. */
     private fun encodeV7With(counts: IntArray): ByteArray {
