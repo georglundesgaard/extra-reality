@@ -78,8 +78,8 @@ data class CityDto(
 /**
  * [strength] is the army's size, the sum of [counts] over the unit types, which are keyed by name.
  * [stock] is the ticks of supplies it has left ([er.sim.Army.stockLevel]) and [connected] whether
- * its realm's land fed it when a tick last decided. Neither has a default value: a property that
- * equals its default is left off the wire, and a full, connected army would lose both keys.
+ * its realm's land fed it when a tick last decided. Neither has a default value, so both keys are
+ * on the wire for every army whatever the encoder does with defaults.
  */
 @Serializable
 data class ArmyDto(
