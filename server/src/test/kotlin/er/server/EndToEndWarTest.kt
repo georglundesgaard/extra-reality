@@ -291,4 +291,58 @@ class EndToEndWarTest {
             stored.armies.associate { it.id to it.counts.toList() },
         )
     }
+
+    /**
+     * Round 12: an army sent at the rival's capital outruns its own land on the third tick. Its
+     * owner is told so in its report; the rival is told nothing, and sees it on the map.
+     */
+    @Test fun `an army that outruns its land is cut off, for its owner to read and for everyone to see`() = testApplication {
+        val deps = testDeps()
+        cleanTables(deps)
+        val s = deps.world.state
+        val empireA = Spawn.spawnEmpire(s, deps.cfg.tuning, "Empire A")
+        val empireB = Spawn.spawnEmpire(s, deps.cfg.tuning, "Empire B")
+        val army = s.armies.single { it.empireId == empireA.id }
+        val armyId = army.id
+        val route = landPath(s, army.hex, empireB.capitalHex, deps.cfg.tuning)
+        application { module(deps) }
+        val clientA = createClient { install(HttpCookies) }
+        val clientB = createClient { install(HttpCookies) }
+        loginAs(clientA, deps, "supply-war-a", empireId = empireA.id)
+        loginAs(clientB, deps, "supply-war-b", empireId = empireB.id)
+
+        submitOrders(clientA, """[{"type":"move","armyId":$armyId,"path":${pathJson(route)}}]""")
+        val scheduler = TickScheduler(deps.cfg, deps.world, deps.repo, deps.events)
+        repeat(4) { assertNotNull(scheduler.runOneTick()) }
+
+        /** The army's (stock, connected) in a list of armies as `/world/meta` shows it. */
+        fun supply(of: JsonElement): Pair<Int?, Boolean?> = of.jsonObject.getValue("armies").jsonArray
+            .map { it.jsonObject }.single { it.getValue("id").jsonPrimitive.int == armyId }
+            .let { it["stock"]?.jsonPrimitive?.int to it["connected"]?.jsonPrimitive?.boolean }
+        fun publicSupply(meta: JsonObject) = supply(
+            meta.getValue("forces").jsonArray.single { it.jsonObject.getValue("empireId").jsonPrimitive.int == empireA.id },
+        )
+        val metaA = meta(clientA)
+        assertEquals(14 to false, supply(metaA.getValue("me")), "cut on tick 3 with 15 left, one more spent on tick 4")
+        assertEquals(14 to false, publicSupply(metaA))
+        assertEquals(14 to false, publicSupply(meta(clientB)), "the rival sees that the army is cut off")
+
+        /** The supply events in [empireId]'s own report, oldest first, each with its tick. */
+        suspend fun supplyEvents(client: HttpClient, empireId: Int): List<Pair<Long, JsonObject>> {
+            val resp = client.get("/world/report/history")
+            assertEquals(HttpStatusCode.OK, resp.status)
+            val reports = Json.parseToJsonElement(resp.bodyAsText()).jsonArray.map { it.jsonObject }.reversed()
+            assertEquals(listOf(1L, 2L, 3L, 4L), reports.map { it.getValue("tick").jsonPrimitive.long })
+            return reports.flatMap { report ->
+                report.getValue("perEmpire").jsonObject.getValue("$empireId").jsonObject.getValue("events").jsonArray
+                    .map { report.getValue("tick").jsonPrimitive.long to it.jsonObject }
+            }.filter { (_, e) -> e.getValue("type").jsonPrimitive.content in setOf("supply_cut", "supply_restored", "starving") }
+        }
+        val (tick, cut) = supplyEvents(clientA, empireA.id).single()
+        assertEquals(3L, tick)
+        assertEquals("supply_cut", cut.getValue("type").jsonPrimitive.content)
+        assertEquals(armyId, cut.getValue("forceId").jsonPrimitive.int)
+        assertEquals(15, cut.getValue("stock").jsonPrimitive.int)
+        assertEquals(emptyList(), supplyEvents(clientB, empireB.id), "a cut is told to the army's own realm only")
+    }
 }

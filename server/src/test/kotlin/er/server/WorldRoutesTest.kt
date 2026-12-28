@@ -773,4 +773,84 @@ class WorldRoutesTest {
             "a rival's army is as public as its size",
         )
     }
+
+    /** Realm 1's army 1 at home, never ticked, and its army 9, cut off with five ticks of stock left. */
+    private fun seedSupplied(deps: ServerDeps): Triple<Int, Int, Int> {
+        val seeded = seedEmpire(deps)
+        val (capital, armyHex, _) = seeded
+        seedEnemyEmpire(deps, exclude = setOf(capital, armyHex))
+        deps.world.state.armies += Army(
+            id = 9, empireId = 1, hex = capital, counts = UnitTypes.counts(infantry = 60, cavalry = 40),
+        ).apply { stock = 5; connected = false }
+        return seeded
+    }
+
+    /** Realm 1's armies by id in a `/world/meta` body: its public ones, and its own when the body is the owner's. */
+    private fun realm1Armies(body: String): Pair<Map<Int, JsonObject>, Map<Int, JsonObject>> {
+        fun byId(of: JsonElement) = of.jsonObject.getValue("armies").jsonArray.map { it.jsonObject }
+            .associateBy { it.getValue("id").jsonPrimitive.int }
+        val meta = Json.parseToJsonElement(body).jsonObject
+        val public = meta.getValue("forces").jsonArray.single { it.jsonObject.getValue("empireId").jsonPrimitive.int == 1 }
+        val me = meta.getValue("me")
+        return byId(public) to if (me.jsonObject.getValue("empireId").jsonPrimitive.int == 1) byId(me) else emptyMap()
+    }
+
+    /**
+     * Both keys on every army, the full and connected one included: the server's Json leaves a
+     * property that equals its default off the wire, so neither field may have one.
+     */
+    @Test fun `meta shows an army's stock and connection, to its owner and to everyone`() = testApplication {
+        val deps = testDeps()
+        seedSupplied(deps)
+        application { module(deps) }
+        val owner = createClient { install(HttpCookies) }
+        val rival = createClient { install(HttpCookies) }
+        loginAs(owner, deps, "supply-owner", empireId = 1)
+        loginAs(rival, deps, "supply-rival", empireId = 2)
+
+        val (publicToOwner, own) = realm1Armies(owner.get("/world/meta").bodyAsText())
+        val (publicToRival, _) = realm1Armies(rival.get("/world/meta").bodyAsText())
+        for ((view, armies) in mapOf("own" to own, "public, owner" to publicToOwner, "public, rival" to publicToRival)) {
+            assertEquals(setOf(1, 9), armies.keys, view)
+            assertContains(armies.getValue(1).toString(), """"stock":16,"connected":true""", message = view)
+            assertContains(armies.getValue(9).toString(), """"stock":5,"connected":false""", message = view)
+        }
+    }
+
+    @Test fun `the stock meta shows is read under the server's own tuning`() = testApplication {
+        val deps = testDeps().let {
+            val cfg = it.cfg.copy(tuning = it.cfg.tuning.copy(stockMax = 3))
+            ServerDeps(cfg = cfg, ds = it.ds, accounts = it.accounts, world = it.world, repo = it.repo, events = it.events)
+        }
+        seedSupplied(deps)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "supply-tuning", empireId = 1)
+
+        val (public, own) = realm1Armies(client.get("/world/meta").bodyAsText())
+        for (army in own.values + public.values) assertEquals(3, army["stock"]?.jsonPrimitive?.int, "$army")
+    }
+
+    /** What the frozen web client reads: every key the two shapes had before supply, with its value. */
+    @Test fun `the army shapes keep every key they had before supply`() = testApplication {
+        val deps = testDeps()
+        val (capital, armyHex, pathHex) = seedSupplied(deps)
+        application { module(deps) }
+        val client = createClient { install(HttpCookies) }
+        loginAs(client, deps, "supply-guard", empireId = 1)
+
+        val (public, own) = realm1Armies(client.get("/world/meta").bodyAsText())
+        fun before(armies: Map<Int, JsonObject>) = armies.mapValues { (_, army) -> JsonObject(army - "stock" - "connected") }
+        fun shape(id: Int, hex: Int, infantry: Int, cavalry: Int, path: String = "") = Json.parseToJsonElement(
+            """{"id":$id,"hex":$hex,"strength":100,$path"counts":{"infantry":$infantry,"cavalry":$cavalry,"siege":0}}""",
+        ).jsonObject
+        assertEquals(mapOf(1 to shape(1, armyHex, 100, 0), 9 to shape(9, capital, 60, 40)), before(public))
+        assertEquals(
+            mapOf(
+                1 to shape(1, armyHex, 100, 0, path = """"path":[$pathHex],"""),
+                9 to shape(9, capital, 60, 40, path = """"path":[],"""),
+            ),
+            before(own),
+        )
+    }
 }
