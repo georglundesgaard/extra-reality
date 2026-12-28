@@ -75,7 +75,12 @@ data class CityDto(
     val discoveredTick: Long,
 )
 
-/** [strength] is the army's size, the sum of [counts] over the unit types, which are keyed by name. */
+/**
+ * [strength] is the army's size, the sum of [counts] over the unit types, which are keyed by name.
+ * [stock] is the ticks of supplies it has left ([er.sim.Army.stockLevel]) and [connected] whether
+ * its realm's land fed it when a tick last decided. Neither has a default value: a property that
+ * equals its default is left off the wire, and a full, connected army would lose both keys.
+ */
 @Serializable
 data class ArmyDto(
     val id: Int,
@@ -83,6 +88,8 @@ data class ArmyDto(
     val strength: Int,
     val path: List<Int>,
     val counts: Map<String, Int> = emptyMap(),
+    val stock: Int,
+    val connected: Boolean,
 )
 
 @Serializable
@@ -99,7 +106,8 @@ data class MeDto(
 /**
  * Publicly-visible army position — everyone sees everyone's army positions (no fog of war), but
  * NOT their pending orders: [path] deliberately has no public equivalent, so waypoints stay
- * private to the owning empire (only visible via [MeDto.armies]).
+ * private to the owning empire (only visible via [MeDto.armies]). [stock] and [connected] are
+ * public, as in [ArmyDto]: a raider has to see that the cut worked.
  */
 @Serializable
 data class PublicArmyDto(
@@ -107,6 +115,8 @@ data class PublicArmyDto(
     val hex: Int,
     val strength: Int,
     val counts: Map<String, Int> = emptyMap(),
+    val stock: Int,
+    val connected: Boolean,
 )
 
 @Serializable
@@ -291,7 +301,12 @@ fun Route.worldRoutes(deps: ServerDeps) {
                 empireId = empireId,
                 treasury = empire?.treasury ?: 0,
                 armies = s.armies.filter { it.empireId == empireId }
-                    .map { ArmyDto(it.id, it.hex, it.size, it.path.toList(), countsByName(it.counts.toList())) },
+                    .map {
+                        ArmyDto(
+                            it.id, it.hex, it.size, it.path.toList(), countsByName(it.counts.toList()),
+                            it.stockLevel(deps.cfg.tuning), it.connected,
+                        )
+                    },
                 garrisons = s.garrisons.filter { it.empireId == empireId }
                     .map { GarrisonDto(it.id, it.hex, it.strength) },
             )
@@ -303,7 +318,12 @@ fun Route.worldRoutes(deps: ServerDeps) {
             EmpireForcesDto(
                 empireId = empire.id,
                 armies = s.armies.filter { it.empireId == empire.id }
-                    .map { PublicArmyDto(it.id, it.hex, it.size, countsByName(it.counts.toList())) },
+                    .map {
+                        PublicArmyDto(
+                            it.id, it.hex, it.size, countsByName(it.counts.toList()),
+                            it.stockLevel(deps.cfg.tuning), it.connected,
+                        )
+                    },
                 garrisons = s.garrisons.filter { it.empireId == empire.id }
                     .map { GarrisonDto(it.id, it.hex, it.strength) },
             )
