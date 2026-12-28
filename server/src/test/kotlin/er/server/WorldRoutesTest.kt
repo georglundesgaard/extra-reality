@@ -796,8 +796,8 @@ class WorldRoutesTest {
     }
 
     /**
-     * Both keys on every army, the full and connected one included: the server's Json leaves a
-     * property that equals its default off the wire, so neither field may have one.
+     * Both keys on every army, the full and connected one included. Neither field has a default
+     * value, so this holds whatever the encoder does with defaults.
      */
     @Test fun `meta shows an army's stock and connection, to its owner and to everyone`() = testApplication {
         val deps = testDeps()
