@@ -575,6 +575,44 @@ class ArmyOrdersTest {
         }
     }
 
+    @Test fun `a realm that does not own its capital hex cannot reinforce`() {
+        val hundred = UnitTypes.counts(infantry = 100)
+        // Held by nobody.
+        assertRefused(ReinforceArmy(1, 1, 50), "reinforce", "capital not owned") {
+            world().also { it.addArmy(hundred); it.owner[capital] = 0; it.control[capital] = 0 }
+        }
+        // Held by a rival, whose own army is far away.
+        assertRefused(ReinforceArmy(1, 1, 50), "reinforce", "capital not owned") {
+            world().also { it.addArmy(hundred); it.addRival(hundred); it.owner[capital] = 2 }
+        }
+    }
+
+    @Test fun `a reinforce is refused for the first thing wrong with it, in the sim's order`() {
+        val hundred = UnitTypes.counts(infantry = 100)
+        // The realm, before an army that does not exist.
+        assertRefused(ReinforceArmy(1, 77, 50), "reinforce", "empire not found or eliminated") {
+            world().also { it.empires[0].eliminated = true }
+        }
+        // The army's hex, before the capital's owner.
+        assertRefused(ReinforceArmy(1, 1, 50), "reinforce", "army not at capital") {
+            world().also { it.addArmy(hundred, hex = capital + 1); it.owner[capital] = 0; it.control[capital] = 0 }
+        }
+        // The capital's owner, before the units that are none.
+        assertRefused(ReinforceArmy(1, 1, 0), "reinforce", "capital not owned") {
+            world().also { it.addArmy(hundred); it.owner[capital] = 0; it.control[capital] = 0 }
+        }
+        // The size limit, before the treasury.
+        assertRefused(ReinforceArmy(1, 1, 100), "reinforce", "too many units", free) {
+            world(treasury = 0).also { it.addArmy(UnitTypes.counts(infantry = Int.MAX_VALUE - 10)) }
+        }
+    }
+
+    @Test fun `a recruit on a capital hex the realm does not own is refused as before`() {
+        assertRefused(RecruitArmy(1, 50), "recruit", "capital not owned") {
+            world().also { it.owner[capital] = 0; it.control[capital] = 0 }
+        }
+    }
+
     @Test fun `a reinforce too large for the army is refused for that before its price`() {
         assertRefused(ReinforceArmy(1, 1, listOf(0, 48)), "reinforce", "too many units", free) {
             world(treasury = 959).also { it.addArmy(UnitTypes.counts(infantry = Int.MAX_VALUE - 47)) }

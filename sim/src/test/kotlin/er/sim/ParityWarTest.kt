@@ -6,21 +6,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * One war, recorded on main before round 11 gave armies unit types. A world of pure infantry must
- * go on fighting it tick for tick, so neither constant is ever re-recorded.
+ * One war of pure infantry. Recorded on main before round 11 gave armies unit types, and recorded
+ * again once, on 2027-01-01, for ruling D39: a realm that does not own its capital hex cannot
+ * reinforce. The two wars are the same through the war's 12th tick and part on its 13th, at the
+ * order `the war's first reinforce on a capital hex its realm does not own` names. Nothing else
+ * may move these constants.
  */
-private const val PARITY_DIGEST = -4720790830501663316L
+private const val PARITY_DIGEST = 1606487515777004732L
 
 /** The running digest after every [CHECKPOINT_TICKS] ticks: names the first stretch that diverged. */
 private val PARITY_CHECKPOINTS: List<Long> = listOf(
-    800032479453037435L,
-    -6801532692516630033L,
-    -3750804340532257483L,
-    5784319523554067996L,
-    -8802388152807628284L,
-    3137546273707436168L,
-    -5825646067806951913L,
-    -4720790830501663316L,
+    -6658334861626738565L,
+    8936904293587471852L,
+    -8282166443722014654L,
+    -1681671165484399008L,
+    -7869535827976514508L,
+    -4922833070008032933L,
+    -6839378055305676155L,
+    1606487515777004732L,
 )
 
 private const val WAR_TICKS = 200
@@ -44,6 +47,50 @@ class ParityWarTest {
     }
 
     @Test fun `the war is the same war twice`() = assertEquals(war(), war())
+
+    /**
+     * D39 (2027-01-01) refuses a reinforce by a realm that does not own its capital hex. This is the
+     * first such order in the war, and so the tick from which the war recorded before round 11 and
+     * the war recorded for D39 are two wars.
+     */
+    @Test fun `the war's first reinforce on a capital hex its realm does not own`() {
+        val s = battlefield()
+        val rng = SplittableRandom(3L)
+        val t = Tuning(stockMax = 1_000_000)
+        for (tick in 1..WAR_TICKS) {
+            val orders = s.empires.filter { !it.eliminated }.flatMap { ordersOf(s, it, rng) }
+            val order = orders.filterIsInstance<ReinforceArmy>().firstOrNull { o ->
+                s.empire(o.empireId)!!.let { s.owner[it.capitalHex] != it.id }
+            }
+            if (order == null) { TickPipeline.tick(s, orders, t); continue }
+
+            val realm = s.empire(order.empireId)!!
+            val army = s.armies.first { it.id == order.armyId }
+            val foreign = s.armies.filter { it.hex == realm.capitalHex && it.empireId != realm.id }
+            assertEquals(
+                listOf(
+                    13, "Dunmark", 48, listOf(82, 0, 0), "Cascade",
+                    listOf("Cascade" to 378, "Aurora" to 11), listOf("Dunmark" to 76),
+                ),
+                listOf(
+                    tick, realm.name, army.size, order.counts, s.empire(s.owner[realm.capitalHex])!!.name,
+                    foreign.map { s.empire(it.empireId)!!.name to it.size },
+                    s.garrisons.filter { it.hex == realm.capitalHex }.map { s.empire(it.empireId)!!.name to it.strength },
+                ),
+            )
+            val r = TickPipeline.tick(s, orders, t)
+            val told = r.empire(realm.id).events.mapNotNull {
+                when (it) {
+                    is ReportEvent.OrderApplied -> if (it.orderType == "reinforce") "applied" else null
+                    is ReportEvent.OrderRejected -> if (it.orderType == "reinforce") it.reason else null
+                    else -> null
+                }
+            }
+            assertEquals(listOf("capital not owned"), told)
+            return
+        }
+        error("the war holds no such order")
+    }
 
     private data class War(val digest: Long, val checkpoints: List<Long>, val seen: Set<String>)
 
