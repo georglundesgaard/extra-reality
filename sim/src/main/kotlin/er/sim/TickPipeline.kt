@@ -163,6 +163,11 @@ object TickPipeline {
             r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "army not at capital")
             return
         }
+        if (s.owner[empire.capitalHex] != empire.id) {
+            r.empire(order.empireId).notes.add("reinforce: capital not owned")
+            r.empire(order.empireId).events += ReportEvent.OrderRejected("reinforce", "capital not owned")
+            return
+        }
         val counts = UnitTypes.normalize(order.counts)
         if (counts == null) {
             r.empire(order.empireId).notes.add("reinforce: amount must be positive")

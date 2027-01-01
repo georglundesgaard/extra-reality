@@ -83,7 +83,7 @@ class ParityWarTest {
                     else -> null
                 }
             }
-            assertEquals(listOf("applied"), told)
+            assertEquals(listOf("capital not owned"), told)
             return
         }
         error("the war holds no such order")
