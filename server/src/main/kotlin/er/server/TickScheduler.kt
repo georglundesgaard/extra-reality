@@ -341,6 +341,10 @@ class TickScheduler(
     /** Optional web-push hook (round-6 Task 6), fired after the tick broadcast. Null (the
      *  default, and always when VAPID is unset) means push is inert. */
     private val pushDispatcher: PushDispatcher? = null,
+    /** What [start]'s loop reads the time from and sleeps with. Defaulted to the system clock and
+     *  [delay], which is what Main runs on; a test passes its own to drive the loop. */
+    private val clock: () -> Instant = Instant::now,
+    private val pause: suspend (Long) -> Unit = { delay(it) },
 ) {
     private val logger = LoggerFactory.getLogger(TickScheduler::class.java)
 
@@ -439,18 +443,22 @@ class TickScheduler(
 
     /**
      * Launches the real-time loop on [scope]: sleeps until the next `tickMinutes` wall-clock
-     * boundary (via [TickTiming.nextTickAt], the same rule `/world/meta` uses to advertise
-     * `nextTickAt`), then runs [runOneTickSafely]. A failed tick (invariant violation, or a
-     * transient failure like a dropped DB connection) never kills this loop — it just goes
-     * around to try again at the following boundary, with whatever orders are still pending
-     * plus anything newly submitted.
+     * boundary it has not served yet (via [TickTiming.nextBoundary], the rule `/world/meta` uses
+     * to advertise `nextTickAt` plus a memory of the last boundary served), then runs
+     * [runOneTickSafely]. Boundaries missed by an overrunning tick or a suspended process are
+     * skipped, not run in a burst. A failed tick (invariant violation, or a transient failure
+     * like a dropped DB connection) never kills this loop — it just goes around to try again at
+     * the following boundary, with whatever orders are still pending plus anything newly
+     * submitted.
      */
     fun start(scope: CoroutineScope): Job = scope.launch {
+        var lastServed: Instant? = null
         while (true) {
-            val now = Instant.now()
-            val next = TickTiming.nextTickAt(now, cfg.tickMinutes)
-            delay(Duration.between(now, next).toMillis().coerceAtLeast(0))
+            val now = clock()
+            val next = TickTiming.nextBoundary(now, lastServed, cfg.tickMinutes)
+            pause(Duration.between(now, next).toMillis().coerceAtLeast(0))
             runOneTickSafely()
+            lastServed = next
         }
     }
 

@@ -245,6 +245,15 @@ object TickTiming {
         val nextIndex = Math.floorDiv(now.toEpochMilli(), intervalMillis) + 1
         return Instant.ofEpochMilli(nextIndex * intervalMillis)
     }
+
+    /**
+     * The boundary the tick loop waits for: the first one after both [now] and [lastServed], the
+     * boundary it served last (null before the first). A clock that still reads a moment before a
+     * served boundary therefore cannot bring it back (#57), and boundaries the clock has already
+     * passed are skipped, not caught up on.
+     */
+    fun nextBoundary(now: Instant, lastServed: Instant?, tickMinutes: Int): Instant =
+        nextTickAt(if (lastServed != null && lastServed > now) lastServed else now, tickMinutes)
 }
 
 /** A zeroed counter per empire, indexed by empire id, so sized by the largest; 0 is nobody. */
