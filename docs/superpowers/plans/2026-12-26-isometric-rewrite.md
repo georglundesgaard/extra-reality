@@ -160,6 +160,15 @@ Made in the Phase 1b brainstorm. The design is in
 | D29 | An army at the front is supplied: connected land within eight hexes is enough. | 1b |
 | D30 | An army that marches faster than it claims land lives on its stock; no trail of land follows it. | 1b, 1c |
 
+Two more, ruled on 2027-01-01 after rounds 11 and 12 had landed. They
+amend the same design; the follow-up design is
+`docs/superpowers/specs/2027-01-01-phase-1b-follow-up-design.md`.
+
+| # | Ruling | Lands in |
+|---|---|---|
+| D38 | Reinforcements arrive with a full stock: the army's stock becomes the size-weighted average, as in a merge. | 1b |
+| D39 | A realm that does not own its capital hex cannot reinforce, as it cannot recruit — a capital under assault included. | 1b |
+
 ### Decisions on standalone play and self-hosting (Georg, 2026-12-27)
 
 Made after round 10 had landed; D33–D37 are Georg's answers, the same
@@ -726,7 +735,8 @@ wars in sim tests that assert orderings, not exact numbers, and every
 tuning value is a starting value for a playtest round after parity.
 
 Three rounds: ownership, unit types, supply. Each is planned against the
-code the round before leaves.
+code the round before leaves. A fourth, a follow-up
+for two later rulings and repairs, was added on 2027-01-01.
 
 - **Round 1 — two-byte ownership (round 10): done 2026-12-27.** Plan:
   `docs/superpowers/plans/2026-12-26-unit-types-round-10-ownership.md`.
@@ -737,6 +747,10 @@ code the round before leaves.
 - **Round 2 — unit types (round 11): planned.**
   `docs/superpowers/plans/2026-12-27-unit-types-round-11-unit-types.md`.
 - **Round 3 — supply (round 12):** planned after round 11.
+- **Round 4 — follow-up (round 13):** designed 2027-01-01 in
+  `docs/superpowers/specs/2027-01-01-phase-1b-follow-up-design.md`:
+  rulings D38 and D39, and the defects the reviews of rounds 11 and 12
+  met in older code. No new snapshot version.
 
 Exit: the sim and order intake carry composition and supply end to end,
 the scripted wars pass, and `/api/v1` can be specified from section 9 of
