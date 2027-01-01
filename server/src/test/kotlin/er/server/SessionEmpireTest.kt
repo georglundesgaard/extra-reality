@@ -22,6 +22,7 @@ class SessionEmpireTest {
         val s = deps.world.state
         s.empires += Empire(id = 1, name = "Old", capitalHex = 100, treasury = 5000)
         s.empires += Empire(id = 2, name = "New", capitalHex = 200, treasury = 5000)
+        s.owner[200] = 2
     }
 
     @Test fun `a stale cookie follows the account to its NEW empire`() = testApplication {
@@ -63,6 +64,7 @@ class SessionEmpireTest {
         // class (shared datasource), so this test's staleness signal must be unmistakably its own.
         val s = deps.world.state
         s.empires += Empire(id = 3, name = "Old", capitalHex = 300, treasury = 5000)
+        s.owner[300] = 3
         s.empires += Empire(id = 4, name = "New", capitalHex = 400, treasury = 5000)
         application { module(deps) }
         val client = createClient { install(HttpCookies) }

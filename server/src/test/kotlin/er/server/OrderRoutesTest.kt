@@ -992,4 +992,49 @@ class OrderRoutesTest {
                 assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5}]"""), "the next request after $n in a row")
             }
         }
+
+    // --- Round 13 Task 5: the intake knows the capital ----------------------------------------
+
+    /** A second army of realm 1's, on a hex of its own beside the capital. */
+    private fun awayArmy(s: WorldState) {
+        val around = IntArray(6)
+        Hexes.neighbors(s.empire(1)!!.capitalHex, s.width, s.height, around)
+        s.armies += Army(id = 3, empireId = 1, hex = around[0], strength = 100)
+    }
+
+    @Test fun `a reinforce away from the capital is refused at once, and costs nothing`() =
+        asPlayer("orders-reinforce-away", prepare = ::awayArmy) { submit ->
+            val away = """{"type":"reinforce","armyId":3,"amount":100}"""
+            assertEquals(listOf("0: army 3 not at capital"), submit("[$away]"))
+            // 1,000 for the reinforce would leave nothing for the recruit. It is refused, so the recruit is judged alone.
+            assertEquals(listOf("0: army 3 not at capital"), submit("""[$away,{"type":"recruit","strength":100}]"""))
+            assertEquals(emptyList(), submit("""[{"type":"reinforce","armyId":1,"amount":100}]"""))
+        }
+
+    @Test fun `a realm that does not own its capital hex can neither reinforce nor recruit`() =
+        asPlayer("orders-capital-lost", prepare = { awayArmy(it); it.owner[it.empire(1)!!.capitalHex] = 2 }) { submit ->
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"reinforce","armyId":1,"amount":10}]"""))
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"reinforce","armyId":1,"counts":{"siege":1}}]"""))
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"recruit","strength":10}]"""))
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"recruit","counts":{"cavalry":1}}]"""))
+            // In the sim's order: the army, its hex, the capital's owner, the units.
+            assertEquals(listOf("0: army 2 not yours"), submit("""[{"type":"reinforce","armyId":2,"amount":10}]"""))
+            assertEquals(listOf("0: army 3 not at capital"), submit("""[{"type":"reinforce","armyId":3,"amount":10}]"""))
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"reinforce","armyId":1,"amount":0}]"""))
+            // A recruit is refused for its units first.
+            assertEquals(listOf("0: recruit strength out of range"), submit("""[{"type":"recruit","strength":0}]"""))
+            // Every other order is judged as before.
+            assertEquals(emptyList(), submit("""[{"type":"disband_army","armyId":1}]"""))
+        }
+
+    @Test fun `a capital hex held by nobody is not owned either`() =
+        asPlayer("orders-capital-nobody", prepare = { it.owner[it.empire(1)!!.capitalHex] = 0 }) { submit ->
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"reinforce","armyId":1,"amount":10}]"""))
+            assertEquals(listOf("0: capital not owned"), submit("""[{"type":"recruit","strength":10}]"""))
+            // A submission is queued whole or not at all: the order beside the refused one is not queued either.
+            assertEquals(
+                listOf("1: capital not owned"),
+                submit("""[{"type":"disband_army","armyId":1},{"type":"recruit","strength":10}]"""),
+            )
+        }
 }
