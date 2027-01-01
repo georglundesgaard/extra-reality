@@ -4,7 +4,8 @@
 **Status:** design, awaiting Georg's approval
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
-("the unit-types design") in the two places section 3 names, and is
+("the unit-types design") in the two places section 3 names, rewords
+one sentence of its section 5.2 (section 3, last paragraph), and is
 otherwise a list of repairs. It is a design, not an implementation plan.
 
 ## 1. Intent
@@ -66,6 +67,14 @@ Numbered on from the master plan's D37.
 Georg also chose the scope in section 2, that it runs as one round, and
 that the parity war's constants are recorded again once for D39
 (section 11).
+
+**One sentence of the unit-types design is reworded without a ruling.**
+Its section 5.2 gave the wall as "8 ticks against 13". The code and that
+design's own arithmetic in 5.4 give 7 exchanges against 12, with the
+losses the sentence names (118 and 186); 8 and 13 count one tick without
+an exchange (the review of #38, note 8; listed for Georg in #29). The
+sentence now gives both counts and says which is which. No number in the
+rules changes.
 
 ### Calls made in this document
 
@@ -151,13 +160,14 @@ the rule D38 overturns and is rewritten.
 A recruit keeps its own order of reasons.
 
 The rule does not only meet a capital long lost. It meets one that is
-falling. In the recorded parity war (section 11), on tick 12, Dunmark's
-army of 48 stands on Dunmark's capital hex; two foreign armies stand
-there too, and the hex already belongs to Cascade. Dunmark orders a
-reinforce. Under round 12 it is applied; under D39 it is refused, as a
-recruit ordered in that tick would be. Two ticks later the army is 16
-and the same happens. Georg was shown this case on 2027-01-01 and ruled
-that D39 covers it.
+falling. In the recorded parity war (section 11), on the war's
+thirteenth tick — the thirteenth pass of the test's loop, whose report
+is stamped 12 — Dunmark's army of 48 stands on Dunmark's capital hex
+beside Dunmark's garrison; two foreign armies stand there too, and the
+hex already belongs to Cascade. Dunmark orders a reinforce. Under round
+12 it is applied; under D39 it is refused, as a recruit there is under
+either. Two ticks later the army is 16 and the same happens. Georg was
+shown this case on 2027-01-01 and ruled that D39 covers it.
 
 ### 4.3 The joined army's `connected`
 
@@ -185,6 +195,22 @@ The intake refuses, with a sentence in its own style:
 
 A refused order adds nothing to the running cost, as for every other
 refusal.
+
+For a recruit the sim gives `cannot afford` before `capital not owned`.
+The intake judges the treasury last, for every order and over the whole
+submission, so at the intake a recruit is refused for the capital before
+it is priced. The comment at the intake that promises "the reason the
+sim would have given" is brought up to date.
+
+A submission is queued whole or not at all. A realm without its capital
+hex that sends a recruit together with a move has the move run today;
+after this round the whole submission is refused at once and says why.
+The frozen client does not offer a recruit on a lost capital, but it
+offers a reinforce wherever the army stands on the capital hex, and it
+sends its whole queue each time: such a reinforce then fails the send of
+everything queued with it. The client has a sentence of its own for a
+recruit refused with `capital not owned` and none for a reinforce. The
+closing issue's run recipe shows what a player sees.
 
 The rounds have kept one rule for the intake: it must not refuse what
 the tick would apply. The two checks keep it as well as the intake's
@@ -250,15 +276,16 @@ Constraints:
 
 A body of about 3,000 nested arrays overflows the decoder's stack, and
 the `StackOverflowError` is not an `Exception`, so the route's handler
-misses it and the server answers 500. A session is needed, nothing is
-stored and the server stays up.
+misses it and the server answers 500. For that body a session is needed,
+nothing is stored and the server stays up.
 
 Such a body is answered like any other body the intake cannot read: 422
 with `malformed order payload`. The intake counts the nesting of the
 body's text before it decodes anything and refuses a body deeper than a
-fixed limit. Catching the error instead would not do: once unknown keys
-are dropped (6.1) the decoder skips a deep unknown key without
-recursing, and how deep it can go would then depend on the decoder.
+fixed limit. The count is the defence, and it does not lean on the
+decoder: whether a decoder recurses into a value it skips depends on
+where the key stands in the order, so a limit kept by the decoder would
+hold for one arrangement of a body and not for another.
 
 The limit is the builder's number. An order is three levels deep (the
 list, the order, its `counts` or `path`); the limit is well above that,
@@ -266,16 +293,22 @@ so that an unknown key holding a few levels of structure is still
 skipped as today, and well below what any decoder or the database can
 take.
 
-The test sends 3,000, 20,000 and 100,000 levels, in an array and inside
-an unknown key, and sees a 422 each time and a server that answers the
-next request.
+The test sends 3,000, 20,000 and 100,000 levels — as an array, and as
+the value of an unknown key wherever that key stands in the order — and
+sees a 422 each time, nothing stored, and a server that answers the next
+request.
 
-**The tick's own decoding.** The two places the tick decodes a stored
-row also catch `Exception` only. A row stored before this round — or
-written by hand — that is deep enough to overflow the tick's decoder
-would not be skipped whole: it would end the loop. The tick skips such
-a row as it skips any row it cannot read, and a test stores one directly
-and sees the tick run.
+**The tick's own decoding.** The tick decodes a stored row in one place,
+`TickScheduler.runOneTick`, and catches `Exception` only, as does the
+loop around it. A stored row deep enough to overflow that decoder is
+therefore not skipped whole: the error ends the loop, and no tick runs
+until the process is started again. The tick skips a row nested past the
+same limit before it decodes it, as it skips any row it cannot read.
+This is required, not a precaution, and it does not matter what stored
+the row. The test stores such rows directly — with the deep value under
+a key that the database's ordering puts before the keys the server
+knows, and under one it puts after — and sees the tick run, the row
+consumed and another realm's order applied.
 
 ## 7. Snapshots that do not decode cleanly
 
@@ -291,8 +324,10 @@ Three things load today that no encoder writes:
 - **Counts.** A negative count loads; depending on the army's total the
   next tick's invariant check then refuses every tick, or the army is
   removed as if by bankruptcy. Three counts whose sum passes `Int` load
-  as an army of the wrapped size. A count below zero, or a sum over
-  `Int`, is refused.
+  as an army of the wrapped size; the review of this design saw larger
+  counts still make the next tick throw an error that is not the
+  invariant's, which the tick does not turn into a refused tick. A count
+  below zero, or a sum over `Int`, is refused.
 - **The `connected` byte.** Anything but 0 or 1 reads as true. It is
   refused.
 
@@ -315,7 +350,8 @@ snapshot and read as the nearest end (choice 4 of the round 12 plan).
   (`ArmyOrdersTest`, `OrderRoutesTest`) become tests of the refusal.
 - **A fraction for an integer tuning value** (`er.tuning.stockMax=1.5`)
   loads as 1. The server refuses to start, naming the key. This covers
-  every integer the server reads from `er.tuning`, not `stockMax` alone.
+  every integer the server reads from `er.tuning` — the two lists and
+  the unit type table's fields among them — not `stockMax` alone.
 - **The 500-tick soak's "some army starved"** holds at the committed
   seeds and failed at four of twelve other seed pairs with no invariant
   broken (the review of #54, note 2). The assertion is kept on the
@@ -371,17 +407,21 @@ How the work is cut was Georg's choice among three:
   before round 11, and raises `stockMax` so that supply never starves
   anyone there. D38 does not move the digest: it folds neither the stock
   nor the supply events. D39 does: tried on `main` at `58c8c2d` with the
-  rule added, the war first differs on tick 12, at the reinforce named
-  in 4.2, and every checkpoint from the first is different. The test's
+  rule added, the war first differs on its thirteenth tick (the report
+  stamped 12), at the reinforce named in 4.2, and every checkpoint from
+  the first is different. The test's
   text says its constants are never recorded again. Georg ruled that
   they are, once, for this rule:
   - in a commit that changes the digest, the eight checkpoints and the
     test's text, and nothing else;
-  - the text says which ruling moved them and from which tick;
-  - before that commit, a test shows that the first tick whose report
-    differs from the old war's is tick 12 and that the differing event
-    is that reinforce's refusal. The test may be thrown away after the
-    review; the reviewer repeats it.
+  - the text says which ruling moved them and from which tick, by the
+    count the checkpoints use;
+  - before that commit, a test shows which order it is: the war's first
+    reinforce by a realm that does not own its capital hex — the tick,
+    the realm, the army and what stands on the hex — applied before the
+    rule and refused with `capital not owned` under it. Other events of
+    that tick's report differ too, as they follow from it. The reviewer
+    repeats the run.
   The set of things the war must witness (`seen`) is expected to stay as
   it is; if it does not, the plan says what fell out and why.
 - **The intake** by server tests against a real database, and the upgrade
@@ -396,8 +436,8 @@ How the work is cut was Georg's choice among three:
 ## 12. Left to the builder
 
 The names; where the shared stock arithmetic lives; the intake's
-sentences for the two capital refusals; depth limit or caught error;
-how the scheduler gets its clock; whether the decoder's new checks
+sentences for the two capital refusals; the depth limit's number; how
+the scheduler gets its clock; whether the decoder's new checks
 share one helper; the order of the tasks after the rules. The plan
 decides each and the closing issue lists any that a player or a host
 could meet.

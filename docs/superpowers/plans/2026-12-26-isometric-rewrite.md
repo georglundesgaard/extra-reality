@@ -668,7 +668,8 @@ wars in sim tests that assert orderings, not exact numbers, and every
 tuning value is a starting value for a playtest round after parity.
 
 Three rounds: ownership, unit types, supply. Each is planned against the
-code the round before leaves.
+code the round before leaves. A fourth, a follow-up
+for two later rulings and repairs, was added on 2027-01-01.
 
 - **Round 1 — two-byte ownership (round 10): done 2026-12-27.** Plan:
   `docs/superpowers/plans/2026-12-26-unit-types-round-10-ownership.md`.

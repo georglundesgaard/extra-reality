@@ -281,8 +281,8 @@ Both stay at the capital, with today's conditions. Each names counts per
 type instead of one number. A recruit is a new army with a full stock.
 Reinforcing adds the counts to an army standing on the capital; the new
 units arrive full, and the army's stock becomes the average weighted by
-size (D38, section 6.3). A realm that does not own its capital hex can
-do neither (D39).
+size (D38, section 6.3). A realm that does not own its capital hex
+cannot recruit, as before, and cannot reinforce either (D39).
 
 ### 5.6 Splitting and merging (D26)
 
@@ -370,9 +370,9 @@ A realm whose capital has fallen while armies remain in the field has no
 connected armies. Today such a realm lingers for as long as an army
 survives. Under this rule its armies have their stock and then shrink
 by a tenth a tick, which ends a hundred units after about 52 ticks from
-the cut and a thousand after about 75 — a week or so, not for ever. It
-cannot reinforce them either (D39). The elimination rule itself is
-unchanged.
+the cut and a thousand after about 75 — a week or so, not for ever. An
+army of its that still stands on the lost capital hex cannot be
+reinforced there (D39). The elimination rule itself is unchanged.
 
 ### 6.4 Marching faster than the land follows
 
@@ -532,7 +532,9 @@ the sim and may not deserve the same alarm.
 
 ## 10. Build order
 
-Three rounds, each leaving the sim and server tests green.
+Three rounds, each leaving the sim and server tests green. (A fourth,
+for rulings D38 and D39 and repairs, was added on 2027-01-01; it has its
+own design.)
 
 1. **Ownership.** The accessor, the 16-bit owner, snapshot version 6,
    the allocator's ceiling. No rule changes; the existing
