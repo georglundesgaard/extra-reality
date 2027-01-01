@@ -62,12 +62,15 @@ sealed class OrderDto {
 }
 
 /**
- * The single `Json` instance used everywhere an [OrderDto] list is decoded or encoded — the
- * `POST /orders` route (validation, against the exact bytes it's about to store) and
- * [ordersFromJson] (Task 20's scheduler, replaying a stored payload) must agree on lenience, or a
- * payload the route accepted could later fail to parse at execution time. `ignoreUnknownKeys`
- * is on so a stored payload survives forward-compatible client changes (e.g. an extra field a
- * newer client sends) without becoming unparseable server-side.
+ * The single `Json` instance used everywhere an [OrderDto] list is decoded or encoded. The
+ * `POST /orders` route decodes a body with it, judges the list, and stores that list encoded again
+ * by [ordersToJson]; [ordersFromJson] (Task 20's scheduler) decodes the stored payload.
+ * `ignoreUnknownKeys` is on so a body survives forward-compatible client changes (e.g. an extra
+ * field a newer client sends): the key is skipped and never stored. A row an older build stored as
+ * the text that was sent may still hold such a key, and must still run.
+ *
+ * Defaults are not encoded, so an order comes back from `GET /orders` without the keys it was sent
+ * without: one sent with `strength` alone has no `counts`, and the other way round.
  */
 val ordersJson = Json { ignoreUnknownKeys = true }
 
@@ -117,5 +120,5 @@ fun OrderDto.toSim(empireId: Int): Order = when (this) {
 fun ordersFromJson(json: String, empireId: Int): List<Order> =
     ordersJson.decodeFromString<List<OrderDto>>(json).map { it.toSim(empireId) }
 
-/** Inverse of decoding a DTO array; mainly useful for tests and any future re-serialization needs. */
+/** Inverse of decoding a DTO array: the form in which `POST /orders` stores a submission. */
 fun ordersToJson(list: List<OrderDto>): String = ordersJson.encodeToString(list)

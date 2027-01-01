@@ -295,7 +295,8 @@ fun Route.orderRoutes(deps: ServerDeps) {
             return@post
         }
 
-        deps.repo.replaceOrders(empireId, bodyText, state.tick)
+        // The list that was judged, not the text it was read from: what the intake judged is what the tick runs.
+        deps.repo.replaceOrders(empireId, ordersToJson(dtos), state.tick)
         call.respond(QueuedResponse(state.tick + 1))
     }
 
