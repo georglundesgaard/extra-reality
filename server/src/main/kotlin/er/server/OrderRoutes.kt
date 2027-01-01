@@ -267,7 +267,7 @@ fun Route.orderRoutes(deps: ServerDeps) {
             return@post
         }
 
-        // Counted in the text, before anything is decoded: the limit does not lean on the decoder.
+        // Counted in the text, before anything is decoded. This is the first defence; decodeOrders below is the second.
         if (nestingDeeperThan(bodyText, MAX_ORDER_NESTING)) {
             call.respond(
                 HttpStatusCode.UnprocessableEntity,
@@ -277,7 +277,7 @@ fun Route.orderRoutes(deps: ServerDeps) {
         }
 
         val dtos = try {
-            ordersJson.decodeFromString<List<OrderDto>>(bodyText)
+            decodeOrders(bodyText)
         } catch (e: Exception) {
             // Deliberately not echoing e.message: deserializer exceptions can quote raw input
             // back, which is both unhelpful noise for a client and a way to leak internal

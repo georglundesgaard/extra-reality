@@ -10,6 +10,7 @@ import er.sim.SplitArmy
 import er.sim.UnitTypes
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import er.sim.DisbandArmy as SimDisbandArmy
 import er.sim.DisbandGarrison as SimDisbandGarrison
@@ -62,9 +63,10 @@ sealed class OrderDto {
 }
 
 /**
- * The single `Json` instance used everywhere an [OrderDto] list is decoded or encoded. The
- * `POST /orders` route decodes a body with it, judges the list, and stores that list encoded again
- * by [ordersToJson]; [ordersFromJson] (Task 20's scheduler) decodes the stored payload.
+ * The single `Json` instance used everywhere an [OrderDto] list is decoded or encoded, the decoding
+ * always through [decodeOrders]. The `POST /orders` route decodes a body, judges the list, and
+ * stores that list encoded again by [ordersToJson]; [ordersFromJson] (Task 20's scheduler) decodes
+ * the stored payload.
  * `ignoreUnknownKeys` is on so a body survives forward-compatible client changes (e.g. an extra
  * field a newer client sends): the key is skipped and never stored. A row an older build stored as
  * the text that was sent may still hold such a key, and must still run.
@@ -86,6 +88,10 @@ const val MAX_ORDER_NESTING = 32
  * Whether the arrays and objects in [json] nest more than [limit] deep: one pass over the text, without recursion, that
  * stops at the first bracket past the limit. Brackets inside a string are text and do not count.
  *
+ * A `]` closes a level only when what follows it, after whitespace, cannot begin a value: a comma, a closing bracket, a
+ * colon or the end of the text. In JSON that is every `]`. In text that is not JSON the decoder reads an array with a
+ * value directly after it as still open, and the count follows the decoder, so as not to measure less than it reads.
+ *
  * It measures and does not judge: whether the text is JSON at all stays the decoder's to say. A close with nothing open
  * closes nothing, so it cannot make up for an opening that comes after it.
  */
@@ -102,11 +108,34 @@ fun nestingDeeperThan(json: String, limit: Int): Boolean {
             }
             c == '"' -> inString = true
             c == '[' || c == '{' -> if (++depth > limit) return true
-            c == ']' || c == '}' -> if (depth > 0) depth--
+            c == '}' || (c == ']' && closesArray(json, i)) -> if (depth > 0) depth--
         }
         i++
     }
     return false
+}
+
+/**
+ * Whether the `]` at [at] closes its level, as [nestingDeeperThan] counts. It reads no further than the first character
+ * that is not whitespace, so no stretch of the text is looked at for more than one `]`.
+ */
+private fun closesArray(json: String, at: Int): Boolean {
+    var next = at + 1
+    while (next < json.length && json[next] in " \t\n\r") next++
+    return next == json.length || json[next] in ",]}:"
+}
+
+/**
+ * The one place order text is decoded, for the intake's body and the tick's stored row alike.
+ *
+ * [nestingDeeperThan] is the first defence against text too deep for the decoder, and this is the second, which does not
+ * rest on it: an overflow of the decoder's stack becomes the [SerializationException] that both callers already treat as
+ * text they cannot read.
+ */
+fun decodeOrders(json: String): List<OrderDto> = try {
+    ordersJson.decodeFromString<List<OrderDto>>(json)
+} catch (e: StackOverflowError) {
+    throw SerializationException("order text nests deeper than the decoder reads")
 }
 
 /** Counts by unit type id as the wire says them: by name, every type present. */
@@ -153,7 +182,7 @@ fun OrderDto.toSim(empireId: Int): Order = when (this) {
  * execution-time behavior.
  */
 fun ordersFromJson(json: String, empireId: Int): List<Order> =
-    ordersJson.decodeFromString<List<OrderDto>>(json).map { it.toSim(empireId) }
+    decodeOrders(json).map { it.toSim(empireId) }
 
 /** Inverse of decoding a DTO array: the form in which `POST /orders` stores a submission. */
 fun ordersToJson(list: List<OrderDto>): String = ordersJson.encodeToString(list)

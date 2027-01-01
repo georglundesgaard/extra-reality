@@ -973,5 +973,23 @@ class OrderRoutesTest {
                 listOf("0: path too long"),
                 submit("""[{"type":"move","armyId":1,"path":[${(1..10_001).joinToString(",") { "1" }}]}]"""),
             )
+            // Added after the review of #72. Text that is not JSON and that the decoder reads as nested: a closed
+            // array with another directly after it — as the body, closed late, and inside an unknown key that comes first.
+            for (n in listOf(40, 5_000, 60_000)) {
+                val row = "[1]".repeat(n)
+                assertEquals(listOf("0: malformed order payload"), submit("[$row"), "$n arrays in a row")
+                assertEquals(listOf("0: malformed order payload"), submit("[$row${"]".repeat(n)}"), "$n in a row, closed late")
+                assertEquals(
+                    listOf("0: malformed order payload"),
+                    submit("""[{"x":$row${"]".repeat(n - 1)},"type":"recruit","strength":5}]"""),
+                    "$n in a row inside an unknown key that comes first",
+                )
+                assertEquals(
+                    listOf("0: malformed order payload"),
+                    submit("""[{"type":"recruit","strength":5,"x":$row${"]".repeat(n - 1)}}]"""),
+                    "$n in a row inside an unknown key that comes last",
+                )
+                assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5}]"""), "the next request after $n in a row")
+            }
         }
 }
