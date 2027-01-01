@@ -47,9 +47,10 @@ what a server that is hosted needs soonest.
   repairs a defect. Two of the repairs make the intake refuse what it
   queues today, by the design's calls 2 and 4: a reinforce or a recruit
   the tick would refuse for the capital (Task 5), and a body nested past
-  the limit (Task 2). Nothing else a player can send, no snapshot an
-  encoder has written and no tuning the sim can use is treated
-  differently.
+  the limit (Task 2). Nothing else a player can send is refused that is
+  queued today; what `GET /orders` gives back changes only as the
+  design's call 3 says (Task 1). No snapshot an encoder has written and
+  no tuning the sim can use is treated differently.
 - **No new snapshot version.** `Snapshot.VERSION` stays 8 and the
   encoder's output does not change by one byte. A world saved by round
   12 loads, and a world saved after this round loads in round 12's
@@ -99,7 +100,7 @@ Each has its test in the task named.
 6. **A limit that refuses real orders.** The depth limit counts
    brackets in the body's text: a bracket inside a string is not
    nesting, and a path of 10,000 steps is one level, not 10,000 (Task
-   6).
+   2).
 7. **A decoder that now refuses what the encoder writes**, or a stored
    world of an older version. Every snapshot the tests already decode —
    the hand-written layouts of versions 1 to 7 among them — must still
@@ -109,17 +110,18 @@ Each has its test in the task named.
 
 ## Choices this plan makes where the design leaves them to the builder
 
-The design's section 12 leaves these open (the last two go a step beyond
-it). Georg can overturn any of
-them; the round's closing issue lists them for him.
+The design's section 12 leaves these open (the last two go a step
+beyond it). Georg can overturn any of them; the round's closing issue
+lists them for him.
 
 1. **The intake's two sentences:** `army <id> not at capital` and
    `capital not owned`.
 2. **A recruit at the intake** is refused for its units first and for
    the capital second; the treasury comes last, as for every order.
 3. **The depth limit is 32.** An order is three levels deep.
-4. **The tick skips a stored row deeper than the same limit**, rather
-   than catching the decoder's overflow.
+4. **The tick's skip uses the intake's limit and the intake's
+   function.** That the tick skips such a row is the design's (6.2),
+   not a choice.
 5. **The scheduler's clock and its sleep are two constructor
    parameters**, defaulted to the system clock and `delay`.
 6. **A snapshot that fails the new checks fails with
@@ -130,8 +132,16 @@ them; the round's closing issue lists them for him.
    of 1**, and the refusal gets tests of its own beside them (the
    design's call 7 has them "become tests of the refusal").
 9. **A session whose realm is not in the world** is answered
-   `capital not owned` for a recruit; a reinforce names an army, and is
-   answered for the army first, as today.
+   `capital not owned`, for a recruit and for a reinforce of an army
+   that carries the realm's id. No test reaches the second and play
+   cannot.
+10. **The order of the tasks.** The two repairs of the order queue come
+    first, as Georg chose on 2027-01-01 (design, section 10); then the
+    rules; the other repairs in the order a reviewer can take them one
+    at a time.
+11. **The close shows the refusal away from the capital, not the one on
+    a lost capital.** The design's section 11 leaves the second to the
+    tests: a capital hex its realm has lost takes a war to stage.
 
 ## File structure
 
@@ -158,8 +168,8 @@ value changes anywhere.
 | `ParityWarTest`, `PARITY_DIGEST`, `PARITY_CHECKPOINTS` and the comment above them | the war recorded before round 11, "never re-recorded" | the values of Task 4, and a comment that says which ruling moved them and from which tick | 4 |
 | `SessionEmpireTest`, `seedTwoEmpires` and the third test's own seeding | realms 2 and 3 have capital hexes (200, 300) that nobody owns, and each queues a recruit | `s.owner[200] = 2` and `s.owner[300] = 3` beside the realms: each owns its capital hex, as a realm that recruits does | 5 |
 | `OrderRoutesTest.asPlayer`, "a queued submission is stored as it was sent" | the stored queue equals the body as JSON | the stored queue equals the body as the server reads it (Task 1 gives the line) | 1 |
-| `SnapshotTest`, the helper `encodeV8With` | writes `connected` with `writeBoolean` | writes the byte it is given with `writeByte`; the `Boolean` form calls it. No test's expected value changes | 7 |
-| `ArmyOrdersTest`, `a split never leaves an army of nobody, whatever the floor is set to` | builds `Tuning(splitMinUnits = 0)` | the floor is 1, the smallest `Tuning` allows; same order, same refusal | 8 |
+| `SnapshotTest`, the helper `encodeV8With` | writes `connected` with `writeBoolean` | takes the byte to write and writes it with `writeByte`; a `Boolean` form is kept for the existing callers. No test's expected value changes | 7 |
+| `ArmyOrdersTest`, `a split never leaves an army of nobody, whatever the floor is set to` | builds `Tuning(splitMinUnits = 0)` | the floor is 1, the smallest `Tuning` allows; same order, same refusal; renamed | 8 |
 | `OrderRoutesTest`, `a least half below one still leaves one unit on each side` | `Tuning(splitMinUnits = 0)` | `Tuning(splitMinUnits = 1)`; same submissions, same answers; renamed | 8 |
 | `SoakTest`, first soak (500 ticks) | asserts that some army starved | does not; every per-tick invariant stays | 8 |
 | `SoakTest`, second soak (300 ticks) | asserts that some army starved | also asserts a cut and a restoration | 8 |
@@ -174,7 +184,8 @@ listed; each task names its own.
 Design 6.1. Server only.
 
 **Files:**
-- Modify: `server/src/main/kotlin/er/server/OrderRoutes.kt`
+- Modify: `server/src/main/kotlin/er/server/OrderRoutes.kt`,
+  `server/src/main/kotlin/er/server/OrderDto.kt` (a comment only)
 - Test: `server/src/test/kotlin/er/server/OrderRoutesTest.kt`,
   `server/src/test/kotlin/er/server/TickSchedulerTest.kt`
 
@@ -187,8 +198,9 @@ Design 6.1. Server only.
 - Nothing changes in `GET /orders`, in `ordersFromJson` or in how the
   tick reads a row: a row stored as raw text by an older build is
   decoded as today.
-- The comments on `ordersJson` and on the route that speak of "the
-  exact bytes it's about to store" are brought up to date.
+- The comment on `ordersJson` in `OrderDto.kt` that speaks of "the
+  exact bytes it's about to store" is brought up to date, and so is any
+  comment on the route that says the body is stored as sent.
 
 - [ ] **Step 1: Write the failing tests.** In `OrderRoutesTest`:
 
@@ -481,6 +493,16 @@ Design 4.1 and 4.3. Sim only.
     }
 }
 
+@Test fun `a reinforce does not touch the army's connection`() {
+    // An army flagged as cut, standing on its own capital: the order leaves the flag as it is, so the
+    // tick's supply pass is what finds the army connected, and reports the restoration.
+    val s = world(treasury = 100_000)
+    val a = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 4; it.connected = false }
+    val r = TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, 100)), t)
+    assertTrue(a.connected)
+    assertEquals(1, r.empire(1).events.count { it is ReportEvent.SupplyRestored })
+}
+
 @Test fun `a full army that is reinforced is full`() {
     val s = world()
     val a = s.addArmy(UnitTypes.counts(infantry = 100))
@@ -581,9 +603,10 @@ Design 4.1 and 4.3. Sim only.
   the same rows after the tick with 4 for 12, the tuning case with 0
   for 3, the vast case with 2,000,000,000, the
   reinforced sprint with `[400, 3]` for `[400, 12]` (its second half
-  would fail too, with 8 for 16). Three are guards and pass already: the
-  full army, the refused reinforce and the joined army's four cases.
-  Say so in the PR.
+  would fail too, with 8 for 16). Four are guards and pass already: the
+  full army, the army's connection, the refused reinforce and the joined
+  army's four cases. Say so in the PR. `ArmyOrdersTest` needs
+  `kotlin.test.assertFailsWith` among its imports.
 - [ ] **Step 3: Implement** `averagedStock` and the one line in
   `applyReinforceArmy`. The merge's existing cases
   (`a merge weighs the two stocks by size and rounds down`,
@@ -642,10 +665,14 @@ red between the second and the third, for the one test named.
         val army = s.armies.first { it.id == order.armyId }
         val foreign = s.armies.filter { it.hex == realm.capitalHex && it.empireId != realm.id }
         assertEquals(
-            listOf(13, "Dunmark", 48, listOf(82, 0, 0), "Cascade", listOf("Cascade" to 378, "Aurora" to 11)),
+            listOf(
+                13, "Dunmark", 48, listOf(82, 0, 0), "Cascade",
+                listOf("Cascade" to 378, "Aurora" to 11), listOf("Dunmark" to 76),
+            ),
             listOf(
                 tick, realm.name, army.size, order.counts, s.empire(s.owner[realm.capitalHex])!!.name,
                 foreign.map { s.empire(it.empireId)!!.name to it.size },
+                s.garrisons.filter { it.hex == realm.capitalHex }.map { s.empire(it.empireId)!!.name to it.strength },
             ),
         )
         val r = TickPipeline.tick(s, orders, t)
@@ -779,8 +806,10 @@ Design 5. Server only.
   capital hex is not on the map or is not the realm's; null otherwise.
 - Changes, in `validateStructural`:
   - `Reinforce`: inside `withArmy`, first
-    `"army ${dto.armyId} not at capital"` when the army's hex is not the
-    realm's capital hex, then `capitalProblem`, then the units as today.
+    `"army ${dto.armyId} not at capital"` when the realm is in the world
+    and the army's hex is not its capital hex, then `capitalProblem`
+    (which answers for a realm that is not in the world), then the units
+    as today.
   - `Recruit`: the units as today, then `capitalProblem`.
 - A refused order adds nothing to the running cost (already so: the
   loop leaves before `orderCost`).
@@ -913,7 +942,9 @@ Design 9. Server only.
   boundary (never below zero), runs `runOneTickSafely()` and then
   records that boundary as served. `Main` passes neither.
 
-- [ ] **Step 1: Write the failing tests.**
+- [ ] **Step 1: Write the failing tests.** `TickSchedulerTest` needs
+  `java.time.Instant` and `kotlinx.coroutines.CancellationException`
+  among its imports.
 
 ```kotlin
 // WorldRoutesTest, beside the nextTickAt cases
@@ -1002,7 +1033,8 @@ Design 7. Sim only.
 
 - [ ] **Step 1: Write the failing tests.** In `SnapshotTest`. Give
   `encodeV8With` a sibling that takes the `connected` byte as an `Int`
-  and writes it with `writeByte` (the `Boolean` one may call it), and
+  and writes it with `writeByte` (a `Boolean` form is kept for the
+  existing callers), and
   add `private fun zipped(bytes: ByteArray): ByteArray` as the inverse
   of `unzipped`.
 
@@ -1110,7 +1142,9 @@ Design 8. Sim and server.
   `splitMinUnits` may not be below 1 and that every value is a whole
   number.
 
-- [ ] **Step 1: Write the failing tests.**
+- [ ] **Step 1: Write the failing tests.** `ConfigTest` needs
+  `kotlin.test.assertFailsWith` and `kotlin.test.assertTrue` among its
+  imports.
 
 ```kotlin
 // ArmyOrdersTest — the existing case, edited (see "Test edits"), and one beside it
@@ -1187,6 +1221,10 @@ assertTrue(cuts > 0 && restored > 0, "the soak saw $cuts cuts and $restored rest
   same submission; a body nested 3,000 deep is answered 422. (A capital
   hex its realm has lost takes a war to make; that refusal is left to
   the tests.)
+- [ ] The closing issue says what the frozen client shows for what the
+  round changed at the intake: it has no sentence of its own for a
+  reinforce refused with `capital not owned`, and a refused order fails
+  the send of everything queued with it.
 - [ ] Read "Calls made in this document" in the design and "Choices
   this plan makes" here, and overturn what should not stand.
 - [ ] Decide what becomes of #58 (left for Phase 2) and of the window
