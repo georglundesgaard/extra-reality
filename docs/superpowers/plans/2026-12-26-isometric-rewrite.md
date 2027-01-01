@@ -27,7 +27,7 @@ places: hosted, self-hosted from a published image or server app, and as
 a local process the desktop client starts for standalone play.
 
 **Tech Stack:** Kotlin + Ktor + PostgreSQL (kept). Desktop client:
-**Godot 4 (Georg's choice), still to be confirmed by the Phase 1 spike**. Admin GUI:
+**Godot 4, pinned to 4.8-stable, GDScript (Georg's choice, confirmed 2026-12-27 after the Phase 1 spike)**, with the Forward+ renderer for players and the Compatibility renderer in CI. Admin GUI:
 TypeScript + Vite + Vitest (the toolchain already here) plus a committed
 Playwright suite (new). Homepage: static site on GitHub Pages. CI and
 release builds: GitHub Actions.
@@ -112,8 +112,8 @@ not**, and D1 moves the most.
 |---|---|---|---|
 | D1 | What is an "individual unit"? The sim had only a strength number per army. | **Real unit types in the rules, before the client work on units. An army holds a count per type.** (The recommendation was figures as presentation only.) | Epic 5 joins the critical path as Phase 1b. Strength, speed and the rest derive from an army's composition; the figures on screen show exactly that composition. New orders, battle rules, snapshot version and balance work come before `/api/v1` is fixed. |
 | D2 | Does the grid change? | **No.** Same hex grid; "isometric" is a fixed-angle orthographic camera over it. | `Hexes`, `Rivers`, `Corners`, `MapGen` and the snapshots are untouched by the camera. |
-| D3 | Client technology. | **Godot 4**, gated by the Phase 1 spike (section 4). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The spike can still overturn it. |
-| D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | 3D, not sprites. The kits must cover one figure per unit type (D1). |
+| D3 | Client technology. | **Godot 4.** Confirmed by Georg on 2026-12-27 after the Phase 1 spike (section 4; memo: `docs/superpowers/specs/2026-12-27-client-technology-spike.md`). | Nothing of the web client is reused; verification is rebuilt around an automation bridge. The engine version is pinned in the repository, 4.8-stable to begin with. Players get the Forward+ renderer; CI renders with Compatibility (Georg, 2026-12-27). |
+| D4 | Where does the art come from? | **Procedural terrain from world data, plus CC0 model kits** for props and figures; CC BY accepted with per-file attribution; no NC/ND. Figures come from KayKit (Georg, 2026-12-27, after the Phase 1 spike). Look: a tabletop diorama of painted miniatures on a campaign map, which is where the game's Mighty Empires inspiration comes from. | 3D, not sprites. The kits must cover one figure per unit type (D1). |
 | D5 | What happens to browser and phone play? | **Desktop first.** The web client is frozen now and removed at cutover. Phones return later as an export of the same client (new epic), not as a second codebase. | One client to maintain. Phone check-ins are gone until that epic. Phones do get notifications before they get a client, through ntfy (D17). |
 | D6 | How do players hear about events when the client is closed? | **Superseded by D17.** Web push is dropped; e-mail, the desktop client with OS notifications, and push to phones through ntfy replace it. (The first ruling was to keep web push behind an opt-in page.) | No opt-in page, no service worker and no VAPID keys in `/api/v1`. Delivery works only once a backend is hosted (Phase 8). |
 | D7 | Where does it run, and what may cost money? | **Nothing hosted until cutover.** | Every phase is verifiable on the local compose stack; homepage on GitHub Pages; builds on GitHub Actions; backend hosting chosen in Phase 8. From Phase 8 there are running costs beyond hosting: the Claude API under a monthly cap (D18) and a mail sender. Until then rulers are scripted and mail goes to a local catcher. |
@@ -204,15 +204,22 @@ fallback if the spike shows the workflow cost of A is too high. C is
 attractive for rule-sharing but spends the rewrite on infrastructure.
 
 This is a judgement from the requirements, not a measurement. Georg
-chose A (D3); Phase 1 exists to replace the judgement with a
-measurement, and may still overturn it.
+chose A (D3); Phase 1 existed to replace the judgement with a
+measurement. It ran on 2026-12-27, no criterion failed outright, and
+Georg confirmed A the same day. Candidate B was not started. What the
+spike measured, and what it left open, is in its memo
+(`docs/superpowers/specs/2026-12-27-client-technology-spike.md`) and, phase by phase, under
+*What the spike hands on* in section 7.
 
 **Standalone play (D31) came after this comparison and was not weighed
 in it.** It adds weight to C, whose row already says an offline sandbox
 comes cheaply, because there the rules run inside the client. A and B
 meet it the same way as each other: the client starts the backend as a
 local process (section 5). The recommendation stands on that footing,
-and the spike now has to show that it holds (criterion 10).
+and the spike had to show that it holds (criterion 10). It does on
+macOS and Linux as built; on Windows it was only seen on a CI runner
+without a GPU, where it works once software rendering is out of the
+way.
 
 ## 5. Target architecture
 
@@ -515,6 +522,18 @@ Neighbouring bands cross-fade.
 1,000,000; no frame over 100 ms when crossing a band; cold start under
 5 s; under 1.5 GB of memory.
 
+*As measured (2026-12-27).* The spike kept the band thresholds and
+neither confirmed nor replaced the budgets as written: it had no weak
+integrated GPU to run on. On Georg's machine (an Apple M5 laptop) with
+Godot's Forward+ renderer the frame rate, the band crossings and memory
+are inside them with a wide margin, at both world sizes; a start is
+inside 5 s except the first start of a new build, which took up to
+12.6 s for a reason that was not found. With the Compatibility renderer
+on the same machine one animated army of 36 figures brought L3 to
+22 fps; players get Forward+, so that number bears on CI only. The
+budgets stand as targets until they are measured on the
+machine they name; the memo has the numbers.
+
 ## 7. Phases
 
 ```
@@ -575,6 +594,26 @@ of it was done by 2026-12-27.
 
 ### Phase 1 — Client technology spike
 
+**Done on 2026-12-27.** The decision record is
+`docs/superpowers/specs/2026-12-27-client-technology-spike.md`; the code, frames
+and measurements are on the branch `spike/client`, which is never
+merged.
+
+Georg's choices after the spike (2026-12-27):
+
+- **D3 is confirmed:** the client is built in Godot 4.
+- **Players get the Forward+ renderer; CI renders with the Compatibility
+  renderer.** Compatibility is not a renderer players are given.
+- **D4's direction stands:** procedural terrain from world data, and CC0
+  kits for props and figures.
+- **The figures come from KayKit.** At Georg's request a second CC0 kit
+  was tried, and the memo's addendum to criterion 8 has both side by
+  side; he chose the first from those frames.
+
+Still his to rule on from the
+record: the machine the budgets are measured on, and signing (D9). Criterion 9 is open on
+Windows, where nothing confirmed that a banner was shown.
+
 Throwaway code on a branch, no review process, time-boxed to one round.
 Candidate A first; candidate B only if A fails a criterion, and then on
 Georg's word.
@@ -626,6 +665,34 @@ Phase 2's.
 Output: a decision record in `docs/superpowers/specs/` confirming or
 replacing D3 and D4, the measured budgets, the frames, and the automation
 approach. The spike code is not merged.
+
+#### What the spike hands on
+
+Findings that later phases have to take up. Each was seen in a run; the
+memo has the evidence. None of them is a ruling: the phase's own spec
+settles how.
+
+| Finding | Phase |
+|---|---|
+| The server listens on every interface, so a standalone backend can be reached from the network. It needs a bind-address setting, loopback by default (risk 15). | 2 |
+| A client that is killed leaves the backend running unless the backend watches for its parent. The spike used a small launcher that stops on end-of-file on standard input; the server should have this built in. | 2 |
+| The order of the class path is part of the server's distribution: started with a wildcard class path it boots and then fails its first request. A bundle must start it as the generated start script does. | 2, 7b |
+| A Java 21 runtime cut down with `jlink` and the server's jars come to about 55 MB zipped; with the client a standalone download is 92–115 MB. PostgreSQL was outside the bundle, as criterion 10 allowed; the store is still Phase 2's. | 2, 7b |
+| Godot has no notification call that works on all three systems. macOS needs native code in a signed app to raise one in the game's name; Linux can go straight to D-Bus; Windows is not settled. | 2c, 4 |
+| The scenario frames are bit-identical on the same kind of machine with the same renderer, software rendering across CPU vendors included, and never across graphics stacks. A screenshot gate renders with the Compatibility renderer on llvmpipe on Linux and compares exactly; frames from other machines are for people to look at. | 3 |
+| The automation bridge (JSON lines over a loopback socket, opened by a command-line flag), a recorded world for scenario runs without a server, and a small headless test runner without an add-on were enough for the spike's tests, clicks and frames. | 3 |
+| Building the chunk meshes of a view in one frame at a band threshold costs up to 22 ms on Georg's machine and 0.4–0.5 s on a virtual GPU. The work has to be spread over frames, and shaders warmed, before the crossing budget can be met on a modest machine. | 3 |
+| The two renderers differ in ways only frames show (colour space of shader output, the sign of a screen-space derivative): on the same machine no frame was identical between them, and about 1 % of the pixels differed by more than 8 of 255. With Forward+ for players and Compatibility in CI (Georg's ruling), a fault that shows on Forward+ only passes the CI gate. The screenshot pass and Georg's own look at a change need Forward+ frames from a machine with a GPU; where those come from, and what a machine that cannot run Forward+ is given, are for the Phase 3 spec. | 3 |
+| Picking has to be tested on relief: a click on the centre of a mountain hex selected the hex behind it. | 3, 4 |
+| Skinned, animated figures are cheap on Forward+ and expensive on Compatibility (measured on Apple's OpenGL only). With Forward+ for players the Compatibility cost does not reach them; CI freezes animation for its frames. More than one animated army in view was not measured on either renderer, so whether crowds need a cheaper path — baked poses or vertex-animation textures — is still to be found out. | 5 |
+| KayKit, the figure kit Georg chose, has no mounted figure (nor has the other kit tried), so D25's cavalry has no model yet. A block of 36 of its figures merges at the spacing and scale the spike used, so how an army's figures are spaced and sized is still to be worked out. A kit is brought in as data — scale, animation names, which accessories to show, textures to bind where a file does not carry them — so changing kit later costs frames to judge, not code. | 5 |
+| Gatekeeper's assessment rejects the ad-hoc-signed Mac build, and the Windows build is unsigned. Opening a downloaded build by hand was not tried on any system; the install notes of D9 cannot be written before it is. | 7b |
+| All three builds are exported by one Linux job from a pinned editor and templates fetched with checksums, with GitHub's own actions only. Artifacts lose the executable bit, so a Linux release is a `.tar.gz`. | 7b |
+
+Not tried by the spike, and still to be done before the budgets or the
+builds can be called proven: a run on a weak integrated GPU; any run on
+a Windows or Linux machine with a GPU; a build opened by a person from a
+download.
 
 ### Phase 1b — Unit types and supply in the sim (Epic 5)
 
@@ -1048,6 +1115,8 @@ this plan's date:
    bridge slip — or turn out not to run in CI at all — reviewers approve
    on green tests alone, which has missed visible bugs here before.
    Mitigation: both are exit criteria of the spike, not follow-ups.
+   Both held in the spike (criteria 5 and 6); Phase 3 builds them as
+   features of the client.
 3. **Rulings are lost in the port.** Some 1,575 client tests encode
    decisions nobody remembers individually, and their fixtures cannot be
    reused as they are. Mitigation: tests are ported before code, and the
@@ -1096,7 +1165,10 @@ this plan's date:
     a child process started from the engine, and unsigned builds on
     macOS and Windows (D9) are all untried here. Mitigation: spike
     criterion 10 measures them before Phase 2 builds on the idea; if it
-    fails, D3 is reopened with D31 on the scale.
+    fails, D3 is reopened with D31 on the scale. It did not fail: the
+    child process starts, serves and stops on macOS and Linux as built.
+    What is left of this risk is Windows on a machine with a GPU, and
+    what an unsigned download takes to open on macOS and Windows.
 14. **Other people's servers.** A published image gets installed
     carelessly, runs old versions, and its hosts expect help.
     Mitigation: the image refuses the development secrets and needs no
@@ -1117,9 +1189,10 @@ this plan's date:
 
 1. Phase 1b has its design, its first round (two-byte ownership) is
    done and its second (unit types) has its plan. Phase 0 is done.
-   Phase 1 (the spike) runs from its exit criteria in section 7,
-   without a spec of its own. Task issues are created under a new
-   milestone per round.
+   Phase 1 (the spike) is done, D3 is confirmed and D4's direction
+   stands, with KayKit as the figure kit; the machine the budgets are
+   measured on and signing (D9) wait for Georg. Task
+   issues are created under a new milestone per round.
 2. Epic 14's GitHub issue is opened when the first of those plans lands.
 3. The open questions of section 10 are picked up by the Phase 2 and
    Phase 4 specs.
@@ -1127,6 +1200,7 @@ this plan's date:
    1c's spec must exist before Phase 2's, because it fixes the shape of
    a directive.
 5. Standalone play and self-hosting (D31–D37) have no design of their
-   own. The spike's spec takes criterion 10; Phase 2's spec takes the
+   own. The spike took criterion 10, and its findings are listed under
+   *What the spike hands on*; Phase 2's spec takes the
    store, the run mode, the clock, the local network, moving worlds and
    first boot; Phase 4's takes what the player sees of them.
