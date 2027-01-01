@@ -31,7 +31,9 @@ two per task here. It amends
 
 **Builds on:** `main` with rounds 11 and 12 (`58c8c2d`) and the design's
 PR. The tasks are independent in design and run one at a time in the
-order below, each cut from `main` after the one before has merged.
+order below, each cut from `main` after the one before has merged. The
+two repairs of the order queue come first: of everything here they are
+what a server that is hosted needs soonest.
 
 ## Global Constraints
 
@@ -44,8 +46,8 @@ order below, each cut from `main` after the one before has merged.
 - **Two rules change and no other:** D38 and D39. Every other task
   repairs a defect. Two of the repairs make the intake refuse what it
   queues today, by the design's calls 2 and 4: a reinforce or a recruit
-  the tick would refuse for the capital (Task 3), and a body nested past
-  the limit (Task 6). Nothing else a player can send, no snapshot an
+  the tick would refuse for the capital (Task 5), and a body nested past
+  the limit (Task 2). Nothing else a player can send, no snapshot an
   encoder has written and no tuning the sim can use is treated
   differently.
 - **No new snapshot version.** `Snapshot.VERSION` stays 8 and the
@@ -77,23 +79,23 @@ Each has its test in the task named.
 1. **Two copies of the stock arithmetic.** D38 is "as a merge". If the
    reinforce computes its own average, the two drift the next time one
    is touched. One function serves both, and the merge cases that exist
-   must pass unchanged through it (Task 1).
+   must pass unchanged through it (Task 3).
 2. **The "full" marker read as a number.** `Army.FULL_STOCK` is
    `Int.MAX_VALUE`. The arithmetic reads `stockLevel(t)`, never `stock`,
-   and multiplies in `Long` (Task 1).
+   and multiplies in `Long` (Task 3).
 3. **The parity war recorded again for more than D39.** The constants
    may move for the one order the design names and for nothing else. A
    test shows where the old war and the new one part, before the
    constants are touched, and the commit that touches them touches
-   nothing else (Task 2).
+   nothing else (Task 4).
 4. **An intake that refuses what the tick would apply.** The two new
    refusals must agree with the sim for every world a submission can be
    judged on between two ticks — an army that stands on the capital, a
-   capital hex held by nobody, by a rival, by the realm (Task 3).
+   capital hex held by nobody, by a rival, by the realm (Task 5).
 5. **A queue that comes back different to the frozen client.** The
    client reads back what it queued. Every key it sends must come back
    with the value it sent, in the shape it sent, and a row stored by an
-   older build must still run (Task 5).
+   older build must still run (Task 1).
 6. **A limit that refuses real orders.** The depth limit counts
    brackets in the body's text: a bracket inside a string is not
    nesting, and a path of 10,000 steps is one level, not 10,000 (Task
@@ -103,7 +105,7 @@ Each has its test in the task named.
    the hand-written layouts of versions 1 to 7 among them — must still
    decode (Task 7).
 8. **A skipped boundary turned into a burst.** The loop must not run
-   the ticks it missed while the process was suspended (Task 4).
+   the ticks it missed while the process was suspended (Task 6).
 
 ## Choices this plan makes where the design leaves them to the builder
 
@@ -152,10 +154,10 @@ value changes anywhere.
 
 | Where | Today | Becomes | Task |
 |---|---|---|---|
-| `ArmyOrdersTest`, `a reinforce leaves the army's stock as it is` | 100 at stock 3 reinforced by 50 stand at 3 | replaced by the cases of Task 1; the same army stands at 7 | 1 |
-| `ParityWarTest`, `PARITY_DIGEST`, `PARITY_CHECKPOINTS` and the comment above them | the war recorded before round 11, "never re-recorded" | the values of Task 2, and a comment that says which ruling moved them and from which tick | 2 |
-| `SessionEmpireTest`, `seedTwoEmpires` and the third test's own seeding | realms 2 and 3 have capital hexes (200, 300) that nobody owns, and each queues a recruit | `s.owner[200] = 2` and `s.owner[300] = 3` beside the realms: each owns its capital hex, as a realm that recruits does | 3 |
-| `OrderRoutesTest.asPlayer`, "a queued submission is stored as it was sent" | the stored queue equals the body as JSON | the stored queue equals the body as the server reads it (Task 5 gives the line) | 5 |
+| `ArmyOrdersTest`, `a reinforce leaves the army's stock as it is` | 100 at stock 3 reinforced by 50 stand at 3 | replaced by the cases of Task 3; the same army stands at 7 | 3 |
+| `ParityWarTest`, `PARITY_DIGEST`, `PARITY_CHECKPOINTS` and the comment above them | the war recorded before round 11, "never re-recorded" | the values of Task 4, and a comment that says which ruling moved them and from which tick | 4 |
+| `SessionEmpireTest`, `seedTwoEmpires` and the third test's own seeding | realms 2 and 3 have capital hexes (200, 300) that nobody owns, and each queues a recruit | `s.owner[200] = 2` and `s.owner[300] = 3` beside the realms: each owns its capital hex, as a realm that recruits does | 5 |
+| `OrderRoutesTest.asPlayer`, "a queued submission is stored as it was sent" | the stored queue equals the body as JSON | the stored queue equals the body as the server reads it (Task 1 gives the line) | 1 |
 | `SnapshotTest`, the helper `encodeV8With` | writes `connected` with `writeBoolean` | writes the byte it is given with `writeByte`; the `Boolean` form calls it. No test's expected value changes | 7 |
 | `ArmyOrdersTest`, `a split never leaves an army of nobody, whatever the floor is set to` | builds `Tuning(splitMinUnits = 0)` | the floor is 1, the smallest `Tuning` allows; same order, same refusal | 8 |
 | `OrderRoutesTest`, `a least half below one still leaves one unit on each side` | `Tuning(splitMinUnits = 0)` | `Tuning(splitMinUnits = 1)`; same submissions, same answers; renamed | 8 |
@@ -167,7 +169,264 @@ listed; each task names its own.
 
 ---
 
-### Task 1: Reinforcements arrive with a full stock (D38)
+### Task 1: The queue is stored as the intake read it
+
+Design 6.1. Server only.
+
+**Files:**
+- Modify: `server/src/main/kotlin/er/server/OrderRoutes.kt`
+- Test: `server/src/test/kotlin/er/server/OrderRoutesTest.kt`,
+  `server/src/test/kotlin/er/server/TickSchedulerTest.kt`
+
+**Interfaces:**
+- Changes: `POST /orders` stores `ordersToJson(dtos)` — the list it
+  decoded and judged — where it stores `bodyText` today. `ordersJson`
+  keeps its settings: it does not write a key whose value is the
+  default, so an order sent with `strength` alone is stored without
+  `counts`, and the other way round.
+- Nothing changes in `GET /orders`, in `ordersFromJson` or in how the
+  tick reads a row: a row stored as raw text by an older build is
+  decoded as today.
+- The comments on `ordersJson` and on the route that speak of "the
+  exact bytes it's about to store" are brought up to date.
+
+- [ ] **Step 1: Write the failing tests.** In `OrderRoutesTest`:
+
+```kotlin
+/** What `GET /orders` holds after [body] was queued, as JSON. */
+private suspend fun heldAfter(client: HttpClient, body: String): JsonElement {
+    val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(body) }
+    assertEquals(HttpStatusCode.OK, resp.status, resp.bodyAsText())
+    return Json.parseToJsonElement(client.get("/orders").bodyAsText())
+}
+```
+
+  and, with a world prepared as `mixedArmies` does, plus a garrison of
+  realm 1's on its capital (`Garrison(id = 5, empireId = 1, hex = capital,
+  strength = 10)`) and one hex beside the capital made passable as
+  `TickSchedulerTest.openNeighbour` makes one, and a logged-in client as
+  `asPlayer` builds one (give `asPlayer`'s setup a second entry point
+  that hands over the client and the deps, or build them in place):
+
+```kotlin
+@Test fun `every order comes back with the keys it was sent with, and no other`() {
+    // One order of each of the eight types, a recruit and a reinforce in both shapes, a split with and
+    // without a path: held == the body, as JSON.
+    val orders = listOf(
+        """{"type":"move","armyId":3,"path":[]}""",
+        """{"type":"recruit","strength":5}""",
+        """{"type":"recruit","counts":{"cavalry":2,"infantry":1}}""",
+        """{"type":"reinforce","armyId":3,"amount":4}""",
+        """{"type":"reinforce","armyId":3,"counts":{"siege":1}}""",
+        """{"type":"split","armyId":3,"counts":{"cavalry":20}}""",
+        """{"type":"split","armyId":4,"counts":{"cavalry":20},"path":[$beside]}""",
+        """{"type":"merge","armyId":4,"intoArmyId":3}""",
+        """{"type":"garrison","hex":$capital,"strength":5}""",
+        """{"type":"disband_army","armyId":1}""",
+        """{"type":"disband_garrison","garrisonId":5}""",
+    )
+    val body = orders.joinToString(",", "[", "]")
+    assertEquals(Json.parseToJsonElement(body), heldAfter(client, body))
+}
+
+@Test fun `a key the server does not know is not stored`() {
+    assertEquals(
+        Json.parseToJsonElement("""[{"type":"recruit","strength":5}]"""),
+        heldAfter(client, """[{"type":"recruit","strength":5,"banner":"red","nested":{"a":[1,2]}}]"""),
+    )
+}
+
+@Test fun `a number sent in another form comes back as the number`() {
+    assertEquals(
+        Json.parseToJsonElement("""[{"type":"reinforce","armyId":3,"amount":4}]"""),
+        heldAfter(client, """[{"type":"reinforce","armyId":3,"amount":"4"}]"""),
+    )
+}
+
+/**
+ * The body the review of #40 sent: judged as a move, it ran as a split of 999,999. What the tick
+ * will run is what `ordersFromJson` makes of the stored row, so that is what is read here.
+ */
+@Test fun `a body with two type keys is stored as the order the intake judged`() {
+    val judgedAsMove = """[{"type":"move","armyId":3,"path":[],"type":"split","counts":{"infantry":999999}}]"""
+    assertEquals(Json.parseToJsonElement("""[{"type":"move","armyId":3,"path":[]}]"""), heldAfter(client, judgedAsMove))
+    assertEquals(listOf<Order>(MoveArmy(1, 3, emptyList())), ordersFromJson(client.get("/orders").bodyAsText(), 1))
+
+    // The keys the other way round: the intake judges a split the army cannot give, and stores nothing.
+    cleanOrders(deps)
+    val judgedAsSplit = """[{"type":"split","counts":{"infantry":999999},"armyId":3,"path":[],"type":"move"}]"""
+    val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(judgedAsSplit) }
+    assertEquals(HttpStatusCode.UnprocessableEntity, resp.status)
+    assertEquals(listOf("split takes more than the army has"), errorReasons(resp))
+    assertEquals("[]", client.get("/orders").bodyAsText())
+}
+```
+
+  In `TickSchedulerTest`, one guard:
+  `a row stored as raw text by an older build, unknown keys and all, still runs`
+  — `replaceOrders` with
+  `[{"type":"recruit","strength":20,"banner":"red"}]`, one tick, the
+  recruit applied. It passes already, and says so. Imports the new
+  cases need: `io.ktor.client.HttpClient`, `er.sim.MoveArmy`,
+  `er.sim.Order`.
+- [ ] **Step 2: Run and see them fail.** Expected on `main`: the
+  unknown keys come back, the quoted number comes back quoted, and the
+  first two-type body is held with `"type":"split"`. The first test is a
+  guard, and so is the second half of the last: that body is refused
+  today as well.
+- [ ] **Step 3: Implement** the one line, and bring the two comments up
+  to date.
+- [ ] **Step 4: The test edit.** `asPlayer`'s assertion
+  `assertEquals(Json.parseToJsonElement(body), held, "a queued submission is stored as it was sent")`
+  becomes
+
+```kotlin
+val read = ordersToJson(ordersJson.decodeFromString<List<OrderDto>>(body))
+assertEquals(Json.parseToJsonElement(read), held, "a queued submission is stored as the server read it")
+```
+
+  Then run the gate. For every existing case that now compares against
+  something other than its own body — a body with an unknown key, an
+  explicit `null`, an empty `path` on a split, a number in another form
+  — name the case in the PR body (this plan's check found one:
+  `a split is free, and refused in the order the sim would refuse it`,
+  which sends `"path":[]`). None may change what it is refused for.
+- [ ] **Step 5: Commit.**
+  `git commit -m "fix(server): the order queue is stored as the intake read it"`
+
+---
+
+### Task 2: Deep bodies and deep rows
+
+Design 6.2. Server only.
+
+**Files:**
+- Modify: `server/src/main/kotlin/er/server/OrderDto.kt`,
+  `server/src/main/kotlin/er/server/OrderRoutes.kt`,
+  `server/src/main/kotlin/er/server/TickScheduler.kt`
+- Test: a new `server/src/test/kotlin/er/server/NestingTest.kt`,
+  `OrderRoutesTest.kt`, `TickSchedulerTest.kt`
+
+**Interfaces:**
+- Consumes, from Task 1: the queue is stored as the intake read it, and
+  `asPlayer` compares the stored queue with the body as the server
+  reads it. The route test below queues a body with an unknown key and
+  rests on both.
+- Produces, in `OrderDto.kt`: `const val MAX_ORDER_NESTING = 32` and
+  `fun nestingDeeperThan(json: String, limit: Int): Boolean` — one pass
+  over the text, no recursion, returning as soon as the depth passes
+  `limit`. `[` and `{` open a level and `]` and `}` close one; nothing
+  inside a JSON string counts, and `\"` does not end a string. It does
+  not judge whether the text is JSON: that stays the decoder's.
+- Changes: `POST /orders` answers 422 `malformed order payload` when
+  `nestingDeeperThan(bodyText, MAX_ORDER_NESTING)`, after the size check
+  and before it decodes.
+- Changes: `TickScheduler.runOneTick` skips a pending row for which
+  `nestingDeeperThan(row.payload, MAX_ORDER_NESTING)`, with the warning
+  it logs for a row it cannot parse; the row is consumed as such a row
+  is today. The design calls this required: without it the decoder's
+  `StackOverflowError` is no `Exception`, passes the tick's handlers and
+  ends the loop.
+
+- [ ] **Step 1: Write the failing tests.**
+
+```kotlin
+// NestingTest
+class NestingTest {
+    private fun deep(levels: Int) = "[".repeat(levels) + "]".repeat(levels)
+
+    @Test fun `depth is counted in brackets, and the limit itself is allowed`() {
+        assertEquals(false, nestingDeeperThan(deep(32), 32))
+        assertEquals(true, nestingDeeperThan(deep(33), 32))
+        assertEquals(true, nestingDeeperThan("""[{"a":{"b":[1]}}]""", 3))
+        assertEquals(false, nestingDeeperThan("""[{"a":{"b":[1]}}]""", 4))
+        assertEquals(false, nestingDeeperThan("[" + "[],".repeat(10_000) + "[]]", 2))   // wide is not deep
+    }
+
+    @Test fun `a bracket inside a string is not nesting`() {
+        assertEquals(false, nestingDeeperThan("""[{"name":"[[[[[[{{{{"}]""", 2))
+        assertEquals(false, nestingDeeperThan("""[{"name":"a\"[[[[[[","other":"\\"}]""", 2))
+        assertEquals(true, nestingDeeperThan("""[{"name":"\\","x":[[1]]}]""", 2))       // the string ended at the second quote
+    }
+
+    @Test fun `text that is not JSON is measured, not judged`() {
+        assertEquals(false, nestingDeeperThan("]]]]", 1))
+        assertEquals(true, nestingDeeperThan("[[[", 2))
+        assertEquals(false, nestingDeeperThan("", 0))
+    }
+
+    @Test fun `a hundred thousand levels are measured without a deep stack`() {
+        assertEquals(true, nestingDeeperThan(deep(100_000), 32))
+    }
+}
+```
+
+  In `OrderRoutesTest`, with `asPlayer`:
+
+```kotlin
+@Test fun `a body nested past the limit is a malformed body, and the server answers the next request`() =
+    asPlayer("orders-deep") { submit ->
+        fun nested(levels: Int) = "[".repeat(levels) + "]".repeat(levels)
+        for (levels in listOf(3_000, 20_000, 100_000)) {
+            assertEquals(listOf("0: malformed order payload"), submit(nested(levels)), "$levels arrays")
+            // An unknown key, wherever it stands in the order: after the keys the server knows, and before them.
+            assertEquals(
+                listOf("0: malformed order payload"),
+                submit("""[{"type":"recruit","strength":5,"x":${nested(levels)}}]"""),
+                "$levels levels inside an unknown key",
+            )
+            assertEquals(
+                listOf("0: malformed order payload"),
+                submit("""[{"x":${nested(levels)},"type":"recruit","strength":5}]"""),
+                "$levels levels inside an unknown key that comes first",
+            )
+            assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5}]"""), "the next request after $levels")
+        }
+        // Up to the limit an unknown key may hold structure, as before: the order is two levels, the key 30 more.
+        assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5,"x":${nested(30)}}]"""))
+        assertEquals(
+            listOf("0: malformed order payload"),
+            submit("""[{"type":"recruit","strength":5,"x":${nested(31)}}]"""),
+        )
+        // A long path is wide, not deep.
+        assertEquals(
+            listOf("0: path too long"),
+            submit("""[{"type":"move","armyId":1,"path":[${(1..10_001).joinToString(",") { "1" }}]}]"""),
+        )
+    }
+```
+
+  (`submit` already checks that a refused submission stores nothing.)
+  In `TickSchedulerTest`:
+
+```kotlin
+@Test fun `a stored row nested past the limit is skipped, and the tick runs the rest`() {
+    // Seed realm 1 and a second realm with a capital hex of its own (owned, control 100). Store for
+    // realm 1, straight into the table with replaceOrders, one row of two recruits, each with an unknown
+    // key holding 5,000 nested arrays: "x", which the database's ordering puts before `type`, and
+    // "zzzzzzzzzzzz", which it puts after every key of a recruit:
+    //   [{"type":"recruit","strength":5,"x":<deep>},{"type":"recruit","strength":5,"zzzzzzzzzzzz":<deep>}]
+    // and for realm 2 [{"type":"recruit","strength":7}]. runOneTick(): a report comes back, the world's
+    // tick is one more, the only army is realm 2's of 7, and no row is left pending.
+}
+```
+
+- [ ] **Step 2: Run and see them fail.** `NestingTest` does not compile
+  until the function exists; give it a body that returns `false` and
+  run: the `true` cases fail. The route test fails at its first
+  assertion with a 500 (the test helper reports the status). The
+  scheduler test fails with a `StackOverflowError` that escapes
+  `runOneTick`. The depth at which the decoder overflows is not stable
+  from run to run; if the row happens to decode at 5,000 levels, say so
+  in the PR body and do not raise the number past what the database
+  stores.
+- [ ] **Step 3: Implement.**
+- [ ] **Step 4: Run the gate; commit.**
+  `git commit -m "fix(server): a body or a stored row nested past 32 levels is not decoded"`
+
+---
+
+### Task 3: Reinforcements arrive with a full stock (D38)
 
 Design 4.1 and 4.3. Sim only.
 
@@ -338,7 +597,7 @@ Design 4.1 and 4.3. Sim only.
 
 ---
 
-### Task 2: No reinforce without the capital hex (D39), and the parity war recorded again
+### Task 4: No reinforce without the capital hex (D39), and the parity war recorded again
 
 Design 4.2 and 11. Sim only. Three commits, in this order; the gate is
 red between the second and the third, for the one test named.
@@ -495,7 +754,7 @@ private val PARITY_CHECKPOINTS: List<Long> = listOf(
 ```
 
   If the run gives other values, do not record them: stop and say which
-  on the issue — either Task 1 moved the war, which it must not, or
+  on the issue — either Task 3 moved the war, which it must not, or
   this plan's prototype was wrong. Run the gate: all green. Commit, with
   `ParityWarTest.kt` the only file in it and no line changed but these:
   `git commit -m "test(sim): the parity war recorded again for D39"`
@@ -504,7 +763,7 @@ private val PARITY_CHECKPOINTS: List<Long> = listOf(
 
 ---
 
-### Task 3: The intake knows the capital
+### Task 5: The intake knows the capital
 
 Design 5. Server only.
 
@@ -613,7 +872,7 @@ private fun awayArmy(s: WorldState) {
   refused is queued (and the second submission of the first test with
   `1: insufficient treasury: cumulative cost 2000 exceeds treasury 1000`
   beside nothing for index 0). The scheduler test is a guard and passes
-  once Task 2 has merged.
+  once Task 4 has merged.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: The test edit, and the rest.** `SessionEmpireTest`
   queues a recruit for realms whose capital hexes nobody owns; make the
@@ -629,7 +888,7 @@ private fun awayArmy(s: WorldState) {
 
 ---
 
-### Task 4: One tick per boundary (#57)
+### Task 6: One tick per boundary (#57)
 
 Design 9. Server only.
 
@@ -709,259 +968,6 @@ Design 9. Server only.
 - [ ] **Step 4: Run the gate; commit.**
   `git commit -m "fix(server): the tick loop serves each boundary once (#57)"`.
   The PR body says `Closes` for its task issue and `Fixes #57`.
-
----
-
-### Task 5: The queue is stored as the intake read it
-
-Design 6.1. Server only.
-
-**Files:**
-- Modify: `server/src/main/kotlin/er/server/OrderRoutes.kt`
-- Test: `server/src/test/kotlin/er/server/OrderRoutesTest.kt`,
-  `server/src/test/kotlin/er/server/TickSchedulerTest.kt`
-
-**Interfaces:**
-- Changes: `POST /orders` stores `ordersToJson(dtos)` — the list it
-  decoded and judged — where it stores `bodyText` today. `ordersJson`
-  keeps its settings: it does not write a key whose value is the
-  default, so an order sent with `strength` alone is stored without
-  `counts`, and the other way round.
-- Nothing changes in `GET /orders`, in `ordersFromJson` or in how the
-  tick reads a row: a row stored as raw text by an older build is
-  decoded as today.
-- The comments on `ordersJson` and on the route that speak of "the
-  exact bytes it's about to store" are brought up to date.
-
-- [ ] **Step 1: Write the failing tests.** In `OrderRoutesTest`:
-
-```kotlin
-/** What `GET /orders` holds after [body] was queued, as JSON. */
-private suspend fun heldAfter(client: HttpClient, body: String): JsonElement {
-    val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(body) }
-    assertEquals(HttpStatusCode.OK, resp.status, resp.bodyAsText())
-    return Json.parseToJsonElement(client.get("/orders").bodyAsText())
-}
-```
-
-  and, with a world prepared as `mixedArmies` does, plus a garrison of
-  realm 1's on its capital (`Garrison(id = 5, empireId = 1, hex = capital,
-  strength = 10)`) and one hex beside the capital made passable as
-  `TickSchedulerTest.openNeighbour` makes one, and a logged-in client as
-  `asPlayer` builds one (give `asPlayer`'s setup a second entry point
-  that hands over the client and the deps, or build them in place):
-
-```kotlin
-@Test fun `every order comes back with the keys it was sent with, and no other`() {
-    // One order of each of the eight types, a recruit and a reinforce in both shapes, a split with and
-    // without a path: held == the body, as JSON.
-    val orders = listOf(
-        """{"type":"move","armyId":3,"path":[]}""",
-        """{"type":"recruit","strength":5}""",
-        """{"type":"recruit","counts":{"cavalry":2,"infantry":1}}""",
-        """{"type":"reinforce","armyId":3,"amount":4}""",
-        """{"type":"reinforce","armyId":3,"counts":{"siege":1}}""",
-        """{"type":"split","armyId":3,"counts":{"cavalry":20}}""",
-        """{"type":"split","armyId":4,"counts":{"cavalry":20},"path":[$beside]}""",
-        """{"type":"merge","armyId":4,"intoArmyId":3}""",
-        """{"type":"garrison","hex":$capital,"strength":5}""",
-        """{"type":"disband_army","armyId":1}""",
-        """{"type":"disband_garrison","garrisonId":5}""",
-    )
-    val body = orders.joinToString(",", "[", "]")
-    assertEquals(Json.parseToJsonElement(body), heldAfter(client, body))
-}
-
-@Test fun `a key the server does not know is not stored`() {
-    assertEquals(
-        Json.parseToJsonElement("""[{"type":"recruit","strength":5}]"""),
-        heldAfter(client, """[{"type":"recruit","strength":5,"banner":"red","nested":{"a":[1,2]}}]"""),
-    )
-}
-
-@Test fun `a number sent in another form comes back as the number`() {
-    assertEquals(
-        Json.parseToJsonElement("""[{"type":"reinforce","armyId":3,"amount":4}]"""),
-        heldAfter(client, """[{"type":"reinforce","armyId":3,"amount":"4"}]"""),
-    )
-}
-
-/**
- * The body the review of #40 sent: judged as a move, it ran as a split of 999,999. What the tick
- * will run is what `ordersFromJson` makes of the stored row, so that is what is read here.
- */
-@Test fun `a body with two type keys is stored as the order the intake judged`() {
-    val judgedAsMove = """[{"type":"move","armyId":3,"path":[],"type":"split","counts":{"infantry":999999}}]"""
-    assertEquals(Json.parseToJsonElement("""[{"type":"move","armyId":3,"path":[]}]"""), heldAfter(client, judgedAsMove))
-    assertEquals(listOf<Order>(MoveArmy(1, 3, emptyList())), ordersFromJson(client.get("/orders").bodyAsText(), 1))
-
-    // The keys the other way round: the intake judges a split the army cannot give, and stores nothing.
-    cleanOrders(deps)
-    val judgedAsSplit = """[{"type":"split","counts":{"infantry":999999},"armyId":3,"path":[],"type":"move"}]"""
-    val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(judgedAsSplit) }
-    assertEquals(HttpStatusCode.UnprocessableEntity, resp.status)
-    assertEquals(listOf("split takes more than the army has"), errorReasons(resp))
-    assertEquals("[]", client.get("/orders").bodyAsText())
-}
-```
-
-  In `TickSchedulerTest`, one guard:
-  `a row stored as raw text by an older build, unknown keys and all, still runs`
-  — `replaceOrders` with
-  `[{"type":"recruit","strength":20,"banner":"red"}]`, one tick, the
-  recruit applied. It passes already, and says so. Imports the new
-  cases need: `io.ktor.client.HttpClient`, `er.sim.MoveArmy`,
-  `er.sim.Order`.
-- [ ] **Step 2: Run and see them fail.** Expected on `main`: the
-  unknown keys come back, the quoted number comes back quoted, and the
-  first two-type body is held with `"type":"split"`. The first test is a
-  guard, and so is the second half of the last: that body is refused
-  today as well.
-- [ ] **Step 3: Implement** the one line, and bring the two comments up
-  to date.
-- [ ] **Step 4: The test edit.** `asPlayer`'s assertion
-  `assertEquals(Json.parseToJsonElement(body), held, "a queued submission is stored as it was sent")`
-  becomes
-
-```kotlin
-val read = ordersToJson(ordersJson.decodeFromString<List<OrderDto>>(body))
-assertEquals(Json.parseToJsonElement(read), held, "a queued submission is stored as the server read it")
-```
-
-  Then run the gate. For every existing case that now compares against
-  something other than its own body — a body with an unknown key, an
-  explicit `null`, an empty `path` on a split, a number in another form
-  — name the case in the PR body (this plan's check found one:
-  `a split is free, and refused in the order the sim would refuse it`,
-  which sends `"path":[]`). None may change what it is refused for.
-- [ ] **Step 5: Commit.**
-  `git commit -m "fix(server): the order queue is stored as the intake read it"`
-
----
-
-### Task 6: Deep bodies and deep rows
-
-Design 6.2. Server only.
-
-**Files:**
-- Modify: `server/src/main/kotlin/er/server/OrderDto.kt`,
-  `server/src/main/kotlin/er/server/OrderRoutes.kt`,
-  `server/src/main/kotlin/er/server/TickScheduler.kt`
-- Test: a new `server/src/test/kotlin/er/server/NestingTest.kt`,
-  `OrderRoutesTest.kt`, `TickSchedulerTest.kt`
-
-**Interfaces:**
-- Produces, in `OrderDto.kt`: `const val MAX_ORDER_NESTING = 32` and
-  `fun nestingDeeperThan(json: String, limit: Int): Boolean` — one pass
-  over the text, no recursion, returning as soon as the depth passes
-  `limit`. `[` and `{` open a level and `]` and `}` close one; nothing
-  inside a JSON string counts, and `\"` does not end a string. It does
-  not judge whether the text is JSON: that stays the decoder's.
-- Changes: `POST /orders` answers 422 `malformed order payload` when
-  `nestingDeeperThan(bodyText, MAX_ORDER_NESTING)`, after the size check
-  and before it decodes.
-- Changes: `TickScheduler.runOneTick` skips a pending row for which
-  `nestingDeeperThan(row.payload, MAX_ORDER_NESTING)`, with the warning
-  it logs for a row it cannot parse; the row is consumed as such a row
-  is today. The design calls this required: without it the decoder's
-  `StackOverflowError` is no `Exception`, passes the tick's handlers and
-  ends the loop.
-
-- [ ] **Step 1: Write the failing tests.**
-
-```kotlin
-// NestingTest
-class NestingTest {
-    private fun deep(levels: Int) = "[".repeat(levels) + "]".repeat(levels)
-
-    @Test fun `depth is counted in brackets, and the limit itself is allowed`() {
-        assertEquals(false, nestingDeeperThan(deep(32), 32))
-        assertEquals(true, nestingDeeperThan(deep(33), 32))
-        assertEquals(true, nestingDeeperThan("""[{"a":{"b":[1]}}]""", 3))
-        assertEquals(false, nestingDeeperThan("""[{"a":{"b":[1]}}]""", 4))
-        assertEquals(false, nestingDeeperThan("[" + "[],".repeat(10_000) + "[]]", 2))   // wide is not deep
-    }
-
-    @Test fun `a bracket inside a string is not nesting`() {
-        assertEquals(false, nestingDeeperThan("""[{"name":"[[[[[[{{{{"}]""", 2))
-        assertEquals(false, nestingDeeperThan("""[{"name":"a\"[[[[[[","other":"\\"}]""", 2))
-        assertEquals(true, nestingDeeperThan("""[{"name":"\\","x":[[1]]}]""", 2))       // the string ended at the second quote
-    }
-
-    @Test fun `text that is not JSON is measured, not judged`() {
-        assertEquals(false, nestingDeeperThan("]]]]", 1))
-        assertEquals(true, nestingDeeperThan("[[[", 2))
-        assertEquals(false, nestingDeeperThan("", 0))
-    }
-
-    @Test fun `a hundred thousand levels are measured without a deep stack`() {
-        assertEquals(true, nestingDeeperThan(deep(100_000), 32))
-    }
-}
-```
-
-  In `OrderRoutesTest`, with `asPlayer`:
-
-```kotlin
-@Test fun `a body nested past the limit is a malformed body, and the server answers the next request`() =
-    asPlayer("orders-deep") { submit ->
-        fun nested(levels: Int) = "[".repeat(levels) + "]".repeat(levels)
-        for (levels in listOf(3_000, 20_000, 100_000)) {
-            assertEquals(listOf("0: malformed order payload"), submit(nested(levels)), "$levels arrays")
-            // An unknown key, wherever it stands in the order: after the keys the server knows, and before them.
-            assertEquals(
-                listOf("0: malformed order payload"),
-                submit("""[{"type":"recruit","strength":5,"x":${nested(levels)}}]"""),
-                "$levels levels inside an unknown key",
-            )
-            assertEquals(
-                listOf("0: malformed order payload"),
-                submit("""[{"x":${nested(levels)},"type":"recruit","strength":5}]"""),
-                "$levels levels inside an unknown key that comes first",
-            )
-            assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5}]"""), "the next request after $levels")
-        }
-        // Up to the limit an unknown key may hold structure, as before: the order is two levels, the key 30 more.
-        assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5,"x":${nested(30)}}]"""))
-        assertEquals(
-            listOf("0: malformed order payload"),
-            submit("""[{"type":"recruit","strength":5,"x":${nested(31)}}]"""),
-        )
-        // A long path is wide, not deep.
-        assertEquals(
-            listOf("0: path too long"),
-            submit("""[{"type":"move","armyId":1,"path":[${(1..10_001).joinToString(",") { "1" }}]}]"""),
-        )
-    }
-```
-
-  (`submit` already checks that a refused submission stores nothing.)
-  In `TickSchedulerTest`:
-
-```kotlin
-@Test fun `a stored row nested past the limit is skipped, and the tick runs the rest`() {
-    // Seed realm 1 and a second realm with a capital hex of its own (owned, control 100). Store for
-    // realm 1, straight into the table with replaceOrders, one row of two recruits, each with an unknown
-    // key holding 5,000 nested arrays: "x", which the database's ordering puts before `type`, and
-    // "zzzzzzzzzzzz", which it puts after every key of a recruit:
-    //   [{"type":"recruit","strength":5,"x":<deep>},{"type":"recruit","strength":5,"zzzzzzzzzzzz":<deep>}]
-    // and for realm 2 [{"type":"recruit","strength":7}]. runOneTick(): a report comes back, the world's
-    // tick is one more, the only army is realm 2's of 7, and no row is left pending.
-}
-```
-
-- [ ] **Step 2: Run and see them fail.** `NestingTest` does not compile
-  until the function exists; give it a body that returns `false` and
-  run: the `true` cases fail. The route test fails at its first
-  assertion with a 500 (the test helper reports the status). The
-  scheduler test fails with a `StackOverflowError` that escapes
-  `runOneTick`. The depth at which the decoder overflows is not stable
-  from run to run; if the row happens to decode at 5,000 levels, say so
-  in the PR body and do not raise the number past what the database
-  stores.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate; commit.**
-  `git commit -m "fix(server): a body or a stored row nested past 32 levels is not decoded"`
 
 ---
 
