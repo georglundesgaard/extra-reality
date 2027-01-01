@@ -3,7 +3,11 @@
 **Date:** 2027-01-01
 **Status:** design, approved by Georg on 2027-01-01 as it stood before
 the review of #59; the corrections made after that review change no
-ruling
+ruling. Section 6.2 was amended on 2027-01-01, during the round, after
+the review of #72 found a hole in its method; that amendment (and the
+sentence it adds to call 4) is the coordinator's, changes no ruling, and
+was held in #73 for Georg's word before it merged (it is also listed for
+him in the round's closing issue, #70)
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
 ("the unit-types design") in the two places section 3 names, rewords
@@ -93,7 +97,9 @@ Each is a call Georg has not ruled on and can overturn.
 4. **A body nested deeper than a fixed limit is a malformed body**, with
    the sentence the intake already has for one. The limit is counted
    before anything is decoded and is far above what an order holds
-   (section 6.2).
+   (section 6.2). A body that passes the count and still overflows the
+   decoder's stack is answered the same way (added after the review of
+   #72).
 5. **A snapshot that does not decode cleanly is refused whole** (section
    7), rather than repaired.
 6. **The soak's starvation assertion lives on the 300-tick soak only**
@@ -285,10 +291,41 @@ nothing is stored and the server stays up.
 Such a body is answered like any other body the intake cannot read: 422
 with `malformed order payload`. The intake counts the nesting of the
 body's text before it decodes anything and refuses a body deeper than a
-fixed limit. The count is the defence, and it does not lean on the
-decoder: whether a decoder recurses into a value it skips depends on
-where the key stands in the order, so a limit kept by the decoder would
-hold for one arrangement of a body and not for another.
+fixed limit. The limit is not left to the decoder: whether a decoder
+recurses into a value it skips depends on where the key stands in the
+order, so a limit kept by the decoder would hold for one arrangement of
+a body and not for another.
+
+**What the count follows (amended after the review of #72).** As first
+written, this section had every `]` close a level, called the count "the
+defence" and said that it "does not lean on the decoder". The review of
+Task 2 showed that to be too much. The decoder reads some text that is
+not JSON as nested: an array that is closed and directly followed by
+another array or object is read on as one array, with the second inside
+the first. A body of that kind measured two or three levels and was
+still answered 500. So:
+
+- The count takes a `]` to close a level only when what follows it,
+  after whitespace, cannot begin a value: a comma, a closing bracket, a
+  colon or the end of the text. In JSON that is every `]`, so a JSON
+  text measures exactly as it did; text that is not JSON can only
+  measure deeper than it did. One thing follows for whoever sends it: a
+  body that is not JSON, that the decoder happens to read as good
+  orders, and that the count now measures past the limit is answered 422
+  where it was queued before. A body that is JSON is answered as before,
+  so no client that writes JSON meets this, the frozen client among
+  them.
+- The count is the first defence and no longer the only one. The server
+  decodes order text in one function, for the intake's body and for the
+  tick's stored row alike, and an overflow of the decoder's stack is
+  caught there and becomes the error that a text which cannot be read
+  already is: 422 `malformed order payload` at the intake, a skipped row
+  in the tick. The overflow happens today whether or not it is caught;
+  catching it changes only the answer.
+
+The first of the two leans on how one decoder reads text that is not
+JSON, which is what this section set out to avoid. The second is there
+so that nothing rests on the first.
 
 The limit is the builder's number. An order is three levels deep (the
 list, the order, its `counts` or `path`); the limit is well above that,
@@ -299,14 +336,19 @@ take.
 The test sends 3,000, 20,000 and 100,000 levels — as an array, and as
 the value of an unknown key wherever that key stands in the order — and
 sees a 422 each time, nothing stored, and a server that answers the next
-request.
+request. It sends the text of the kind the review found in the same
+three places, from a few tens of arrays to close to as many as the size
+limit lets through, and sees the same. The function that decodes is also
+asked directly, past the count, for a text that overflows the decoder,
+and answers with the error of a text it cannot read.
 
 **The tick's own decoding.** The tick decodes a stored row in one place,
 `TickScheduler.runOneTick`, and catches `Exception` only, as does
 `runOneTickSafely` around it. A stored row deep enough to overflow that
 decoder is therefore not skipped whole: the error ends the loop. The
 tick skips a row nested past the same limit before it decodes it, as it
-skips any row it cannot read.
+skips any row it cannot read; and since the amendment above, an overflow
+in that decoding is itself a row it cannot read.
 This is required, not a precaution, and it does not matter what stored
 the row. The test stores such rows directly — with the deep value under
 a key that the database's ordering puts before the keys the server

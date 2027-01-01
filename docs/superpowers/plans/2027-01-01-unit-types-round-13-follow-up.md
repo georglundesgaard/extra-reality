@@ -47,7 +47,9 @@ what a server that is hosted needs soonest.
   repairs a defect. Two of the repairs make the intake refuse what it
   queues today, by the design's calls 2 and 4: a reinforce or a recruit
   the tick would refuse for the capital (Task 5), and a body nested past
-  the limit (Task 2). Nothing else a player can send is refused that is
+  the limit (Task 2) — as the count measures it, which for text that is
+  not JSON can be deeper than the orders a decoder reads out of it
+  (design 6.2 as amended). Nothing else a player can send is refused that is
   queued today; what `GET /orders` gives back changes only as the
   design's call 3 says (Task 1). No snapshot an encoder has written and
   no tuning the sim can use is treated differently.
@@ -100,7 +102,9 @@ Each has its test in the task named.
 6. **A limit that refuses real orders.** The depth limit counts
    brackets in the body's text: a bracket inside a string is not
    nesting, and a path of 10,000 steps is one level, not 10,000 (Task
-   2).
+   2). The other way round, added after the review of #72: text that is
+   not JSON must never measure shallower than the decoder reads it
+   (Task 2).
 7. **A decoder that now refuses what the encoder writes**, or a stored
    world of an older version. Every snapshot the tests already decode —
    the hand-written layouts of versions 1 to 7 among them — must still
@@ -110,8 +114,9 @@ Each has its test in the task named.
 
 ## Choices this plan makes where the design leaves them to the builder
 
-The design's section 12 leaves these open (the last two go a step
-beyond it). Georg can overturn any of them; the round's closing issue
+The design's section 12 leaves these open (choices 10 and 11 go a step
+beyond it; 12 and 13 were added during the round, after the review of
+Task 2's PR). Georg can overturn any of them; the round's closing issue
 lists them for him.
 
 1. **The intake's two sentences:** `army <id> not at capital` and
@@ -142,6 +147,14 @@ lists them for him.
 11. **The close shows the refusal away from the capital, not the one on
     a lost capital.** The design's section 11 leaves the second to the
     tests: a capital hex its realm has lost takes a war to stage.
+12. **Order text is decoded in one function, `decodeOrders`, which turns
+    an overflow of the decoder's stack into a `SerializationException`**
+    (design 6.2 as amended after the review of #72). The intake and the
+    tick already treat that exception as text they cannot read.
+13. **A closing bracket with nothing open closes nothing** in the count
+    (the builder's, in #72, whose own `NestingTest` case
+    `a close with nothing open closes nothing` holds it): stray closes at the start of a text cannot hide the depth of
+    what comes after them.
 
 ## File structure
 
@@ -151,7 +164,7 @@ lists them for him.
 | `sim/src/main/kotlin/er/sim/Snapshot.kt` | The decoder reads to the end and checks counts and the `connected` byte. |
 | `sim/src/main/kotlin/er/sim/Tuning.kt` | `splitMinUnits` has a floor. |
 | `server/src/main/kotlin/er/server/OrderRoutes.kt` | The capital at the intake; the queue stored as decoded; the depth limit; the split floor read as it is. |
-| `server/src/main/kotlin/er/server/OrderDto.kt` | `nestingDeeperThan`. |
+| `server/src/main/kotlin/er/server/OrderDto.kt` | `nestingDeeperThan`; `decodeOrders`, the one place order text is decoded. |
 | `server/src/main/kotlin/er/server/TickScheduler.kt` | One tick per boundary; a deep stored row is skipped. |
 | `server/src/main/kotlin/er/server/WorldRoutes.kt` | `TickTiming.nextBoundary`. |
 | `server/src/main/kotlin/er/server/Config.kt` | Whole numbers only under `er.tuning`. |
@@ -327,9 +340,32 @@ Design 6.2. Server only.
 - Produces, in `OrderDto.kt`: `const val MAX_ORDER_NESTING = 32` and
   `fun nestingDeeperThan(json: String, limit: Int): Boolean` — one pass
   over the text, no recursion, returning as soon as the depth passes
-  `limit`. `[` and `{` open a level and `]` and `}` close one; nothing
-  inside a JSON string counts, and `\"` does not end a string. It does
-  not judge whether the text is JSON: that stays the decoder's.
+  `limit`. `[` and `{` open a level and `}` closes one. A `]` closes one
+  only when the next character after it that is not a space, a tab, a
+  line feed or a carriage return is `,`, `]`, `}` or `:`, or when there
+  is none (design 6.2 as amended: the decoder reads a closed array with
+  a value directly after it as still open). A close with nothing open
+  closes nothing. Nothing inside a JSON string counts, and `\"` does not
+  end a string. It does not judge whether the text is JSON: that stays
+  the decoder's. The look-ahead reads forward from the `]` without
+  copying the text, and the whole stays linear in the text's length on
+  the largest body the route takes.
+- Produces, in `OrderDto.kt`: `fun decodeOrders(json: String): List<OrderDto>`
+  — `ordersJson.decodeFromString<List<OrderDto>>(json)`, with a
+  `StackOverflowError` caught and thrown on as
+  `SerializationException("order text nests deeper than the decoder reads")`.
+  The route's decode and `ordersFromJson` both call it, and nothing else
+  under `server/src/main` calls `ordersJson.decodeFromString`. The
+  route's handler and the tick's already catch that exception as text
+  they cannot read (422 `malformed order payload`; a skipped row), so
+  neither gains a `catch`. No test can tell that the route calls it —
+  there is no text that passes the count and overflows to write one
+  with — so the reviewer reads for it:
+  `grep -rn 'ordersJson.decodeFromString' server/src/main` prints one
+  line, inside `decodeOrders`.
+- The comments say what is now so: the one in `OrderRoutes.kt` on the
+  count (in #72 it says the limit "does not lean on the decoder") and
+  the one on `nestingDeeperThan` (the rule for `]`).
 - Changes: `POST /orders` answers 422 `malformed order payload` when
   `nestingDeeperThan(bodyText, MAX_ORDER_NESTING)`, after the size check
   and before it decodes.
@@ -370,6 +406,36 @@ class NestingTest {
     @Test fun `a hundred thousand levels are measured without a deep stack`() {
         assertEquals(true, nestingDeeperThan(deep(100_000), 32))
     }
+
+    // The two below were added after the review of #72 (design 6.2 as amended).
+
+    @Test fun `a closed array with a value directly after it is still open to the decoder, and is counted so`() {
+        assertEquals(false, nestingDeeperThan("[" + "[1]".repeat(20), 32))
+        assertEquals(true, nestingDeeperThan("[" + "[1]".repeat(40), 32))
+        assertEquals(true, nestingDeeperThan("[" + "[1]".repeat(40) + "]".repeat(40), 32))   // the closes come too late
+        assertEquals(true, nestingDeeperThan("[" + "[1] \n\t{\"a\":".repeat(20), 32))          // whitespace between, an object after
+        // In JSON a comma, a closing bracket or the end follows every `]`, and each closes its level.
+        assertEquals(false, nestingDeeperThan("[" + "[1],".repeat(10_000) + "[1]]", 2))
+        assertEquals(false, nestingDeeperThan("""[{"a":[1] , "b":[[2] ] }]""", 4))
+        assertEquals(true, nestingDeeperThan("""[{"a":[1] , "b":[[2] ] }]""", 3))
+        // Ten thousand times a `]` before a `]` and a `]` before a `}`: a level that leaked once in each would show.
+        assertEquals(false, nestingDeeperThan("[" + """{"a":[[1]]},""".repeat(10_000) + """{"a":[[1]]}]""", 4))
+    }
+
+    @Test fun `an overflow of the decoder's stack is a text that cannot be read`() {
+        // Asked directly, past the count: decodeOrders is the second line and holds without the first.
+        // On a thread with a small stack, so that the overflow does not depend on the machine.
+        fun onSmallStack(block: () -> Unit): Throwable? {
+            var thrown: Throwable? = null
+            val thread = Thread(null, { thrown = runCatching(block).exceptionOrNull() }, "small-stack", 512L * 1024)
+            thread.start()
+            thread.join()
+            return thrown
+        }
+        assertIs<SerializationException>(onSmallStack { decodeOrders("[".repeat(100_000)) })
+        assertIs<SerializationException>(onSmallStack { ordersFromJson("[" + "[1]".repeat(80_000), 1) })
+        assertEquals(null, onSmallStack { decodeOrders("""[{"type":"recruit","strength":5}]""") })
+    }
 }
 ```
 
@@ -405,6 +471,24 @@ class NestingTest {
             listOf("0: path too long"),
             submit("""[{"type":"move","armyId":1,"path":[${(1..10_001).joinToString(",") { "1" }}]}]"""),
         )
+        // Added after the review of #72. Text that is not JSON and that the decoder reads as nested: a closed
+        // array with another directly after it — as the body, closed late, and inside an unknown key that comes first.
+        for (n in listOf(40, 5_000, 60_000)) {
+            val row = "[1]".repeat(n)
+            assertEquals(listOf("0: malformed order payload"), submit("[$row"), "$n arrays in a row")
+            assertEquals(listOf("0: malformed order payload"), submit("[$row${"]".repeat(n)}"), "$n in a row, closed late")
+            assertEquals(
+                listOf("0: malformed order payload"),
+                submit("""[{"x":$row${"]".repeat(n - 1)},"type":"recruit","strength":5}]"""),
+                "$n in a row inside an unknown key that comes first",
+            )
+            assertEquals(
+                listOf("0: malformed order payload"),
+                submit("""[{"type":"recruit","strength":5,"x":$row${"]".repeat(n - 1)}}]"""),
+                "$n in a row inside an unknown key that comes last",
+            )
+            assertEquals(emptyList(), submit("""[{"type":"recruit","strength":5}]"""), "the next request after $n in a row")
+        }
     }
 ```
 
@@ -432,6 +516,21 @@ class NestingTest {
   from run to run; if the row happens to decode at 5,000 levels, say so
   in the PR body and do not raise the number past what the database
   stores.
+  The cases added after the review of #72, on the PR's head as it was
+  reviewed (`66cf289`): the new `NestingTest` case fails at its second
+  assertion (40 arrays in a row measure 2; its last assertion, the ten
+  thousand orders, is a guard and passes there); the overflow case,
+  which needs `kotlinx.serialization.SerializationException` imported,
+  does not
+  compile until `decodeOrders` exists — give it a body that only
+  decodes — and then fails at its first assertion, holding a
+  `StackOverflowError`; the route test fails at the unknown-key body of
+  40 arrays in a row, which is answered 200 (the same text in an
+  unknown key that comes last is a guard: the decoder refuses it there
+  already). The database does not
+  store text that is not JSON, so no stored row is of this kind and the
+  scheduler gets no new case: the tick's second line is held by the
+  overflow case, through `ordersFromJson`.
 - [ ] **Step 3: Implement.**
 - [ ] **Step 4: Run the gate; commit.**
   `git commit -m "fix(server): a body or a stored row nested past 32 levels is not decoded"`
