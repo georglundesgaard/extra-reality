@@ -123,12 +123,26 @@ private fun detachProblem(army: Army, counts: Map<String, Int>, t: Tuning): Stri
 }
 
 /**
+ * Why the realm's capital rules out an order that buys units: its hex is not the realm's, or there is no such realm.
+ *
+ * What is refused here the next tick would refuse too: orders are applied before any pass moves an army or changes an
+ * owner, and no order does either. The limit is a submission judged while a tick is running: it is judged on the world
+ * from before that tick, as by every check here, so a capital won back in that very tick still counts as lost.
+ */
+private fun capitalProblem(empireId: Int, s: WorldState): String? {
+    val capital = s.empire(empireId)?.capitalHex
+    return if (capital == null || capital !in 0 until s.size || s.owner[capital] != empireId) "capital not owned" else null
+}
+
+/**
  * Per-order structural/ownership check against the *current* world snapshot: does the referenced
  * army/garrison exist and belong to [empireId], is a move path in-bounds and dry land. This is
  * intentionally best-effort — [er.sim.TickPipeline] re-checks everything (and is authoritative)
  * at execution time, since the world can change between submission and the next tick.
  *
- * An order with two faults gets the reason the sim would have given: the checks are in its order.
+ * An order with two faults gets the reason the sim would have given: the checks are in its order. The one exception is
+ * a recruit the realm cannot pay for, on a capital it does not own: refused here for the capital, and by the sim for the
+ * price, because the treasury is judged last here, over the whole submission.
  *
  * [joined] holds the armies that an earlier order of the same submission adds units to. What such an
  * army will have when the sim reaches this order is the sim's to say, so a split of one is not held
@@ -144,9 +158,15 @@ private fun validateStructural(
     is OrderDto.Move -> withArmy(dto.armyId, empireId, s) { pathProblem(dto.path, it.hex, s, t) }
     is OrderDto.Recruit -> unitsProblem(
         dto.strength, dto.counts, "recruit needs strength or counts", "recruit strength out of range",
-    )
-    is OrderDto.Reinforce -> withArmy(dto.armyId, empireId, s) {
-        unitsProblem(dto.amount, dto.counts, "reinforce needs amount or counts", "reinforce amount out of range")
+    ) ?: capitalProblem(empireId, s)
+    is OrderDto.Reinforce -> withArmy(dto.armyId, empireId, s) { army ->
+        val realm = s.empire(empireId)
+        if (realm != null && army.hex != realm.capitalHex) {
+            "army ${dto.armyId} not at capital"
+        } else {
+            capitalProblem(empireId, s)
+                ?: unitsProblem(dto.amount, dto.counts, "reinforce needs amount or counts", "reinforce amount out of range")
+        }
     }
     is OrderDto.Split -> withArmy(dto.armyId, empireId, s) { army ->
         countsProblem(dto.counts, "split counts out of range")

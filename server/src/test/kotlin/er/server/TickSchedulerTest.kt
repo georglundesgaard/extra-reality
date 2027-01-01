@@ -809,4 +809,51 @@ class TickSchedulerTest {
         val seen = theirs.getValue("garrison").getValue("opponents").jsonArray.single().jsonObject
         assertEquals(loss, byType(seen, "lossByType"))
     }
+
+    // --- Round 13 Task 5: the intake knows the capital ----------------------------------------
+
+    /**
+     * A guard: the intake may refuse only what the tick would refuse. Each case is a fresh world with realm 1's army 1
+     * on its owned capital, changed as the case says; the row is stored straight into the table, past the intake.
+     */
+    @Test fun `what the intake refuses about the capital, the tick refuses too`() {
+        val reinforce = """[{"type":"reinforce","armyId":1,"amount":10}]"""
+        val recruit = """[{"type":"recruit","strength":10}]"""
+
+        /** The refusals realm 1 is told of after one tick, and the size of army 1 then. */
+        fun run(row: String, prepare: (s: WorldState, capital: Int) -> Unit = { _, _ -> }): Pair<List<Pair<String, String>>, Int> {
+            val deps = testDeps()
+            cleanTables(deps)
+            val capital = seedEmpire(deps)
+            val s = deps.world.state
+            s.nextEntityId = 10
+            s.armies += Army(id = 1, empireId = 1, hex = capital, strength = 100)
+            prepare(s, capital)
+            deps.repo.replaceOrders(1, row, s.tick)
+            val report = assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+            return report.empire(1).events.filterIsInstance<ReportEvent.OrderRejected>().map { it.orderType to it.reason } to
+                deps.world.state.armies.single { it.empireId == 1 }.size
+        }
+        val heldByNobody = { s: WorldState, capital: Int ->
+            s.owner[capital] = 0
+            s.control[capital] = 0
+        }
+        val heldByAnother = { s: WorldState, capital: Int ->
+            val far = farLandHex(s, capital)
+            s.owner[far] = 2
+            s.control[far] = 100
+            s.empires += Empire(id = 2, name = "Otherland", capitalHex = far, treasury = 5000)
+            s.owner[capital] = 2
+        }
+
+        assertEquals(
+            listOf("reinforce" to "army not at capital") to 100,
+            run(reinforce) { s, capital -> s.armies.single().hex = openNeighbour(s, capital) },
+            "the army stands away from the capital",
+        )
+        assertEquals(listOf("reinforce" to "capital not owned") to 100, run(reinforce, heldByNobody), "held by nobody")
+        assertEquals(listOf("reinforce" to "capital not owned") to 100, run(reinforce, heldByAnother), "held by another realm")
+        assertEquals(listOf("recruit" to "capital not owned") to 100, run(recruit, heldByAnother), "a recruit, held by another realm")
+        assertEquals(emptyList<Pair<String, String>>() to 110, run(reinforce), "an owned capital: applied")
+    }
 }
