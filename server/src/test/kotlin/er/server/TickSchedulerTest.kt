@@ -627,6 +627,35 @@ class TickSchedulerTest {
         assertTrue(deps.repo.pendingOrders().isEmpty())
     }
 
+    /**
+     * The row is stored straight into the table: the tick must not rest on what the intake let through. Its two
+     * unknown keys stand on either side of the keys the server knows, in the order the database keeps them.
+     */
+    @Test fun `a stored row nested past the limit is skipped, and the tick runs the rest`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        val capital = seedEmpire(deps)
+        val s = deps.world.state
+        val far = farLandHex(s, capital)
+        s.owner[far] = 2
+        s.control[far] = 100
+        s.empires += Empire(id = 2, name = "Otherland", capitalHex = far, treasury = 5000)
+        val deep = "[".repeat(5_000) + "]".repeat(5_000)
+        deps.repo.replaceOrders(
+            1,
+            """[{"type":"recruit","strength":5,"x":$deep},{"type":"recruit","strength":5,"zzzzzzzzzzzz":$deep}]""",
+            s.tick,
+        )
+        deps.repo.replaceOrders(2, """[{"type":"recruit","strength":7}]""", s.tick)
+        val before = s.tick
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        assertEquals(before + 1, deps.world.state.tick)
+        assertEquals(listOf(2 to 7), deps.world.state.armies.map { it.empireId to it.size })
+        assertTrue(deps.repo.pendingOrders().isEmpty(), "the skipped row is consumed too")
+    }
+
     /** No realm can reach "too many units" in play; what matters is that no list of reasons stands in its way. */
     @Test fun `a rejection's reason reaches the wire as the sim gave it`() {
         val report = TickReport(1)

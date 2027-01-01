@@ -74,6 +74,41 @@ sealed class OrderDto {
  */
 val ordersJson = Json { ignoreUnknownKeys = true }
 
+/**
+ * How deep the arrays and objects of a submission may nest. An order is three levels deep: the list, the order, its
+ * `counts` or `path`. The rest is room for the structure of a key the server does not know and skips.
+ *
+ * The intake and the tick both hold to it, before either decodes.
+ */
+const val MAX_ORDER_NESTING = 32
+
+/**
+ * Whether the arrays and objects in [json] nest more than [limit] deep: one pass over the text, without recursion, that
+ * stops at the first bracket past the limit. Brackets inside a string are text and do not count.
+ *
+ * It measures and does not judge: whether the text is JSON at all stays the decoder's to say. A close with nothing open
+ * closes nothing, so it cannot make up for an opening that comes after it.
+ */
+fun nestingDeeperThan(json: String, limit: Int): Boolean {
+    var depth = 0
+    var inString = false
+    var i = 0
+    while (i < json.length) {
+        val c = json[i]
+        when {
+            inString -> when (c) {
+                '\\' -> i++ // the escaped character, a quote among them, does not end the string
+                '"' -> inString = false
+            }
+            c == '"' -> inString = true
+            c == '[' || c == '{' -> if (++depth > limit) return true
+            c == ']' || c == '}' -> if (depth > 0) depth--
+        }
+        i++
+    }
+    return false
+}
+
 /** Counts by unit type id as the wire says them: by name, every type present. */
 fun countsByName(counts: List<Int>): Map<String, Int> = UnitTypes.NAMES.zip(counts).toMap()
 

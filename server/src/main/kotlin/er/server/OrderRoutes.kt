@@ -267,6 +267,15 @@ fun Route.orderRoutes(deps: ServerDeps) {
             return@post
         }
 
+        // Counted in the text, before anything is decoded: the limit does not lean on the decoder.
+        if (nestingDeeperThan(bodyText, MAX_ORDER_NESTING)) {
+            call.respond(
+                HttpStatusCode.UnprocessableEntity,
+                OrderErrorsResponse(listOf(OrderError(0, "malformed order payload"))),
+            )
+            return@post
+        }
+
         val dtos = try {
             ordersJson.decodeFromString<List<OrderDto>>(bodyText)
         } catch (e: Exception) {

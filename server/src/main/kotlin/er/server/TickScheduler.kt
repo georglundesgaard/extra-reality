@@ -352,10 +352,11 @@ class TickScheduler(
      * in-RAM holder consistent on restart (the DB is the source of truth on boot; see
      * [bootstrapWorld]).
      *
-     * A pending order row whose payload fails to parse (e.g. hand-edited/corrupted JSON) is
-     * logged and skipped, but its row is still consumed — a malformed order must not jam the
-     * tick queue for every empire forever, and the empire submitted it, so retrying with the same
-     * bad payload wouldn't help anyway.
+     * A pending order row whose payload fails to parse (e.g. hand-edited/corrupted JSON), or
+     * that nests past [MAX_ORDER_NESTING] and so is never decoded, is logged and skipped, but its
+     * row is still consumed — a malformed order must not jam the tick queue for every empire
+     * forever, and the empire submitted it, so retrying with the same bad payload wouldn't help
+     * anyway.
      *
      * Returns null (holder untouched, orders left pending, nothing saved) if [TickPipeline.tick]
      * throws [IllegalStateException] for an invariant violation — the world stays at its last
@@ -367,6 +368,10 @@ class TickScheduler(
         val orders = mutableListOf<Order>()
         for (row in pending) {
             try {
+                // The intake's own limit, whatever stored the row; a row past it is skipped as one that fails to parse.
+                require(!nestingDeeperThan(row.payload, MAX_ORDER_NESTING)) {
+                    "nested more than $MAX_ORDER_NESTING levels deep"
+                }
                 orders += ordersFromJson(row.payload, row.empireId)
             } catch (e: Exception) {
                 logger.warn(
