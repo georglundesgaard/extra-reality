@@ -45,6 +45,50 @@ class ParityWarTest {
 
     @Test fun `the war is the same war twice`() = assertEquals(war(), war())
 
+    /**
+     * D39 (2027-01-01) refuses a reinforce by a realm that does not own its capital hex. This is the
+     * first such order in the war, and so the tick from which the war recorded before round 11 and
+     * the war recorded for D39 are two wars.
+     */
+    @Test fun `the war's first reinforce on a capital hex its realm does not own`() {
+        val s = battlefield()
+        val rng = SplittableRandom(3L)
+        val t = Tuning(stockMax = 1_000_000)
+        for (tick in 1..WAR_TICKS) {
+            val orders = s.empires.filter { !it.eliminated }.flatMap { ordersOf(s, it, rng) }
+            val order = orders.filterIsInstance<ReinforceArmy>().firstOrNull { o ->
+                s.empire(o.empireId)!!.let { s.owner[it.capitalHex] != it.id }
+            }
+            if (order == null) { TickPipeline.tick(s, orders, t); continue }
+
+            val realm = s.empire(order.empireId)!!
+            val army = s.armies.first { it.id == order.armyId }
+            val foreign = s.armies.filter { it.hex == realm.capitalHex && it.empireId != realm.id }
+            assertEquals(
+                listOf(
+                    13, "Dunmark", 48, listOf(82, 0, 0), "Cascade",
+                    listOf("Cascade" to 378, "Aurora" to 11), listOf("Dunmark" to 76),
+                ),
+                listOf(
+                    tick, realm.name, army.size, order.counts, s.empire(s.owner[realm.capitalHex])!!.name,
+                    foreign.map { s.empire(it.empireId)!!.name to it.size },
+                    s.garrisons.filter { it.hex == realm.capitalHex }.map { s.empire(it.empireId)!!.name to it.strength },
+                ),
+            )
+            val r = TickPipeline.tick(s, orders, t)
+            val told = r.empire(realm.id).events.mapNotNull {
+                when (it) {
+                    is ReportEvent.OrderApplied -> if (it.orderType == "reinforce") "applied" else null
+                    is ReportEvent.OrderRejected -> if (it.orderType == "reinforce") it.reason else null
+                    else -> null
+                }
+            }
+            assertEquals(listOf("applied"), told)
+            return
+        }
+        error("the war holds no such order")
+    }
+
     private data class War(val digest: Long, val checkpoints: List<Long>, val seen: Set<String>)
 
     private fun war(): War {
