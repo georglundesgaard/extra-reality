@@ -352,12 +352,111 @@ class ArmyOrdersTest {
         assertTrue(a.connected)
     }
 
-    @Test fun `a reinforce leaves the army's stock as it is`() {
+    @Test fun `a reinforce brings a full stock, and the army's becomes the average by size`() {
+        // (size, stock) reinforced by so many, and what the order leaves: the design's table, 4.1.
+        val rows = listOf(
+            Triple(100 to 0, 100, 8),       // (0 × 100 + 16 × 100) / 200
+            Triple(100 to 4, 300, 13),      // (4 × 100 + 16 × 300) / 400
+            Triple(100 to 3, 50, 7),        // (3 × 100 + 16 × 50) / 150 = 7.33
+            Triple(300 to 16, 1, 16),
+            Triple(1_000 to 0, 1, 0),       // 16 / 1,001 rounds down to nothing
+        )
+        for ((army, added, expected) in rows) {
+            val s = world(treasury = 100_000)
+            val a = s.addArmy(UnitTypes.counts(infantry = army.first)).also { it.stock = army.second }
+            TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, added)), still)
+            assertEquals(army.first + added, a.size, "$army reinforced by $added")
+            assertEquals(expected, a.stock, "$army reinforced by $added")
+        }
+    }
+
+    @Test fun `the tick's supply pass then counts a connected tick for the reinforced army as for any other`() {
+        // The same rows under the default tuning: what the order left, and four more up to sixteen.
+        val afterTheTick = listOf(Triple(100 to 0, 100, 12), Triple(100 to 4, 300, 16), Triple(300 to 16, 1, 16), Triple(1_000 to 0, 1, 4))
+        for ((army, added, expected) in afterTheTick) {
+            val s = world(treasury = 100_000)
+            val a = s.addArmy(UnitTypes.counts(infantry = army.first)).also { it.stock = army.second }
+            TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, added)), t)
+            assertEquals(expected, a.stock, "$army reinforced by $added")
+            assertTrue(a.connected)
+        }
+    }
+
+    @Test fun `a reinforce does not touch the army's connection`() {
+        // An army flagged as cut, standing on its own capital: the order leaves the flag as it is, so the
+        // tick's supply pass is what finds the army connected, and reports the restoration.
+        val s = world(treasury = 100_000)
+        val a = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 4; it.connected = false }
+        val r = TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, 100)), t)
+        assertTrue(a.connected)
+        assertEquals(1, r.empire(1).events.count { it is ReportEvent.SupplyRestored })
+    }
+
+    @Test fun `a full army that is reinforced is full`() {
         val s = world()
-        val army = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 3 }
-        TickPipeline.tick(s, listOf(ReinforceArmy(1, army.id, 50)), still)
-        assertEquals(150, army.size)
-        assertEquals(3, army.stock)
+        val a = s.addArmy(UnitTypes.counts(infantry = 100))
+        assertEquals(Army.FULL_STOCK, a.stock)
+        TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, 50)), still)
+        assertEquals(t.stockMax, a.stockLevel(t))
+    }
+
+    @Test fun `reinforcements count by their number, whatever their type, and by what the tuning calls full`() {
+        val s = world()
+        val a = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 0 }
+        TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, listOf(0, 40, 10))), still.copy(stockMax = 9))
+        assertEquals(3, a.stock)            // (0 × 100 + 9 × 50) / 150
+    }
+
+    @Test fun `a reinforce of a million at a stock of two thousand million does not wrap`() {
+        val vast = (0 until UnitTypes.COUNT)
+            .fold(Tuning(stockMax = Int.MAX_VALUE, stockRefillPerTick = 0)) { tuning, id -> tuning.withUnitType(id) { it.copy(upkeep = 0) } }
+        val s = world(treasury = 20_000_000)
+        val a = s.addArmy(UnitTypes.counts(infantry = 1_000_000)).also { it.stock = 2_000_000_000 }
+        TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, 1_000_000)), vast)
+        assertEquals(2_073_741_823, a.stock)  // (2,000,000,000 + 2,147,483,647) / 2, rounded down
+    }
+
+    @Test fun `a refused reinforce leaves the stock as it was`() {
+        val s = world(treasury = 0)
+        val a = s.addArmy(UnitTypes.counts(infantry = 100)).also { it.stock = 3 }
+        val r = TickPipeline.tick(s, listOf(ReinforceArmy(1, a.id, 5_000)), still)
+        assertEquals(listOf("reinforce" to "cannot afford"), r.rejections())
+        assertEquals(3, a.stock)
+    }
+
+    /**
+     * Choice 3 of round 12: the army that keeps its id keeps its own `connected`. At home the two are
+     * connected in truth; realm 2's pair stands deep in realm 1's land, far from realm 2's one hex,
+     * and is cut off in truth. The tick's supply pass then reports a change only for an army whose
+     * own flag said otherwise.
+     */
+    @Test fun `a joined army keeps its own connection, and the tick reports only what is news to it`() {
+        fun supplyNews(home: Boolean, intoConnected: Boolean): List<String> {
+            val s = world()
+            s.empires += Empire(2, "Borealis", 0, 5_000)
+            s.owner[0] = 2; s.control[0] = 255.toByte()
+            val realm = if (home) 1 else 2
+            val hex = if (home) capital else Hexes.id(15, 15, 20)
+            val into = s.addArmy(UnitTypes.counts(infantry = 100), hex = hex, realm = realm)
+                .also { it.connected = intoConnected; it.stock = 9 }
+            val joining = s.addArmy(UnitTypes.counts(infantry = 50), hex = hex, realm = realm)
+                .also { it.connected = !intoConnected; it.stock = 9 }
+            val r = TickPipeline.tick(s, listOf(MergeArmies(realm, joining.id, into.id)), t)
+            assertEquals(listOf(into.id), s.armies.map { it.id })
+            assertEquals(home, into.connected)
+            assertEquals(if (home) 13 else 8, into.stock)
+            return r.empire(realm).events.mapNotNull {
+                when (it) {
+                    is ReportEvent.SupplyCut -> "cut"
+                    is ReportEvent.SupplyRestored -> "restored"
+                    else -> null
+                }
+            }
+        }
+        assertEquals(emptyList(), supplyNews(home = true, intoConnected = true))
+        assertEquals(listOf("restored"), supplyNews(home = true, intoConnected = false))
+        assertEquals(listOf("cut"), supplyNews(home = false, intoConnected = true))
+        assertEquals(emptyList(), supplyNews(home = false, intoConnected = false))
     }
 
     @Test fun `both halves of a split have the parent's stock and its connection`() {

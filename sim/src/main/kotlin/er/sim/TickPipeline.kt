@@ -177,6 +177,8 @@ object TickPipeline {
             return
         }
         empire.treasury -= cost.toInt()
+        // Reinforcements arrive with a full stock (D38); weighed by the size from before they are added.
+        army.stock = averagedStock(army.stockLevel(t), army.size, t.stockMax, Composition.size(counts))
         army.add(counts)
         r.empire(empire.id).events += ReportEvent.OrderApplied(
             "reinforce", strength = Composition.size(counts), hex = army.hex, forceId = army.id,
@@ -274,7 +276,8 @@ object TickPipeline {
         if (army.hex != into.hex) return reject(r, order, "merge", "armies not on the same hex")
         if (!fitsOneArmy(into.counts, army.counts)) return reject(r, order, "merge", TOO_MANY_UNITS)
 
-        into.stock = mergedStock(into, army, t)   // weighed by the sizes from before the units are added
+        // Weighed by the sizes from before the units are added.
+        into.stock = averagedStock(into.stockLevel(t), into.size, army.stockLevel(t), army.size)
         into.add(army.counts)
         // No ForceLost: nobody died, and the units are all still there under the other id.
         s.armies.remove(army)
@@ -284,11 +287,14 @@ object TickPipeline {
         )
     }
 
-    /** The two stock levels averaged by size, rounded down ([a]'s own when neither has a unit); in Long, since the products pass Int. */
-    private fun mergedStock(a: Army, b: Army, t: Tuning): Int {
-        val units = a.size.toLong() + b.size
-        if (units == 0L) return a.stockLevel(t)   // two empty armies, which only a stored world can hold
-        return ((a.stockLevel(t).toLong() * a.size + b.stockLevel(t).toLong() * b.size) / units).toInt()
+    /**
+     * Two stock levels averaged by size, rounded down ([level] when neither side has a unit): what a merge
+     * and a reinforce both leave. In Long, since the products pass Int.
+     */
+    private fun averagedStock(level: Int, size: Int, otherLevel: Int, otherSize: Int): Int {
+        val units = size.toLong() + otherSize
+        if (units == 0L) return level   // two empty armies, which only a stored world can hold
+        return ((level.toLong() * size + otherLevel.toLong() * otherSize) / units).toInt()
     }
 
     private const val ARMY_NOT_OWNED = "army not found or not owned"

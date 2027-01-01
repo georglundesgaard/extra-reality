@@ -246,6 +246,28 @@ class SupplyWarsTest {
         assertEquals(emptyList(), ticks(advance) { it.cut })
     }
 
+    /**
+     * D38 in the field: 100 at a stock of 4 are reinforced by 300 and march 30 hexes in the same tick.
+     * The land ends at column 10, so that the 400's own disc of claimed land does not reach back to it.
+     */
+    @Test fun `the reinforced sprint - reinforcements bring their stock into the field`() {
+        fun day(march: Boolean): Day = twice {
+            val war = War(120)
+            war.realm(1, war.hex(3, 4))
+            war.hold(1, 0..10, control = 255)
+            val army = war.army(1, war.hex(3, 4), UnitTypes.counts(infantry = 100)).also { it.stock = 4 }
+            val reinforce = ReinforceArmy(1, army.id, 300)
+            if (march) war.tick(reinforce, war.march(army, 33)) else war.tick(reinforce)
+            war to war.life(army).single()
+        }
+        val marched = day(march = true)
+        assertEquals(listOf(400, 12), listOf(marched.size, marched.stock))   // 13 from the order, one taken by the cut
+        assertTrue(marched.cut)
+        val stayed = day(march = false)
+        assertEquals(listOf(400, 16), listOf(stayed.size, stayed.stock))     // 13 and four, up to the most
+        assertTrue(stayed.connected)
+    }
+
     // --- War 8: the long line -------------------------------------------------------------------
 
     /** [ticks] ticks of 100 infantry standing at the end of a line that runs far beyond the capital's anchor. */
