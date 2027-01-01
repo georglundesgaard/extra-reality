@@ -6,21 +6,24 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * One war, recorded on main before round 11 gave armies unit types. A world of pure infantry must
- * go on fighting it tick for tick, so neither constant is ever re-recorded.
+ * One war of pure infantry. Recorded on main before round 11 gave armies unit types, and recorded
+ * again once, on 2027-01-01, for ruling D39: a realm that does not own its capital hex cannot
+ * reinforce. The two wars are the same through the war's 12th tick and part on its 13th, at the
+ * order `the war's first reinforce on a capital hex its realm does not own` names. Nothing else
+ * may move these constants.
  */
-private const val PARITY_DIGEST = -4720790830501663316L
+private const val PARITY_DIGEST = 1606487515777004732L
 
 /** The running digest after every [CHECKPOINT_TICKS] ticks: names the first stretch that diverged. */
 private val PARITY_CHECKPOINTS: List<Long> = listOf(
-    800032479453037435L,
-    -6801532692516630033L,
-    -3750804340532257483L,
-    5784319523554067996L,
-    -8802388152807628284L,
-    3137546273707436168L,
-    -5825646067806951913L,
-    -4720790830501663316L,
+    -6658334861626738565L,
+    8936904293587471852L,
+    -8282166443722014654L,
+    -1681671165484399008L,
+    -7869535827976514508L,
+    -4922833070008032933L,
+    -6839378055305676155L,
+    1606487515777004732L,
 )
 
 private const val WAR_TICKS = 200
