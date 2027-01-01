@@ -213,7 +213,7 @@ offers a reinforce wherever the army stands on the capital hex, and it
 sends its whole queue each time: such a reinforce then fails the send of
 everything queued with it. The client has a sentence of its own for a
 recruit refused with `capital not owned` and none for a reinforce. The
-closing issue's run recipe shows what a player sees.
+closing issue says so.
 
 The rounds have kept one rule for the intake: it must not refuse what
 the tick would apply. The two checks keep it as well as the intake's
@@ -390,9 +390,11 @@ path keeps the system clock.
 
 How the work is cut was Georg's choice among three:
 
-- **One round of all of it — chosen.** One plan, one closing issue, the
-  rules first. The tasks touch different files and do not wait on each
-  other's design.
+- **One round of all of it — chosen.** One plan, one closing issue. The
+  tasks touch different files and do not wait on each other's design.
+  After the review of this design Georg chose, on 2027-01-01, that the
+  two repairs of the order queue (section 6) are built first and the
+  rules after them.
 - **Two rounds**, rules and then repairs: the rule change could be
   checked on its own, at the price of two plans and two closing issues.
 - **The rules and #57 only**, the rest left as issues: the least work,
@@ -432,15 +434,16 @@ How the work is cut was Georg's choice among three:
 - **Every repair** by a test that fails on today's `main` for the reason
   this document gives.
 - **The round's close** is Georg's: a run recipe on a local stack that
-  shows a reinforce-and-march standing at 12, a refused reinforce on a
-  lost capital, and the frozen client still queueing and reading back
-  its orders.
+  shows a reinforce-and-march standing at 12, a reinforce away from the
+  capital refused at once, and the frozen client still queueing and
+  reading back its orders. The refusal on a lost capital takes a war to
+  stage and is left to the tests.
 
 ## 12. Left to the builder
 
 The names; where the shared stock arithmetic lives; the intake's
 sentences for the two capital refusals; the depth limit's number; how
 the scheduler gets its clock; whether the decoder's new checks
-share one helper; the order of the tasks after the rules. The plan
-decides each and the closing issue lists any that a player or a host
-could meet.
+share one helper; the order of the tasks after the queue's repairs and
+the rules. The plan decides each and the closing issue lists any that a
+player or a host could meet.
