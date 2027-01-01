@@ -2,9 +2,10 @@
 
 **Date:** 2027-01-01
 **Status:** draft for Georg's approval. Written directly at his request,
-without a brainstorm: apart from the rulings quoted in section 3, every
-choice in it is a call made here, and section 3 lists them. Nothing is
-built from it until he approves it.
+without a brainstorm. On 2027-01-01 he ruled on the six choices a
+player would feel (D38–D43, section 3); every other choice in it is a
+call made here, and section 3 lists them. Nothing is built from it
+until he approves the document.
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), Phase 1c, and
 the living-world design
@@ -89,8 +90,8 @@ grows by additions only. So the fields of a directive are fixed here.
 
 ### Georg's rulings this design is bound by
 
-From the master plan and the living-world design; none is reopened
-here.
+From the master plan, the living-world design and the unit types
+design; none is reopened here.
 
 | # | Ruling, as far as it concerns the steward |
 |---|---|
@@ -105,78 +106,68 @@ few settings; orders given by hand override the steward; the steward is
 a pure function in `sim`; the five goals *Hold*, *Grow*, *Take*, *War*
 and *Build up*.
 
+### Georg's rulings on this design (2027-01-01)
+
+Numbered on from the master plan's D37. Each was put to him with its
+alternatives after the first draft.
+
+| # | Ruling |
+|---|---|
+| D38 | **An army the player gives an order to is the player's until the player hands it back.** The steward gives it no order in the meantime. This replaces the rule in the living-world design, section 5.1, that the steward leaves such an army alone for that tick only. Not chosen: the player's until it arrives, and the player's for a set number of ticks. |
+| D39 | **The steward may disband only garrisons it built itself.** It never disbands an army, and never a garrison the player built. Every garrison therefore carries who built it, stored in the world. Not chosen: never disbanding anything, which leaves worn garrisons to pile up, and disbanding any worn garrison, the player's included. |
+| D40 | **The steward is peaceful unless told otherwise.** On *Hold*, *Grow* and *Build up* its armies do not enter land another realm owns, and stand where their control does not reach it. Only *Take* and *War* send armies out. Three exceptions: a force that has entered the realm's own land, its own capital if lost, and the way to one of its own armies that has been cut off. Not chosen: pressing back wherever the border is pressed, under which two realms on *Hold* eat into each other for ever. |
+| D41 | **Walls for the first tick, treasury for the rest.** The steward always answers one tick late, so what stands at a place must keep the place, and something of itself, through one tick of what can reach it. Beyond that the realm keeps a defence fund and buys the defence when the attacker is there. Not chosen: everything in place in advance, and treasury alone. |
+| D42 | **The realm always keeps one army at home**, and the steward raises one if the only armies are held by the player and away. A realm ends when its capital is lost and no army is left; garrisons and treasury do not count. |
+| D43 | ***Take* names a city or a hex**, where the living-world design says a city or a region. A radius can be added to the field later without breaking it. |
+
 ### Calls made in this document
 
-Each is mine and open to correction. The first six are the ones a
-player would feel, and are worth reading before the rest.
+Each is mine and open to correction.
 
-1. **An army the player gives an order to is the player's until the
-   player hands it back** (section 7). This replaces the rule in the
-   living-world design, section 5.1, that the steward leaves such an
-   army alone for that tick. Under that rule an army sent out by hand
-   on Monday is marched home by the steward on Tuesday.
-2. **The steward never disbands anything**, army or garrison
-   (section 7). What the player built, the steward may use but not
-   destroy. The price is that garrisons only accumulate: one cannot be
-   strengthened once built, so a worn one is joined by a second, and
-   each pays upkeep. The alternative is to let the steward disband
-   garrisons worn below some strength; it cannot tell its own from the
-   player's.
-3. **The steward is peaceful unless told otherwise** (section 6). On
-   *Hold*, *Grow* and *Build up* it does not aim at a neighbour's land:
-   its armies do not enter it and do not stand where their control
-   presses on it more than a defence needs. Three exceptions: a force
-   that has entered its own land, its own capital if lost, and the way
-   to one of its own armies that has been cut off. The other reading of
-   *Hold* — press back wherever the border is pressed — was weighed and
-   dropped: an army near a border takes the neighbour's edge, so two
-   realms on *Hold* would eat into each other for ever.
-4. **Walls for the first tick, treasury for the rest** (section 5.1).
-   The steward always answers one tick late, so what stands at a place
-   must keep the place, and something of itself, through one tick of
-   what can reach it. Beyond that it keeps a fund and buys the defence
-   when the attacker is there, since a garrison, and an army at the
-   capital, fight in the tick they are bought.
-5. **The realm always keeps one army at home** (section 5.1), and the
-   steward raises one if the only armies are held by the player and
-   away. A realm ends when its capital is lost and no army is left;
-   garrisons and treasury do not count.
-6. ***Take* names a city or a hex**, where the living-world design says
-   a city or a region. There are no named regions in the world to point
-   at; an army holding a hex holds the land around it.
-7. **A directive is a goal, what the goal names, and three settings**
+1. **A directive is a goal, what the goal names, and three settings**
    (section 4). The switch and the list of held armies are the
    player's own settings and sit beside the directive, not in it.
-8. **What is defended is the capital and the cities.** The
+2. **What is defended is the capital and the cities.** The
    living-world design also names supply anchors and the lines to
    armies. Here lines are kept against decay and retaken when cut
    (section 5.2), but not garrisoned against raids in advance.
-9. **The steward has no memory** (section 8). What it decided last tick
-   is visible in the world — where its armies are and where their
-   routes end — and it decides again from that. A goal's status is
-   likewise a reading of the world and can go back.
-10. **It plans from what a player of that realm is meant to see**, and
-    a test holds it to that (section 8). It reads the world and not the
-    tick's reports, so it reads an army's connection and stock where
-    the unit types design (section 9) has it read the supply events.
-11. **Every order it gives carries its reason**, from a fixed list
-    (section 9). The wording is Phase 2's.
-12. **Numbers are starting values** in a steward section of the tuning
-    (section 5.4). The wars of section 12 assert orderings, not numbers.
-13. **The steward calls the sim's own arithmetic** for pace, income,
-    upkeep, cost, control and battle. Where a pass keeps that arithmetic
-    to itself today, it is moved to a shared place first (section 10).
-14. **A route's contract is its cost and its arrival, not its hexes**
-    (section 10), as the master plan already leans.
-15. **The steward raises no army smaller than a set size** (section 6).
-16. **This phase does not run the steward in the server.** The frozen
+3. **The steward has no memory of its own** (section 8). What it
+   decided last tick is visible in the world — where its armies are,
+   where their routes end, which garrisons it built — and it decides
+   again from that. A goal's status is likewise a reading of the world
+   and can go back.
+4. **It plans from what a player of that realm is meant to see**, and
+   a test holds it to that (section 8). It reads the world and not the
+   tick's reports, so it reads an army's connection and stock where
+   the unit types design (section 9) has it read the supply events.
+5. **Every order it gives carries its reason**, from a fixed list
+   (section 9). The wording is Phase 2's.
+6. **Numbers are starting values** in a steward section of the tuning
+   (section 5.4). The wars of section 12 assert orderings, not numbers.
+7. **The steward calls the sim's own arithmetic** for pace, income,
+   upkeep, cost, control and battle. Where a pass keeps that arithmetic
+   to itself today, it is moved to a shared place first (section 10).
+8. **A route's contract is its cost and its arrival, not its hexes**
+   (section 10), as the master plan already leans.
+9. **The steward raises no army smaller than a set size** (section 6).
+10. **This phase does not run the steward in the server.** The frozen
     web client cannot set a directive, and a development world whose
     armies move by themselves is a worse reference. Phase 2 stores
     directives, settings, reasons and status, and switches it on; that
     adds to Phase 2's list in the master plan, which is amended when
     this design is approved.
-17. **Three rounds**: the planner's tools, then the duties, then the
+11. **Three rounds**: the planner's tools, then the duties, then the
     goals (section 13).
+12. **Every order says who gave it**, the player or the steward
+    (section 7). The pipeline copies that onto a garrison it builds
+    (D39) and onto the report's applied and refused events, which is
+    also how the held armies are kept (D38) and how Phase 2 can tell
+    the player what the steward did.
+13. **When the steward clears a garrison of its own** (D39): one worn
+    below a set strength once another garrison of the realm covers the
+    same place, and an anchor whose land another anchor now holds
+    (section 7). A garrison from a world stored before this design
+    counts as the player's.
 
 ### Open for Georg
 
@@ -193,7 +184,7 @@ Not calls, because only he can make them.
   owns: 217 hexes in a tick for a treasury of 10, where a hundred
   infantry claim 331 for 1,000 (both measured on open ground at the
   default tuning). The unit types design closed this for splits with a
-  floor of ten units a half; recruiting has no floor. Call 15 keeps
+  floor of ten units a half; recruiting has no floor. Call 9 keeps
   the steward from using it. A player still can, and whether that
   stands is a rules question.
 - **Issue #5 (a standing auto-frontier order) is answered by the goal
@@ -306,9 +297,11 @@ sim's own arithmetic and with the margin `risk` sets:
   tuning, with a test that was not kept.)
 
 Garrisons first, as the living-world design says, and on the hex
-itself. A garrison cannot be strengthened once built, so when the one
-on the hex is too small the steward builds another beside it, which
-fights but does not hold the hex as well. With no threat in reach
+itself. A garrison cannot be strengthened once built. When the one on
+the hex is too small and is the steward's own, it is cleared and a
+larger one built in its place (D39, section 7); when it is the
+player's, the steward builds another beside it, which fights but does
+not hold the hex as well. With no threat in reach
 there is still a floor: the capital has a garrison of a set least
 strength, bought on the first tick a realm is stewarded.
 
@@ -390,7 +383,7 @@ to keep them for.
 - **Upkeep stays under income**, by a share `risk` sets. The steward
   raises nothing that would take the realm past it. If income falls
   under upkeep anyway — land was lost — it raises nothing more and
-  notes it; it does not disband (call 2), and the rules' own shrinking
+  notes it; it disbands no army (D39), and the rules' own shrinking
   of unpaid forces takes its course.
 
 ### 5.3 Strength
@@ -408,7 +401,7 @@ The rules allow reinforcing only on the capital's hex, so:
 
 Two of the steward's own armies on one hex with one job are merged.
 The steward raises no army, reinforcements included, smaller than a set
-size (call 15).
+size (call 9).
 
 ### 5.4 What `risk` moves
 
@@ -443,7 +436,7 @@ player wants to see it. The status is a reading of the world each
 tick. It can go back: a hex taken can be lost again. Whoever acts on
 it acts on the change.
 
-**Peaceful unless told otherwise (call 3).** Control spreads from
+**Peaceful unless told otherwise (D40).** Control spreads from
 where a force stands, on its own land too, and two forces that are
 both at home never fight. An army parked at a border therefore takes a
 neighbour's land without a battle. So "peaceful" is about where armies
@@ -453,7 +446,7 @@ their control covers their own land and free land and as little of
 anyone else's as it can. Borders still move where two realms meet —
 that is the land rules' doing — and a garrison or army at a defended
 place presses on whatever is near it. If the hex under an army changes
-owner, the army steps back. The three exceptions are in call 3.
+owner, the army steps back. The three exceptions are in D40.
 
 | Goal | What the steward does with what the duties leave |
 |---|---|
@@ -467,7 +460,7 @@ owner, the army steps back. The three exceptions are in call 3.
 outweigh it at the odds, and not raised at all if the realm cannot pay
 for that size — the status is then *blocked*. Armies raised to claim
 land are of one set size. Nothing is raised below the smallest size
-(call 15), however well a crowd of one-unit armies would claim land.
+(call 9), however well a crowd of one-unit armies would claim land.
 
 **Choosing among equals.** Wherever two choices are equally good —
 two cities as near, two hexes with as much free land — the one with the
@@ -516,31 +509,46 @@ alone in battle range of something stronger — the steward leaves it
 and says so in its notes (section 9). Whether that is worth a
 notification is Phase 2c's call.
 
-**What the steward never does, held or not (call 2):** disband an army
-or a garrison.
+**What the steward may clear (D39).** The steward never disbands an
+army, and never a garrison the player built. A garrison it built
+itself it may disband, in two cases (call 13):
+
+- the garrison is worn below a set strength and another garrison of
+  the realm covers the same place — or it stands on the hex of a place
+  that needs a larger one, which is then built there in the same tick;
+- it is an anchor, and every hex it keeps from decay is kept by
+  another anchor too.
+
+Nothing comes back to the treasury for it; the rules give no refund.
+
+**Who gave the order (call 12).** Every order carries who gave it, the
+player or the steward, the player unless said otherwise. The pipeline
+writes it on the garrison an order builds, where it is stored with the
+world, and on the report's applied and refused events. The realm's own
+player is shown which garrisons are the steward's; rivals are not.
 
 **The bookkeeping is a pure function too.** Which armies are held after
 a tick follows from which were held before, the tick's hand-given
 orders, and the tick's report (which names the armies a recruit or a
 split created). It lives in `sim` beside the steward and is tested
-there; Phase 2 stores its result. The report does not say today
-whether an applied order was the player's or the steward's. It has to,
-for this and for the story Phase 2 tells; how is the builder's, and a
-defaulted field on the applied and refused events is the plain way.
+there; Phase 2 stores its result. It reads who gave each order from
+the report (call 12).
 
 ## 8. How it is built
 
 **Approaches weighed.** The question is where the steward's intentions
 live between ticks.
 
-1. **Nowhere — chosen.** The steward is a function of the world, the
-   directive, the player's settings and the tick's hand-given orders.
-   What it meant last tick is what the world shows: where its armies
-   stand, and where their routes end. An army on a route keeps it
+1. **Nowhere of its own — chosen.** The steward is a function of the
+   world, the directive, the player's settings and the tick's
+   hand-given orders. What it meant last tick is what the world shows:
+   where its armies stand, where their routes end, and which garrisons
+   it built. An army on a route keeps it
    unless a duty calls it away or the reason for the route is gone.
    A tick is reproducible from the world, the hand-given orders, the
    directives and the players' settings, as the living-world design
-   requires, and nothing is added to the snapshot.
+   requires. One thing is added to the snapshot, by D39: who built
+   each garrison. It is a fact about the world, not a plan.
    The cost is that it can change its mind. Two things keep that in
    hand: it acts at one level and stands down at another, so a number
    hovering at a threshold does not flip it each tick; and jobs are
@@ -564,7 +572,7 @@ It extends the signature in the living-world design by the player's
 settings and the tick's hand-given orders, which section 7 needs. It
 has no I/O, reads no clock and draws no random numbers.
 
-**What it may read (call 10).** Of its own realm, everything. Of other
+**What it may read (call 4).** Of its own realm, everything. Of other
 realms, what the map shows a player: land, armies with their place,
 composition, stock and connection, garrisons, capitals, and discovered
 cities. Not a rival's routes, treasury, directive or settings, and not
@@ -604,8 +612,8 @@ fixed list, with the forces and places it concerns. The first list:
 
 | Duty or goal | Reasons |
 |---|---|
-| Defence | garrison the capital; wall a place against what can reach it; buy against a force that is there; recall to a threatened place; meet an intruder; gather on a place; keep an army at home; retake the capital |
-| Supply | turn back for supply; anchor a line; retake a cut line; hold recruiting, upkeep at its ceiling |
+| Defence | garrison the capital; wall a place against what can reach it; buy against a force that is there; recall to a threatened place; meet an intruder; gather on a place; replace a worn garrison; keep an army at home; retake the capital |
+| Supply | turn back for supply; anchor a line; retake a cut line; clear an anchor no longer needed; hold recruiting, upkeep at its ceiling |
 | Strength | reinforce at the capital; send a reinforcement; bring a spent army home; merge |
 | Goal | stand ready at home; claim free land; step back off another's land; gather a force; march on the target; stand on the target; strike an army; raid a line; raise for later |
 
@@ -629,7 +637,7 @@ a steward exists (master plan, section 5, planning aids).
   same one every time, with ties to the lower hex id. It is not
   promised to be the hexes the web client would draw: that client's
   choice among equals falls out of its own search, and the master plan
-  has the fixtures pin cost and arrival, not hexes (call 14).
+  has the fixtures pin cost and arrival, not hexes (call 8).
 - **Arrival**: the tick-by-tick walk of a route for an army's own pace.
   It is the movement pass's budget walk, moved out of the pass so that
   the pass and the planner cannot disagree. The web client walks every
@@ -648,7 +656,7 @@ a steward exists (master plan, section 5, planning aids).
 - **The threat to a place and its defence**, as section 5.1 defines
   them. The steward's, not a planning aid.
 
-And the shared arithmetic of call 13, each in one place that its pass
+And the shared arithmetic of call 7, each in one place that its pass
 and the steward both call: an army's budget walk; a realm's income and
 upkeep; the cost of a garrison, which intake and the pipeline each
 write out today; a force's control radius and pressure; what a force's
@@ -709,8 +717,11 @@ and required to be the same war. Ticks at the default tuning.
 7. **By hand.** A held army is given no order in any tick; the
    steward's spending and the player's together never pass the
    treasury; an army handed back is put to work the next tick.
-8. **Nothing destroyed, nothing tiny.** In no war does a steward
-   disband a force or raise an army under the smallest size.
+8. **Only its own, nothing tiny.** In no war does a steward disband an
+   army or a garrison built by hand, or raise an army under the
+   smallest size. A garrison of its own that has been worn down and
+   replaced is gone the tick after; one the player built in the same
+   state still stands.
 9. **Good neighbours.** Two realms on *Hold* side by side for two
    hundred ticks: no battle is fought, and no army of either ends a
    tick on the other's land.
@@ -758,8 +769,10 @@ each leaving the sim and server tests green. Numbered when planned.
    route, arrival, reach, route danger, threat and defence, the
    world checks of intake moved into `sim`, and the measurement on the
    two large worlds. Exit: Phase 2 can start on its fixtures.
-2. **The duties**: the directive and its validity, the player's
-   settings and the bookkeeping of held armies, the stewarded tick, the
+2. **The duties**: the directive and its validity, who gave an order
+   and who built a garrison — snapshot version 9, with the frozen web
+   client's routes unchanged — the player's settings and the
+   bookkeeping of held armies, the stewarded tick, the
    reasons, the three duties, and the goals *Hold* and *Build up*. Wars
    1 to 9 and 14.
 3. **The goals**: *Grow*, *Take*, *War*, the status, wars 10 to 13, 15
@@ -772,7 +785,8 @@ The rulings asked for in section 3 are wanted before the third round.
 
 - **Phase 2:** the directive's fields and the function that says
   whether one is valid; the player's settings and the held-armies
-  bookkeeping; the stewarded tick for its scheduler; orders with
+  bookkeeping; who built each garrison, to show its own realm; the
+  stewarded tick for its scheduler; orders with
   reasons, and the goal's status, to store and to narrate; the route,
   arrival, route danger and destination threat functions for the golden
   fixtures; the world checks of intake in `sim`.
