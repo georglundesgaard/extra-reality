@@ -3,9 +3,10 @@
 **Date:** 2027-01-01
 **Status:** draft for Georg's approval. Written directly at his request,
 without a brainstorm. On 2027-01-01 he ruled on the six choices a
-player would feel (D38–D43, section 3); every other choice in it is a
-call made here, and section 3 lists them. Nothing is built from it
-until he approves the document.
+player would feel and on the five questions the first draft left open
+(D38–D48, section 3); every other choice in it is a call made here,
+and section 3 lists them. Nothing is built from it until he approves
+the document.
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), Phase 1c, and
 the living-world design
@@ -66,10 +67,10 @@ grows by additions only. So the fields of a directive are fixed here.
   reads (Phases 4 and 2).
 - Treaties. The rules have none, so the steward knows no friends: it
   knows the realm its goal names, and everybody else.
-- New rules. The steward changes nothing about how the world works. It
-  gives orders a player could have given.
-- Settling the open rules questions on stalled sieges and garrison
-  anchors (issues #1 and #2). Section 11 says why they now press.
+- Rules of the steward's own. It gives orders a player could have
+  given, and is bound by the rules as any player is. The three rules
+  this phase does change (D44–D46, section 11) change them for
+  everyone.
 
 **Anti-goals** — it has failed if any of these is true, even if it works
 
@@ -109,7 +110,9 @@ and *Build up*.
 ### Georg's rulings on this design (2027-01-01)
 
 Numbered on from the master plan's D37. Each was put to him with its
-alternatives after the first draft.
+alternatives after the first draft. D44 to D46 change rules of the
+sim, for every realm and player, and are built in this phase
+(sections 11 and 13).
 
 | # | Ruling |
 |---|---|
@@ -119,6 +122,11 @@ alternatives after the first draft.
 | D41 | **Walls for the first tick, treasury for the rest.** The steward always answers one tick late, so what stands at a place must keep the place, and something of itself, through one tick of what can reach it. Beyond that the realm keeps a defence fund and buys the defence when the attacker is there. Not chosen: everything in place in advance, and treasury alone. |
 | D42 | **The realm always keeps one army at home**, and the steward raises one if the only armies are held by the player and away. A realm ends when its capital is lost and no army is left; garrisons and treasury do not count. |
 | D43 | ***Take* names a city or a hex**, where the living-world design says a city or a region. A radius can be added to the field later without breaking it. |
+| D44 | **Whoever stands on a hex holds it** (issue #1). Control is not refilled from a distance on a hex an enemy army stands on, and the front rule does not turn a hex back under a living army of its owner. A defender has to come into battle range and fight to save a besieged place. The first half was ruled and tried before; the second is new and not yet tried. Not chosen: widening battle range to wherever control reaches, and leaving the rule. |
+| D45 | **An anchor holds land as far as its strength reaches** (issue #2). A garrison keeps land from decay within a radius that grows with its strength, up to today's forty steps. The capital keeps forty. Not chosen: a shorter radius for every anchor, and leaving the rule. |
+| D46 | **Small armies reach short.** An army's control radius is limited by its size, so that one unit claims next to nothing; armies from about a hundred units are unchanged. This is for recruits and detachments alike. Not chosen: a least size for recruiting, which the split floor of ten shows does not close the hole. |
+| D47 | **The goal *Grow* answers issue #5**, a standing auto-frontier order. No new order type, and no standing job for a single army. The issue is closed when the goals round has landed. |
+| D48 | **The exit war finds the number.** The war of section 12 is run with a growing economic edge until it ends; the edge it takes is the phase's first balance number. If no reasonable edge is enough, that is brought to Georg as a finding about the rules and not tuned around in the steward. Not chosen: changing a rule for the attacker now, and softening the phase's exit. |
 
 ### Calls made in this document
 
@@ -168,36 +176,21 @@ Each is mine and open to correction.
     same place, and an anchor whose land another anchor now holds
     (section 7). A garrison from a world stored before this design
     counts as the player's.
+14. **The three rule changes are a round of their own, before the
+    duties** (section 13), each with a scripted test, and the starting
+    values of D45 and D46 are proposed from measurements made there.
+15. **"No reasonable edge" in D48 means:** a realm with twice the
+    income has not eliminated its neighbour on *Hold* within four
+    hundred ticks. Proposed to Georg with D48 and not objected to; it
+    is a starting value like the others.
 
 ### Open for Georg
 
-Not calls, because only he can make them.
-
-- **Issue #1 (sieges stall) and issue #2 (a few garrisons end decay)
-  should be ruled on before the third round.** The steward makes both
-  systematic: every realm will place anchor garrisons as well as the
-  rule allows, and every defender will be standing near its capital.
-  Section 11 has the detail. Until then the wars that touch them assert
-  nothing about them.
-- **One unit claims two thirds of what a hundred do.** Any army, one
-  infantry unit included, claims a disc of radius eight on land nobody
-  owns: 217 hexes in a tick for a treasury of 10, where a hundred
-  infantry claim 331 for 1,000 (both measured on open ground at the
-  default tuning). The unit types design closed this for splits with a
-  floor of ten units a half; recruiting has no floor. Call 9 keeps
-  the steward from using it. A player still can, and whether that
-  stands is a rules question.
-- **Issue #5 (a standing auto-frontier order) is answered by the goal
-  *Grow*** without a new order type. Whether that closes the issue is
-  his to say. Its warning stands: expanding by hand was tedious, the
-  tedium was a limit on how much land one player could work, and the
-  steward removes it for everyone.
-- **Whether a war can be won at all is a question about the rules.** A
-  defender buys garrisons on the spot, at about the price per blow an
-  attacker pays for siege troops that must also march and eat. War 12
-  (section 12) asks for a conclusion between unequal realms. If no
-  reasonable edge gives one, that is brought to him as a finding, not
-  tuned around in the steward.
+- **The numbers of D45 and D46**: how an anchor's radius grows with its
+  strength, and how an army's radius is limited by its size. They are
+  proposed to him with the measurements of the rules round
+  (section 13), before the duties are built on them.
+- **Approval of this document.**
 
 ## 4. The directive
 
@@ -372,11 +365,11 @@ to keep them for.
   fight in, the goal is *blocked*, beyond supply. Going back outranks
   the goal. The steward reads the army's own state, connected or not
   and its stock, which is in the world.
-- **Lines are kept against decay.** Land further than the free radius
-  from an anchor decays, and a line home made of decaying land breaks.
-  Where land the realm needs — the way to a field army, a held city —
-  lies near that limit, the steward builds a small garrison on the
-  line as an anchor.
+- **Lines are kept against decay.** Land beyond an anchor's reach
+  decays, and a line home made of decaying land breaks. Where land the
+  realm needs — the way to a field army, a held city — lies near that
+  limit, the steward builds a garrison on the line as an anchor, of
+  the strength that reaches the land it is there to hold (D45).
 - **A line that is cut is retaken.** When one of the realm's armies is
   cut off, the nearest army that can be spared goes to stand where the
   line broke, on any goal.
@@ -418,7 +411,7 @@ written so that these can move without rewriting them.
 | Ceiling on the defence fund, in ticks of income | 40 | 25 | 10 |
 
 The other starting values: the defence horizon (one tick), the
-capital's least garrison (100), an anchor garrison's strength (50), the
+capital's least garrison (100), the
 smallest army the steward raises (100, the size a realm starts with),
 and what mix of unit types is raised for which job (section 6).
 
@@ -663,27 +656,47 @@ write out today; a force's control radius and pressure; what a force's
 blow is worth against a given target where it stands. Pace and the
 battle rule's test for fighting are shared already.
 
-## 11. Beside the open rules questions
+## 11. Three rules that change, and two questions that do not
 
-- **Sieges that stall (issue #1).** A defender standing near a besieged
-  hex, outside battle range, keeps the hex from falling without ever
-  fighting. A steward defending a capital puts its armies near that
-  capital. Section 5.1 has them gather *on* the defended hex, where they
-  fight, so the steward does not play the hole on purpose. But an army
-  arriving to relieve a siege will pass through the ring where the hole
-  is, a recalled army may end a tick in it, and a war between stewards
-  can stall there for as long as the rule stands. How long a siege lasts is the first thing anyone will
-  read from steward wars, and today the answer can be "for ever" for a
-  reason that is not balance.
-- **A few garrisons end decay (issue #2).** Section 5.2 has the steward
-  place anchors wherever a line nears the limit. If four cheap garrisons
-  make a realm's land permanent, every stewarded realm will have them
-  within days, decay will be a rule that applies to nobody, and a
-  supply line will be cut only by an enemy. The steward's scripted
-  "long line" (section 12) gives that issue the controlled comparison
-  it asks for.
-- **A standing auto-frontier order (issue #5).** *Grow* is that
-  behaviour, as the unit types design foresaw. No new order type.
+The first draft listed these as open. Georg ruled on them on
+2027-01-01 (D44–D47). The first three are changes to the sim's rules
+for everyone; the steward is only the reason they could not wait.
+
+- **Whoever stands on a hex holds it (D44, issue #1).** Today a
+  defender standing near a besieged hex, outside battle range, keeps
+  the hex from falling without ever fighting: forces on other hexes
+  refill its control, and where that is stopped the front rule turns
+  the hex back the same tick. A steward defending a capital keeps its
+  armies near that capital, so every war between stewards would meet
+  this. The change has two halves. Control is not refilled from a
+  distance on a hex an enemy army stands on; a force on the hex itself
+  still refills it. And the front rule does not turn a hex back while
+  a living army of its owner stands on it. Section 5.1 already has
+  defenders stand on the hex they defend. The second half has not been
+  tried in code; if it does not do what is said here, that comes back
+  to Georg.
+- **An anchor holds land as far as its strength reaches (D45, issue
+  #2).** Today any garrison, of any strength, keeps land from decay
+  within forty steps, so a handful of the cheapest garrisons makes a
+  whole realm's land permanent — and the steward would place them for
+  every realm. Now a garrison's radius grows with its strength, up to
+  forty, and the capital keeps forty. Holding a large realm then costs
+  in proportion to its size. The issue asks for one control before any
+  number is chosen — the same realm over the same ticks with and
+  without its garrisons — and the rules round runs it.
+- **Small armies reach short (D46).** Today every army claims free land
+  to a radius of at least eight whatever its size. Measured on open
+  ground at the default tuning: one infantry unit claims 217 hexes in
+  a tick for a treasury of 10, ten units the same 217, a hundred 331.
+  The land one unit claims pays for the unit in two ticks. The unit
+  types design put a floor of ten units on each half of a split to
+  stop this, and the measurement shows the floor does not. Now an
+  army's radius is limited by its size; armies from about a hundred
+  units keep the radius they have.
+- **A standing auto-frontier order (D47, issue #5).** *Grow* is that
+  behaviour, for the realm. No new order type, and no standing job for
+  a single army: a player who wants one front worked by hand sets the
+  realm on *Grow* and holds the armies of that front.
 - **Reinforcing on a lost capital.** Recruiting is refused when the
   capital is not the realm's; reinforcing an army that stands on the
   capital's hex is not. Section 5.1 uses it, because it is the rule.
@@ -692,11 +705,35 @@ battle rule's test for fighting are shared already.
   steward keeps a losing realm defended for as long as it can be; it
   does not make losing more interesting.
 
+**What these do to Phase 1b's tests.** D44 to D46 change outcomes on
+purpose. Where an existing scripted war or scenario depended on the
+old rule — a line held by a token garrison, a disc claimed by a small
+detachment — its expectation is rewritten in the rules round, as the
+supply round rewrote the scenarios that supply changed.
+
 ## 12. What the scripted wars must show
 
 As in Phase 1b: small fixed maps, fixed directives, assertions about
 orderings and outcomes and not about exact numbers, every war run twice
 and required to be the same war. Ticks at the default tuning.
+
+**The rules round** (D44–D46) has four of its own, with no steward in
+them:
+
+- **The siege decided.** An army stands on a garrisoned hex while a
+  defender stands near it, outside battle range. The hex falls; under
+  the old rule it never did. The defender that comes into range
+  fights.
+- **The anchor's reach.** The same realm over the same ticks, three
+  times: with no garrisons, with a few of the weakest, and with
+  garrisons strong enough to reach its land. The first two lose the
+  same land to decay; the third keeps it.
+- **A hundred as before.** An army of a hundred infantry claims the
+  same land in a tick as it does today.
+- **Ten tens.** Ten armies of ten units claim clearly less free land
+  than one army of a hundred.
+
+**The steward's wars:**
 
 1. **The same war twice.** Any world, any directives: the same orders,
    tick for tick.
@@ -742,9 +779,10 @@ and required to be the same war. Ticks at the default tuning.
     marches on the capital and the realm has it back.
 15. **War to a conclusion** — the phase's exit. A realm on *War*
     against a weaker realm on *Hold* eliminates it within a bound. How
-    much weaker is found by the war, and is the first balance number
-    this phase gives; section 3 says what happens if no reasonable edge
-    is enough. Two equal realms on *War* against each other give the
+    much weaker is found by the war, run with a growing edge, and is
+    the first balance number this phase gives (D48). If twice the
+    income is not enough within four hundred ticks, the finding goes to
+    Georg. Two equal realms on *War* against each other give the
     same war twice, whatever its outcome.
 16. **A crowded world.** Twenty stewarded realms with mixed directives
     on a generated map for five hundred ticks: the invariants hold, the
@@ -762,24 +800,33 @@ moved by him.
 
 ## 13. Build order
 
-Three rounds, each planned against the code the round before leaves,
+Four rounds, each planned against the code the round before leaves,
 each leaving the sim and server tests green. Numbered when planned.
 
 1. **The planner's tools** (section 10): the shared arithmetic, the
-   route, arrival, reach, route danger, threat and defence, the
-   world checks of intake moved into `sim`, and the measurement on the
-   two large worlds. Exit: Phase 2 can start on its fixtures.
-2. **The duties**: the directive and its validity, who gave an order
+   route, arrival, reach, route danger, destination threat, threat and
+   defence, the world checks of intake moved into `sim`, and the
+   measurement on the two large worlds. Exit: Phase 2 can start on its
+   fixtures.
+2. **The rules** (D44–D46, section 11): whoever stands on a hex holds
+   it; an anchor's reach follows its strength, after the control that
+   issue #2 asks for; small armies reach short. The four tests of
+   section 12, and the existing scenarios these rules change,
+   rewritten. The numbers of D45 and D46 go to Georg before the round
+   closes.
+3. **The duties**: the directive and its validity, who gave an order
    and who built a garrison — snapshot version 9, with the frozen web
    client's routes unchanged — the player's settings and the
-   bookkeeping of held armies, the stewarded tick, the
-   reasons, the three duties, and the goals *Hold* and *Build up*. Wars
-   1 to 9 and 14.
-3. **The goals**: *Grow*, *Take*, *War*, the status, wars 10 to 13, 15
-   and 16, and the printed balance table. Then the master plan's Phase
-   1c is marked done.
+   bookkeeping of held armies, the stewarded tick, the reasons, the
+   three duties, and the goals *Hold* and *Build up*. Wars 1 to 9 and
+   14.
+4. **The goals**: *Grow*, *Take*, *War*, the status, wars 10 to 13, 15
+   and 16, and the printed balance table. Then issue #5 is closed
+   (D47) and the master plan's Phase 1c is marked done.
 
-The rulings asked for in section 3 are wanted before the third round.
+The master plan's Phase 1c gains the rules round, and its Phase 2 the
+storing named in call 10; both are amended when this design is
+approved.
 
 ## 14. What Phase 2 and Phase 2b get
 
