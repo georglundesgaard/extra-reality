@@ -1,7 +1,9 @@
 # Unit Types and Supply — Phase 1b of the Isometric Rewrite (Epic 5)
 
 **Date:** 2026-12-26
-**Status:** design, approved by Georg 2026-12-26
+**Status:** design, approved by Georg 2026-12-26; amended 2027-01-01
+(rulings D38 and D39, in sections 3, 5.5 and 6.3; the wall's count in 5.2
+reworded)
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), Phase 1b. It
 builds on rulings D1 (an army holds a count per unit type) and D14
@@ -92,6 +94,18 @@ each type contributes; losses fall across the types in proportion;
 garrisons stay untyped and need no supply; supplies cannot be captured;
 one stock per army, the same for every type; the existing rule that land
 far from an anchor decays stands unchanged.
+
+### Georg's rulings (2027-01-01)
+
+Made after rounds 11 and 12 had landed, and numbered on from the master
+plan's D37. The follow-up design,
+`docs/superpowers/specs/2027-01-01-phase-1b-follow-up-design.md`, gives
+the cases.
+
+| # | Ruling |
+|---|---|
+| D38 | **Reinforcements arrive with a full stock.** A reinforced army's stock is the average of its own level and a full stock, weighted by the army's size and the number of units added, rounded down, as in a merge. |
+| D39 | **A realm that does not own its capital hex cannot reinforce**, as it cannot recruit — a capital under assault included, once its hex has changed owner. |
 
 ### Calls made in this document
 
@@ -186,9 +200,10 @@ an army that brought them never did better than infantry alone. At
 500 % and cost 20, an attacker that spends a third of its treasury on
 siege troops takes a garrison at least as fast as infantry of the same
 cost wherever the garrison can be taken at all, and clearly faster
-where it is a real obstacle — 8 ticks against 13 for 3,000 treasury
-against a garrison of 200 — and loses fewer units doing it, 118
-against 186.
+where it is a real obstacle — 7 exchanges against 12 for 3,000 treasury
+against a garrison of 200, or 8 ticks against 13 when one tick without
+an exchange is counted — and loses fewer units doing it, 118 against
+186.
 
 The cavalry column has a constraint of the same kind. Today's control
 radius stops at 15, which 350 infantry reach. If cavalry stopped there
@@ -264,7 +279,10 @@ and splitting is how it is done.
 
 Both stay at the capital, with today's conditions. Each names counts per
 type instead of one number. A recruit is a new army with a full stock.
-Reinforcing adds the counts to an army standing on the capital.
+Reinforcing adds the counts to an army standing on the capital; the new
+units arrive full, and the army's stock becomes the average weighted by
+size (D38, section 6.3). A realm that does not own its capital hex can
+do neither (D39).
 
 ### 5.6 Splitting and merging (D26)
 
@@ -343,7 +361,8 @@ eliminates realms.
   `max(1, size / 10)` units, spread over its types as in section 5.4.
   An army that reaches zero is removed and reported lost to starvation.
 - A split gives both halves the parent's level. A merge gives the joined
-  army the average of the two levels weighted by size, rounded down.
+  army the average of the two levels weighted by size, rounded down. A
+  reinforce does the same, with the units added counted as full (D38).
 - Starvation and bankruptcy are separate and can both apply.
 - Garrisons have no stock.
 
@@ -351,8 +370,9 @@ A realm whose capital has fallen while armies remain in the field has no
 connected armies. Today such a realm lingers for as long as an army
 survives. Under this rule its armies have their stock and then shrink
 by a tenth a tick, which ends a hundred units after about 52 ticks from
-the cut and a thousand after about 75 — a week or so, not for ever. The
-elimination rule itself is unchanged.
+the cut and a thousand after about 75 — a week or so, not for ever. It
+cannot reinforce them either (D39). The elimination rule itself is
+unchanged.
 
 ### 6.4 Marching faster than the land follows
 
