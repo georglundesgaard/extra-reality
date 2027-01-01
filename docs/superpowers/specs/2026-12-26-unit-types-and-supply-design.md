@@ -3,7 +3,7 @@
 **Date:** 2026-12-26
 **Status:** design, approved by Georg 2026-12-26; amended 2027-01-01
 (rulings D38 and D39, in sections 3, 5.5 and 6.3; the wall's count in 5.2
-reworded)
+reworded; a pointer to the fourth round in section 10)
 **Belongs to:** the isometric rewrite master plan
 (`docs/superpowers/plans/2026-12-26-isometric-rewrite.md`), Phase 1b. It
 builds on rulings D1 (an army holds a count per unit type) and D14

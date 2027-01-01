@@ -7,8 +7,9 @@ ruling
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
 ("the unit-types design") in the two places section 3 names, rewords
-one sentence of its section 5.2 (section 3, last paragraph), and is
-otherwise a list of repairs. It is a design, not an implementation plan.
+one sentence of its section 5.2 (section 3, the paragraph before the
+calls), and is otherwise a list of repairs. It is a design, not an
+implementation plan.
 
 ## 1. Intent
 
@@ -301,11 +302,11 @@ sees a 422 each time, nothing stored, and a server that answers the next
 request.
 
 **The tick's own decoding.** The tick decodes a stored row in one place,
-`TickScheduler.runOneTick`, and catches `Exception` only, as does the
-loop around it. A stored row deep enough to overflow that decoder is
-therefore not skipped whole: the error ends the loop, and no tick runs
-until the process is started again. The tick skips a row nested past the
-same limit before it decodes it, as it skips any row it cannot read.
+`TickScheduler.runOneTick`, and catches `Exception` only, as does
+`runOneTickSafely` around it. A stored row deep enough to overflow that
+decoder is therefore not skipped whole: the error ends the loop. The
+tick skips a row nested past the same limit before it decodes it, as it
+skips any row it cannot read.
 This is required, not a precaution, and it does not matter what stored
 the row. The test stores such rows directly — with the deep value under
 a key that the database's ordering puts before the keys the server
