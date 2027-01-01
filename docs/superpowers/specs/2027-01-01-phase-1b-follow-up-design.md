@@ -1,7 +1,9 @@
 # Phase 1b Follow-up — Two Rulings and the Defects the Reviews Met (Round 13)
 
 **Date:** 2027-01-01
-**Status:** design, awaiting Georg's approval
+**Status:** design, approved by Georg on 2027-01-01 as it stood before
+the review of #59; the corrections made after that review change no
+ruling
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
 ("the unit-types design") in the two places section 3 names, rewords
