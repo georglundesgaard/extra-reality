@@ -6,7 +6,8 @@ the review of #59; the corrections made after that review change no
 ruling. Section 6.2 was amended on 2027-01-01, during the round, after
 the review of #72 found a hole in its method; that amendment (and the
 sentence it adds to call 4) is the coordinator's, changes no ruling, and
-is listed for Georg in the round's closing issue
+waits for Georg's word in #73 (it is also listed for him in the round's
+closing issue, #70)
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
 ("the unit-types design") in the two places section 3 names, rewords
@@ -308,7 +309,12 @@ still answered 500. So:
   after whitespace, cannot begin a value: a comma, a closing bracket, a
   colon or the end of the text. In JSON that is every `]`, so a JSON
   text measures exactly as it did; text that is not JSON can only
-  measure deeper than it did.
+  measure deeper than it did. One thing follows for whoever sends it: a
+  body that is not JSON, that the decoder happens to read as good
+  orders, and that the count now measures past the limit is answered 422
+  where it was queued before. A body that is JSON is answered as before,
+  so no client that writes JSON meets this, the frozen client among
+  them.
 - The count is the first defence and no longer the only one. The server
   decodes order text in one function, for the intake's body and for the
   tick's stored row alike, and an overflow of the decoder's stack is
@@ -331,8 +337,8 @@ The test sends 3,000, 20,000 and 100,000 levels — as an array, and as
 the value of an unknown key wherever that key stands in the order — and
 sees a 422 each time, nothing stored, and a server that answers the next
 request. It sends the text of the kind the review found in the same
-three places, from a few tens of arrays to as many as the size limit
-lets through, and sees the same. The function that decodes is also asked
+three places, from a few tens of arrays to close to as many as the size
+limit lets through, and sees the same. The function that decodes is also asked
 directly, past the count, for a text that overflows the decoder, and
 answers with the error of a text it cannot read.
 
