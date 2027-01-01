@@ -611,6 +611,22 @@ class TickSchedulerTest {
         }
     }
 
+    /**
+     * A guard, which held before the intake stopped storing the body's own text: rows written by
+     * such a build are still in the table when this one starts.
+     */
+    @Test fun `a row stored as raw text by an older build, unknown keys and all, still runs`() {
+        val deps = testDeps()
+        cleanTables(deps)
+        seedEmpire(deps)
+        deps.repo.replaceOrders(1, """[{"type":"recruit","strength":20,"banner":"red"}]""", deps.world.state.tick)
+
+        assertNotNull(TickScheduler(deps.cfg, deps.world, deps.repo, deps.events).runOneTick())
+
+        assertEquals(listOf(1 to 20), deps.world.state.armies.map { it.empireId to it.size })
+        assertTrue(deps.repo.pendingOrders().isEmpty())
+    }
+
     /** No realm can reach "too many units" in play; what matters is that no list of reasons stands in its way. */
     @Test fun `a rejection's reason reaches the wire as the sim gave it`() {
         val report = TickReport(1)

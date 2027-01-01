@@ -4,10 +4,13 @@ import er.sim.Army
 import er.sim.Empire
 import er.sim.Garrison
 import er.sim.Hexes
+import er.sim.MoveArmy
+import er.sim.Order
 import er.sim.Terrain
 import er.sim.Tuning
 import er.sim.UnitTypes
 import er.sim.WorldState
+import io.ktor.client.HttpClient
 import io.ktor.client.plugins.cookies.*
 import io.ktor.client.request.*
 import io.ktor.client.statement.*
@@ -575,15 +578,12 @@ class OrderRoutesTest {
 
     // --- Round 11 Task 7: orders by unit type -------------------------------------------------
 
-    /**
-     * Seeds as [seedEmpire] does, logs in as empire 1, and hands [play] a `submit` that posts one
-     * submission and returns its refusals as "index: reason" — an empty list means it was queued.
-     */
-    private fun asPlayer(
+    /** Seeds as [seedEmpire] does, logs in as empire 1, and hands [play] the client and the server's own parts. */
+    private fun asClient(
         username: String,
         tuning: Tuning = Tuning(),
         prepare: (WorldState) -> Unit = {},
-        play: suspend (submit: suspend (String) -> List<String>) -> Unit,
+        play: suspend (client: HttpClient, deps: ServerDeps) -> Unit,
     ) = testApplication {
         val base = testDeps()
         val deps = ServerDeps(base.cfg.copy(tuning = tuning), base.ds, base.accounts, base.world, base.repo, base.events)
@@ -593,6 +593,19 @@ class OrderRoutesTest {
         application { module(deps) }
         val client = createClient { install(HttpCookies) }
         loginAs(client, deps, username, empireId = 1)
+        play(client, deps)
+    }
+
+    /**
+     * As [asClient], but hands [play] a `submit` that posts one submission and returns its refusals
+     * as "index: reason" — an empty list means it was queued.
+     */
+    private fun asPlayer(
+        username: String,
+        tuning: Tuning = Tuning(),
+        prepare: (WorldState) -> Unit = {},
+        play: suspend (submit: suspend (String) -> List<String>) -> Unit,
+    ) = asClient(username, tuning, prepare) { client, deps ->
         play { body ->
             cleanOrders(deps)
             val resp = client.post("/orders") {
@@ -601,7 +614,8 @@ class OrderRoutesTest {
             }
             val held = Json.parseToJsonElement(client.get("/orders").bodyAsText())
             if (resp.status == HttpStatusCode.OK) {
-                assertEquals(Json.parseToJsonElement(body), held, "a queued submission is stored as it was sent")
+                val read = ordersToJson(ordersJson.decodeFromString<List<OrderDto>>(body))
+                assertEquals(Json.parseToJsonElement(read), held, "a queued submission is stored as the server read it")
                 emptyList()
             } else {
                 assertEquals(HttpStatusCode.UnprocessableEntity, resp.status, resp.bodyAsText())
@@ -840,5 +854,91 @@ class OrderRoutesTest {
             assertEquals(listOf("0: army 2 not yours"), submit(merge(2, 2)))
             assertEquals(listOf("0: cannot merge an army with itself"), submit(merge(3, 3)))
             assertEquals(listOf("0: armies not on the same hex"), submit(merge(5, 3)))
+        }
+
+    // --- Round 13 Task 1: the queue is stored as the intake read it ---------------------------
+
+    /** What `GET /orders` holds after [body] was queued, as JSON. */
+    private suspend fun heldAfter(client: HttpClient, body: String): JsonElement {
+        val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(body) }
+        assertEquals(HttpStatusCode.OK, resp.status, resp.bodyAsText())
+        return Json.parseToJsonElement(client.get("/orders").bodyAsText())
+    }
+
+    /** [mixedArmies], a garrison of realm 1's on its capital, and a hex beside it an army can enter, which it returns. */
+    private fun everyOrderPossible(s: WorldState): Int {
+        mixedArmies(s)
+        val capital = s.empire(1)!!.capitalHex
+        s.garrisons += Garrison(id = 5, empireId = 1, hex = capital, strength = 10)
+        val out = IntArray(6)
+        Hexes.neighbors(capital, s.width, s.height, out)
+        s.terrain[out[0]] = Terrain.PLAINS.toByte()
+        Hexes.setEdge(s, capital, out[0], Hexes.EDGE_NONE)
+        return out[0]
+    }
+
+    /** A guard: the frozen client reads back what it queued, so this held before the queue was encoded again too. */
+    @Test fun `every order comes back with the keys it was sent with, and no other`() {
+        var beside = -1
+        asClient("orders-same-keys", prepare = { beside = everyOrderPossible(it) }) { client, deps ->
+            val capital = deps.world.state.empire(1)!!.capitalHex
+            // Each of the eight types, a recruit and a reinforce in both shapes, a split with and without a path.
+            val orders = listOf(
+                """{"type":"move","armyId":3,"path":[]}""",
+                """{"type":"recruit","strength":5}""",
+                """{"type":"recruit","counts":{"cavalry":2,"infantry":1}}""",
+                """{"type":"reinforce","armyId":3,"amount":4}""",
+                """{"type":"reinforce","armyId":3,"counts":{"siege":1}}""",
+                """{"type":"split","armyId":3,"counts":{"cavalry":20}}""",
+                """{"type":"split","armyId":4,"counts":{"cavalry":20},"path":[$beside]}""",
+                """{"type":"merge","armyId":4,"intoArmyId":3}""",
+                """{"type":"garrison","hex":$capital,"strength":5}""",
+                """{"type":"disband_army","armyId":1}""",
+                """{"type":"disband_garrison","garrisonId":5}""",
+            )
+            val body = orders.joinToString(",", "[", "]")
+            assertEquals(Json.parseToJsonElement(body), heldAfter(client, body))
+        }
+    }
+
+    @Test fun `a key the server does not know is not stored`() =
+        asClient("orders-unknown-key", prepare = ::mixedArmies) { client, _ ->
+            assertEquals(
+                Json.parseToJsonElement("""[{"type":"recruit","strength":5}]"""),
+                heldAfter(client, """[{"type":"recruit","strength":5,"banner":"red","nested":{"a":[1,2]}}]"""),
+            )
+        }
+
+    @Test fun `a number sent in another form comes back as the number`() =
+        asClient("orders-quoted-number", prepare = ::mixedArmies) { client, _ ->
+            assertEquals(
+                Json.parseToJsonElement("""[{"type":"reinforce","armyId":3,"amount":4}]"""),
+                heldAfter(client, """[{"type":"reinforce","armyId":3,"amount":"4"}]"""),
+            )
+        }
+
+    /**
+     * The body the review of #40 sent: judged as a move, it ran as a split of 999,999. What the tick
+     * will run is what `ordersFromJson` makes of the stored row, so that is what is read here.
+     */
+    @Test fun `a body with two type keys is stored as the order the intake judged`() =
+        asClient("orders-two-types", prepare = ::mixedArmies) { client, deps ->
+            val judgedAsMove = """[{"type":"move","armyId":3,"path":[],"type":"split","counts":{"infantry":999999}}]"""
+            assertEquals(
+                Json.parseToJsonElement("""[{"type":"move","armyId":3,"path":[]}]"""),
+                heldAfter(client, judgedAsMove),
+            )
+            assertEquals(
+                listOf<Order>(MoveArmy(1, 3, emptyList())),
+                ordersFromJson(client.get("/orders").bodyAsText(), 1),
+            )
+
+            // The keys the other way round: the intake judges a split the army cannot give, and stores nothing.
+            cleanOrders(deps)
+            val judgedAsSplit = """[{"type":"split","counts":{"infantry":999999},"armyId":3,"path":[],"type":"move"}]"""
+            val resp = client.post("/orders") { contentType(ContentType.Application.Json); setBody(judgedAsSplit) }
+            assertEquals(HttpStatusCode.UnprocessableEntity, resp.status)
+            assertEquals(listOf("split takes more than the army has"), errorReasons(resp))
+            assertEquals("[]", client.get("/orders").bodyAsText())
         }
 }
