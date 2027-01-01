@@ -6,8 +6,8 @@ the review of #59; the corrections made after that review change no
 ruling. Section 6.2 was amended on 2027-01-01, during the round, after
 the review of #72 found a hole in its method; that amendment (and the
 sentence it adds to call 4) is the coordinator's, changes no ruling, and
-waits for Georg's word in #73 (it is also listed for him in the round's
-closing issue, #70)
+was held in #73 for Georg's word before it merged (it is also listed for
+him in the round's closing issue, #70)
 **Belongs to:** Epic 5 (issue #12), Phase 1b of the isometric rewrite. It
 amends `docs/superpowers/specs/2026-12-26-unit-types-and-supply-design.md`
 ("the unit-types design") in the two places section 3 names, rewords
@@ -338,9 +338,9 @@ the value of an unknown key wherever that key stands in the order — and
 sees a 422 each time, nothing stored, and a server that answers the next
 request. It sends the text of the kind the review found in the same
 three places, from a few tens of arrays to close to as many as the size
-limit lets through, and sees the same. The function that decodes is also asked
-directly, past the count, for a text that overflows the decoder, and
-answers with the error of a text it cannot read.
+limit lets through, and sees the same. The function that decodes is also
+asked directly, past the count, for a text that overflows the decoder,
+and answers with the error of a text it cannot read.
 
 **The tick's own decoding.** The tick decodes a stored row in one place,
 `TickScheduler.runOneTick`, and catches `Exception` only, as does

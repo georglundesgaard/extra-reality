@@ -152,8 +152,8 @@ lists them for him.
     (design 6.2 as amended after the review of #72). The intake and the
     tick already treat that exception as text they cannot read.
 13. **A closing bracket with nothing open closes nothing** in the count
-    (the builder's, in #72, whose own fifth `NestingTest` case holds
-    it): stray closes at the start of a text cannot hide the depth of
+    (the builder's, in #72, whose own `NestingTest` case
+    `a close with nothing open closes nothing` holds it): stray closes at the start of a text cannot hide the depth of
     what comes after them.
 
 ## File structure
