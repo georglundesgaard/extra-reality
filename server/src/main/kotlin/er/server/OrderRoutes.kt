@@ -113,8 +113,7 @@ private fun unitsProblem(number: Int?, counts: Map<String, Int>?, notOne: String
 /** Why [army], as it stands, cannot give up [counts]: the sim's own two rules, in its order. */
 private fun detachProblem(army: Army, counts: Map<String, Int>, t: Tuning): String? {
     val units = countsById(counts).orEmpty()
-    // The sim's floor of one unit, whatever a host sets: see TickPipeline.applySplitArmy.
-    val fewest = maxOf(1, t.splitMinUnits)
+    val fewest = t.splitMinUnits
     return when {
         units.indices.any { units[it] > army.counts[it] } -> "split takes more than the army has"
         units.sum() < fewest || army.size - units.sum() < fewest -> "split leaves a half under $fewest units"

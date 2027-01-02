@@ -104,7 +104,6 @@ class SoakTest {
         }
         val t = Tuning()
         var slowest = 0L
-        var starved = 0
         for (tick in 1..500) {
             val orders = s.empires.filter { !it.eliminated }.flatMap { e ->
                 val my = s.armies.filter { it.empireId == e.id }
@@ -124,10 +123,9 @@ class SoakTest {
             val t0 = System.nanoTime()
             val r = TickPipeline.tick(s, orders, t, checkInvariants = true)
             slowest = maxOf(slowest, System.nanoTime() - t0)
-            starved += ledger.assertBalances(s, r)
+            ledger.assertBalances(s, r)
         }
         assertTrue(slowest < 2_000_000_000L, "slowest tick ${slowest / 1_000_000} ms")
-        assertTrue(starved > 0, "no army ever starved, and the soak says nothing of starvation")
         // world hasn't degenerated: nobody owns > 60% of land
         val land = s.terrain.count { it.toInt() != Terrain.WATER }
         for (e in s.empires.filter { !it.eliminated }) {
@@ -156,6 +154,8 @@ class SoakTest {
         var mixedFights = 0
         var slowest = 0L
         var starved = 0
+        var cuts = 0
+        var restored = 0
         for (tick in 1..300) {
             val orders = s.empires.filter { !it.eliminated }.flatMap { e ->
                 val my = s.armies.filter { it.empireId == e.id }
@@ -194,12 +194,15 @@ class SoakTest {
                     val lost = event.lossByType; val left = event.countsAfter
                     if (lost != null && left != null && lost.indices.count { lost[it] + left[it] > 0 } > 1) mixedFights++
                 }
+                is ReportEvent.SupplyCut -> cuts++
+                is ReportEvent.SupplyRestored -> restored++
                 else -> {}
             }
         }
         assertTrue(slowest < 2_000_000_000L, "slowest tick ${slowest / 1_000_000} ms")
         assertTrue(mixedFights > 0, "no army of more than one type ever fought: $applied")
         assertTrue(starved > 0, "no army ever starved, and the soak says nothing of starvation")
+        assertTrue(cuts > 0 && restored > 0, "the soak saw $cuts cuts and $restored restorations, and says too little of supply")
         assertTrue((applied["recruit"] ?: 0) > 0, "no recruit was applied: $applied")
         for (order in listOf("split", "merge")) assertTrue((applied[order] ?: 0) > 0, "no $order was applied: $applied")
     }

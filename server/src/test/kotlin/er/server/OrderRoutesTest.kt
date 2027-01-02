@@ -828,9 +828,9 @@ class OrderRoutesTest {
             assertEquals(listOf("1: move path leaves the map"), submit("[$reinforce,${split(""""cavalry":45""", path = "[-1]")}]"))
         }
 
-    /** The sim never lets a split take a whole army, whatever a host sets the least half to. */
-    @Test fun `a least half below one still leaves one unit on each side`() =
-        asPlayer("orders-split-min-zero", tuning = Tuning(splitMinUnits = 0), prepare = ::mixedArmies) { submit ->
+    /** At the lowest least half a host can set, a split still cannot take a whole army. */
+    @Test fun `a least half of one leaves one unit on each side`() =
+        asPlayer("orders-split-min-one", tuning = Tuning(splitMinUnits = 1), prepare = ::mixedArmies) { submit ->
             assertEquals(emptyList(), submit("[${split(""""infantry":1""")}]"))
             assertEquals(emptyList(), submit("[${split(""""infantry":99,"cavalry":40""")}]"))
             assertEquals(

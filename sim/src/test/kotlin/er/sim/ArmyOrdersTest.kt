@@ -4,6 +4,7 @@ import java.util.SplittableRandom
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 
 /**
@@ -251,10 +252,18 @@ class ArmyOrdersTest {
         assertEquals(listOf(10, 10), s.armies.map { it.size })
     }
 
-    @Test fun `a split never leaves an army of nobody, whatever the floor is set to`() {
-        assertRefused(SplitArmy(1, 1, listOf(20)), "split", "half too small", Tuning(splitMinUnits = 0)) {
+    @Test fun `a split never leaves an army of nobody, at the lowest floor there is`() {
+        assertRefused(SplitArmy(1, 1, listOf(20)), "split", "half too small", Tuning(splitMinUnits = 1)) {
             world().also { it.addArmy(UnitTypes.counts(infantry = 20)) }
         }
+    }
+
+    @Test fun `the least half of a split cannot be set below one`() {
+        for (floor in listOf(0, -3)) {
+            val e = assertFailsWith<IllegalArgumentException> { Tuning(splitMinUnits = floor) }
+            assertEquals("splitMinUnits is $floor, below 1", e.message)
+        }
+        assertEquals(1, Tuning(splitMinUnits = 1).splitMinUnits)
     }
 
     // --- Merge --------------------------------------------------------------------------------
