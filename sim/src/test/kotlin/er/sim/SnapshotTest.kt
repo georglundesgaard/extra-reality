@@ -301,11 +301,74 @@ class SnapshotTest {
 
     @Test fun `the snapshot version is 8`() = assertEquals(8, Snapshot.VERSION)
 
+    // --- Round 13: a snapshot that does not decode cleanly -------------------------------------
+
+    @Test fun `a snapshot missing bytes from its end does not decode`() {
+        val whole = Snapshot.encode(sample())
+        for (cut in 1..8) {
+            val e = assertFailsWith<IllegalStateException>("$cut bytes short") { Snapshot.decode(whole.copyOf(whole.size - cut)) }
+            assertEquals("snapshot is cut short or its checksum does not match", e.message)
+        }
+    }
+
+    @Test fun `a snapshot whose checksum does not match does not decode`() {
+        val damaged = Snapshot.encode(sample()).also { it[it.size - 8] = (it[it.size - 8] + 1).toByte() }   // the first byte of the CRC
+        assertEquals(
+            "snapshot is cut short or its checksum does not match",
+            assertFailsWith<IllegalStateException> { Snapshot.decode(damaged) }.message,
+        )
+    }
+
+    @Test fun `a snapshot with bytes after the world does not decode`() {
+        val longer = zipped(unzipped(Snapshot.encode(sample())) + byteArrayOf(0))
+        assertEquals(
+            "snapshot holds bytes after the world",
+            assertFailsWith<IllegalStateException> { Snapshot.decode(longer) }.message,
+        )
+    }
+
+    @Test fun `a negative count does not decode, in a record by type or in an old strength`() {
+        val byType = assertFailsWith<IllegalStateException> { Snapshot.decode(encodeV7With(intArrayOf(5, -1, 0))) }
+        assertTrue("-1 units of type 1" in byType.message!!, byType.message)
+        // Versions 1 to 6 store one strength, which `encodeV6` takes from the army's size.
+        val old = assertFailsWith<IllegalStateException> {
+            Snapshot.decode(encodeV6(sample().also { it.armies += Army(90, 1, 3, -5) }))
+        }
+        assertTrue("army 90 has -5 units of type 0" in old.message!!, old.message)
+    }
+
+    @Test fun `counts that add up past what an army can hold do not decode`() {
+        val e = assertFailsWith<IllegalStateException> {
+            Snapshot.decode(encodeV7With(intArrayOf(Int.MAX_VALUE, Int.MAX_VALUE, 3)))
+        }
+        assertTrue("holds more units than an army can" in e.message!!, e.message)
+        // The largest army there is still loads.
+        assertEquals(Int.MAX_VALUE, Snapshot.decode(encodeV7With(intArrayOf(Int.MAX_VALUE, 0, 0))).armies.single().size)
+    }
+
+    @Test fun `a connected byte that is neither 0 nor 1 does not decode`() {
+        for (byte in listOf(2, 255)) {
+            val e = assertFailsWith<IllegalStateException> { Snapshot.decode(encodeV8With(stock = 5, connectedByte = byte)) }
+            assertTrue("connected byte of" in e.message!!, e.message)
+        }
+        assertEquals(true, Snapshot.decode(encodeV8With(stock = 5, connectedByte = 1)).armies.single().connected)
+        assertEquals(false, Snapshot.decode(encodeV8With(stock = 5, connectedByte = 0)).armies.single().connected)
+    }
+
     private fun unzipped(bytes: ByteArray): ByteArray =
         java.util.zip.GZIPInputStream(java.io.ByteArrayInputStream(bytes)).use { it.readBytes() }
 
+    private fun zipped(bytes: ByteArray): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { it.write(bytes) }
+        return buffer.toByteArray()
+    }
+
+    private fun encodeV8With(stock: Int, connected: Boolean): ByteArray =
+        encodeV8With(stock, connectedByte = if (connected) 1 else 0)
+
     /** The v8 layout, written by hand: [sample]'s world with army 90 alone in it, 60, 30 and 10 of the three types. */
-    private fun encodeV8With(stock: Int, connected: Boolean): ByteArray {
+    private fun encodeV8With(stock: Int, connectedByte: Int): ByteArray {
         val s = sample()
         val buffer = java.io.ByteArrayOutputStream()
         java.util.zip.GZIPOutputStream(buffer).use { gzip ->
@@ -323,7 +386,7 @@ class SnapshotTest {
                 dos.writeInt(90); dos.writeInt(2); dos.writeInt(3)
                 dos.writeInt(3); dos.writeInt(60); dos.writeInt(30); dos.writeInt(10)
                 dos.writeInt(stock)
-                dos.writeBoolean(connected)
+                dos.writeByte(connectedByte)
                 dos.writeInt(2); dos.writeInt(4); dos.writeInt(5)
                 dos.writeInt(s.garrisons.size)
                 for (g in s.garrisons) {
