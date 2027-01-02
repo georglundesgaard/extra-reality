@@ -6,6 +6,8 @@ import er.sim.UnitType
 import er.sim.UnitTypes
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 class ConfigTest {
     @Test fun `defaults load from application conf`() {
@@ -132,5 +134,20 @@ class ConfigTest {
         )
         // As text, which spells out every field: two Tunings are never equal, since each has arrays of its own.
         for ((key, tuning) in expected) assertEquals(tuning.toString(), tuningWith(key).toString(), key)
+    }
+
+    // --- Round 13 Task 8: tuning the sim cannot use ------------------------------------------
+
+    @Test fun `a tuning value that is not a whole number is refused, and named`() {
+        for (key in listOf("stockMax = 1.5", "splitMinUnits = 9.99", "unitTypes.cavalry.cost = 7.5", "terrainIncome = [1, 2.5, 3, 4, 5]")) {
+            val e = assertFailsWith<IllegalArgumentException>(key) { tuningWith(key) }
+            assertTrue("er.tuning.${key.substringBefore(" =")}" in e.message!! && "not a whole number" in e.message!!, e.message)
+        }
+        assertEquals(2, tuningWith("stockMax = 2.0").stockMax)
+        assertEquals(24, tuningWith("stockMax = 24").stockMax)
+    }
+
+    @Test fun `a least half below one is refused when the config is loaded`() {
+        assertFailsWith<IllegalArgumentException> { tuningWith("splitMinUnits = 0") }
     }
 }

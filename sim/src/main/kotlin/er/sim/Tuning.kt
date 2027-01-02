@@ -97,6 +97,7 @@ data class Tuning(
                 "row $id of the unit type table is ${type.id} ${type.name}, not $id ${UnitTypes.NAMES[id]}"
             }
         }
+        require(splitMinUnits >= 1) { "splitMinUnits is $splitMinUnits, below 1" }
         require(supplyReach >= 0) { "supplyReach is $supplyReach, below 0" }
         require(stockMax >= 0) { "stockMax is $stockMax, below 0" }
         require(stockRefillPerTick >= 0) { "stockRefillPerTick is $stockRefillPerTick, below 0" }

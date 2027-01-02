@@ -5,6 +5,7 @@ import com.typesafe.config.ConfigFactory
 import er.sim.Tuning
 import er.sim.UnitType
 import er.sim.UnitTypes
+import kotlin.math.floor
 
 /**
  * What this process was built from (issue #636). Every field can be empty: Railway injects
@@ -98,15 +99,26 @@ fun loadConfig(config: Config = ConfigFactory.load()): AppConfig {
  * The unit type table is read from `er.tuning.unitTypes.<name>.<field>`. Four keys are older than
  * the table and still set infantry's row, so a deployment that overrides one keeps the world it
  * has; the table's own key wins where both are given.
+ *
+ * Every value is a whole number. `getInt` and `getIntList` cut a fraction off without a word, so each
+ * value is looked at as it was written first, and one with a fraction stops the start, naming its key.
  */
 private fun loadTuning(config: Config): Tuning {
     val d = Tuning()
 
     fun path(name: String) = "er.tuning.$name"
-    fun int(name: String, default: Int): Int =
-        if (config.hasPath(path(name))) config.getInt(path(name)) else default
-    fun intArray(name: String, default: IntArray): IntArray =
-        if (config.hasPath(path(name))) config.getIntList(path(name)).map { it.toInt() }.toIntArray() else default
+    fun requireWhole(name: String, value: Number) =
+        require(floor(value.toDouble()) == value.toDouble()) { "${path(name)} is $value, not a whole number" }
+    fun int(name: String, default: Int): Int {
+        if (!config.hasPath(path(name))) return default
+        requireWhole(name, config.getNumber(path(name)))
+        return config.getInt(path(name))
+    }
+    fun intArray(name: String, default: IntArray): IntArray {
+        if (!config.hasPath(path(name))) return default
+        config.getNumberList(path(name)).forEach { requireWhole(name, it) }
+        return config.getIntList(path(name)).map { it.toInt() }.toIntArray()
+    }
 
     fun unitType(type: UnitType): UnitType {
         fun field(name: String, default: Int) = int("unitTypes.${type.name}.$name", default)
