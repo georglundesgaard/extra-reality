@@ -574,6 +574,20 @@ class WorldRoutesTest {
             TickTiming.nextTickAt(epoch.plusSeconds(30), tickMinutes = 1),
         )
     }
+
+    @Test fun `a boundary that was served is not the next one, even to a clock that reads just before it`() {
+        val b = Instant.parse("2027-01-01T10:01:00Z")
+        val minute = 1
+        // Nothing served yet: as nextTickAt.
+        assertEquals(b, TickTiming.nextBoundary(b.minusMillis(164), null, minute))
+        // Served, and the clock reads 164 ms before it: the one after.
+        assertEquals(b.plusSeconds(60), TickTiming.nextBoundary(b.minusMillis(164), b, minute))
+        assertEquals(b.plusSeconds(60), TickTiming.nextBoundary(b, b, minute))
+        assertEquals(b.plusSeconds(60), TickTiming.nextBoundary(b.plusMillis(6), b, minute))
+        // The clock is far ahead of what was served: the next after the clock, not the ones missed.
+        assertEquals(b.plusSeconds(7 * 60), TickTiming.nextBoundary(b.plusSeconds(6 * 60 + 30), b, minute))
+    }
+
     /**
      * #636: the client names the running version in the login credits and the Legend footer, and
      * gets the facts here rather than from a second request — meta is already fetched on every

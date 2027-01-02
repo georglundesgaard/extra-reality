@@ -10,6 +10,7 @@ import er.sim.TickReport
 import er.sim.UnitTypes
 import er.sim.WorldState
 import er.sim.pass.ForceKind
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -19,6 +20,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.sql.SQLException
+import java.time.Instant
 import kotlin.test.*
 
 /**
@@ -855,5 +857,28 @@ class TickSchedulerTest {
         assertEquals(listOf("reinforce" to "capital not owned") to 100, run(reinforce, heldByAnother), "held by another realm")
         assertEquals(listOf("recruit" to "capital not owned") to 100, run(recruit, heldByAnother), "a recruit, held by another realm")
         assertEquals(emptyList<Pair<String, String>>() to 110, run(reinforce), "an owned capital: applied")
+    }
+
+    @Test fun `the loop serves each boundary once, whatever the clock reads when it wakes`() = runBlocking {
+        val deps = testDeps()
+        cleanTables(deps)
+        seedEmpire(deps)
+        val startingTick = deps.world.state.tick
+        val readings = listOf(
+            "2027-01-01T10:00:30.000Z",   // sleeps 30 s to 10:01
+            "2027-01-01T10:00:59.836Z",   // woke 164 ms early: 10:01 is served, so 60.164 s to 10:02
+            "2027-01-01T10:02:00.006Z",   // 59.994 s to 10:03
+            "2027-01-01T10:07:30.000Z",   // suspended for minutes: 30 s to 10:08, and no burst for 10:04 to 10:07
+            "2027-01-01T10:08:00.000Z",
+        ).map(Instant::parse).iterator()
+        val pauses = mutableListOf<Long>()
+        val scheduler = TickScheduler(
+            deps.cfg.copy(tickMinutes = 1), deps.world, deps.repo, deps.events,
+            clock = { readings.next() },
+            pause = { ms -> if (pauses.size == 4) throw CancellationException("enough") else pauses += ms },
+        )
+        scheduler.start(this).join()
+        assertEquals(listOf(30_000L, 60_164L, 59_994L, 30_000L), pauses)
+        assertEquals(startingTick + 4, deps.world.state.tick)
     }
 }
