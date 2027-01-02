@@ -215,7 +215,7 @@ Design 6.1. Server only.
   exact bytes it's about to store" is brought up to date, and so is any
   comment on the route that says the body is stored as sent.
 
-- [ ] **Step 1: Write the failing tests.** In `OrderRoutesTest`:
+- [x] **Step 1: Write the failing tests.** In `OrderRoutesTest`:
 
 ```kotlin
 /** What `GET /orders` holds after [body] was queued, as JSON. */
@@ -294,14 +294,14 @@ private suspend fun heldAfter(client: HttpClient, body: String): JsonElement {
   recruit applied. It passes already, and says so. Imports the new
   cases need: `io.ktor.client.HttpClient`, `er.sim.MoveArmy`,
   `er.sim.Order`.
-- [ ] **Step 2: Run and see them fail.** Expected on `main`: the
+- [x] **Step 2: Run and see them fail.** Expected on `main`: the
   unknown keys come back, the quoted number comes back quoted, and the
   first two-type body is held with `"type":"split"`. The first test is a
   guard, and so is the second half of the last: that body is refused
   today as well.
-- [ ] **Step 3: Implement** the one line, and bring the two comments up
+- [x] **Step 3: Implement** the one line, and bring the two comments up
   to date.
-- [ ] **Step 4: The test edit.** `asPlayer`'s assertion
+- [x] **Step 4: The test edit.** `asPlayer`'s assertion
   `assertEquals(Json.parseToJsonElement(body), held, "a queued submission is stored as it was sent")`
   becomes
 
@@ -316,7 +316,7 @@ assertEquals(Json.parseToJsonElement(read), held, "a queued submission is stored
   — name the case in the PR body (this plan's check found one:
   `a split is free, and refused in the order the sim would refuse it`,
   which sends `"path":[]`). None may change what it is refused for.
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
   `git commit -m "fix(server): the order queue is stored as the intake read it"`
 
 ---
@@ -376,7 +376,7 @@ Design 6.2. Server only.
   `StackOverflowError` is no `Exception`, passes the tick's handlers and
   ends the loop.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
 
 ```kotlin
 // NestingTest
@@ -507,7 +507,7 @@ class NestingTest {
 }
 ```
 
-- [ ] **Step 2: Run and see them fail.** `NestingTest` does not compile
+- [x] **Step 2: Run and see them fail.** `NestingTest` does not compile
   until the function exists; give it a body that returns `false` and
   run: the `true` cases fail. The route test fails at its first
   assertion with a 500 (the test helper reports the status). The
@@ -531,8 +531,8 @@ class NestingTest {
   store text that is not JSON, so no stored row is of this kind and the
   scheduler gets no new case: the tick's second line is held by the
   overflow case, through `ordersFromJson`.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate; commit.**
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the gate; commit.**
   `git commit -m "fix(server): a body or a stored row nested past 32 levels is not decoded"`
 
 ---
@@ -558,7 +558,7 @@ Design 4.1 and 4.3. Sim only.
 - Nothing else changes: `connected` is not written, no event changes, a
   refused reinforce leaves the stock as it was.
 
-- [ ] **Step 1: Write the failing tests.** In `ArmyOrdersTest`, replace
+- [x] **Step 1: Write the failing tests.** In `ArmyOrdersTest`, replace
   `a reinforce leaves the army's stock as it is` with:
 
 ```kotlin
@@ -696,7 +696,7 @@ Design 4.1 and 4.3. Sim only.
 }
 ```
 
-- [ ] **Step 2: Run them and see them fail.**
+- [x] **Step 2: Run them and see them fail.**
   `./gradlew :sim:test --tests 'er.sim.ArmyOrdersTest' --tests 'er.sim.SupplyWarsTest'`.
   Expected: the rows fail at the first (`expected: <8> but was: <0>`),
   the same rows after the tick with 4 for 12, the tuning case with 0
@@ -706,15 +706,15 @@ Design 4.1 and 4.3. Sim only.
   full army, the army's connection, the refused reinforce and the joined
   army's four cases. Say so in the PR. `ArmyOrdersTest` needs
   `kotlin.test.assertFailsWith` among its imports.
-- [ ] **Step 3: Implement** `averagedStock` and the one line in
+- [x] **Step 3: Implement** `averagedStock` and the one line in
   `applyReinforceArmy`. The merge's existing cases
   (`a merge weighs the two stocks by size and rounds down`,
   `a merge counts a full army as the most the tuning allows`) must pass
   untouched.
-- [ ] **Step 4: Run the gate.** `./gradlew :sim:test :server:test`.
+- [x] **Step 4: Run the gate.** `./gradlew :sim:test :server:test`.
   Expected: all green. `ParityWarTest` does not move: its digest folds
   neither the stock nor the supply events.
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
   `git commit -m "feat(sim): reinforcements arrive with a full stock (D38)"`
 
 ---
@@ -740,7 +740,7 @@ red between the second and the third, for the one test named.
   size limit, the treasury.
 - A recruit is untouched.
 
-- [ ] **Step 1: Pin where the wars part, before the rule exists.** In
+- [x] **Step 1: Pin where the wars part, before the rule exists.** In
   `ParityWarTest`:
 
 ```kotlin
@@ -794,7 +794,7 @@ red between the second and the third, for the one test named.
   section 11 asks for. (The 13 is the count the checkpoints use; that
   tick's report is stamped 12.) Commit it alone:
   `git commit -m "test(sim): where the parity war meets a reinforce on a lost capital"`
-- [ ] **Step 2: Write the failing tests of the rule.** In
+- [x] **Step 2: Write the failing tests of the rule.** In
   `ArmyOrdersTest`:
 
 ```kotlin
@@ -845,14 +845,14 @@ red between the second and the third, for the one test named.
   the second at its third case with `amount must be positive`, and the
   parity test of Step 1 with `applied`. The recruit is a guard and
   passes already, as do the second test's first two cases.
-- [ ] **Step 3: Implement the check.** Run
+- [x] **Step 3: Implement the check.** Run
   `./gradlew :sim:test :server:test`. Expected: everything green except
   `ParityWarTest`'s `today's war, tick for tick`, which fails on
   `PARITY_CHECKPOINTS` from the first checkpoint. The set the war must
   witness (`seen`) is asserted first in that test and must still hold;
   if the failure is on `seen`, stop and say so on the issue. Commit:
   `git commit -m "feat(sim): a realm without its capital hex cannot reinforce (D39)"`
-- [ ] **Step 4: Record the war again, and nothing else.** Replace
+- [x] **Step 4: Record the war again, and nothing else.** Replace
   `PARITY_DIGEST`, `PARITY_CHECKPOINTS` and the comment above them.
   The values this plan's prototype gave (D39 on `main` at `58c8c2d`):
 
@@ -884,7 +884,7 @@ private val PARITY_CHECKPOINTS: List<Long> = listOf(
   this plan's prototype was wrong. Run the gate: all green. Commit, with
   `ParityWarTest.kt` the only file in it and no line changed but these:
   `git commit -m "test(sim): the parity war recorded again for D39"`
-- [ ] **Step 5: In the PR body**, give the three commits' shas in order
+- [x] **Step 5: In the PR body**, give the three commits' shas in order
   and say at which the gate is red and why.
 
 ---
@@ -922,7 +922,7 @@ Design 5. Server only.
   price (the intake judges the treasury last, over the whole
   submission).
 
-- [ ] **Step 1: Write the failing tests.** In `OrderRoutesTest`, with
+- [x] **Step 1: Write the failing tests.** In `OrderRoutesTest`, with
   its own helpers (`asPlayer`, `seedEmpire`: realm 1 holds its capital
   and the six hexes around it, army 1 stands on the capital, realm 2's
   army 2 too; treasury 1,000):
@@ -994,15 +994,15 @@ private fun awayArmy(s: WorldState) {
   `control` above zero if it has an owner and zero if it has none: the
   tick checks that the two agree and refuses to commit a world where
   they do not.
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
   `./gradlew :server:test --tests 'er.server.OrderRoutesTest' --tests 'er.server.TickSchedulerTest'`.
   Expected: the three intake tests fail where a submission they expect
   refused is queued (and the second submission of the first test with
   `1: insufficient treasury: cumulative cost 2000 exceeds treasury 1000`
   beside nothing for index 0). The scheduler test is a guard and passes
   once Task 4 has merged.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: The test edit, and the rest.** `SessionEmpireTest`
+- [x] **Step 3: Implement.**
+- [x] **Step 4: The test edit, and the rest.** `SessionEmpireTest`
   queues a recruit for realms whose capital hexes nobody owns; make the
   edit "Test edits" names. Then go through every other case that
   submits a reinforce or a recruit
@@ -1011,7 +1011,7 @@ private fun awayArmy(s: WorldState) {
   ran the whole server suite with the change in, found only those two
   tests. If another changes its answer, stop and say which on the
   issue.
-- [ ] **Step 5: Run the gate; commit.**
+- [x] **Step 5: Run the gate; commit.**
   `git commit -m "feat(server): the intake refuses a reinforce or recruit the capital rules out"`
 
 ---
@@ -1041,7 +1041,7 @@ Design 9. Server only.
   boundary (never below zero), runs `runOneTickSafely()` and then
   records that boundary as served. `Main` passes neither.
 
-- [ ] **Step 1: Write the failing tests.** `TickSchedulerTest` needs
+- [x] **Step 1: Write the failing tests.** `TickSchedulerTest` needs
   `java.time.Instant` and `kotlinx.coroutines.CancellationException`
   among its imports.
 
@@ -1085,7 +1085,7 @@ Design 9. Server only.
 }
 ```
 
-- [ ] **Step 2: Run and see them fail.** Before `nextBoundary` and the
+- [x] **Step 2: Run and see them fail.** Before `nextBoundary` and the
   two parameters exist the tests do not compile. Add them so that the
   loop does what it does today, through the new parameters: it reads
   `clock()` once a turn and calls `pause`, and `nextBoundary` returns
@@ -1094,10 +1094,10 @@ Design 9. Server only.
   test would hang.) Run: the first fails at its second assertion, the
   second with `[30000, 164, 59994, 30000]` — the doubled tick, on a
   clock the test controls.
-- [ ] **Step 3: Implement** `nextBoundary` and the loop.
-- [ ] **Step 4: Run the gate; commit.**
+- [x] **Step 3: Implement** `nextBoundary` and the loop.
+- [x] **Step 4: Run the gate; commit.**
   `git commit -m "fix(server): the tick loop serves each boundary once (#57)"`.
-  The PR body says `Closes` for its task issue and `Fixes #57`.
+  The PR body says `Closes` for its task issue and `Refs #57`: closing #57 is Georg's.
 
 ---
 
@@ -1130,7 +1130,7 @@ Design 7. Sim only.
 - The encoder does not change. A stock outside `0..stockMax` is still
   stored and loaded as it is.
 
-- [ ] **Step 1: Write the failing tests.** In `SnapshotTest`. Give
+- [x] **Step 1: Write the failing tests.** In `SnapshotTest`. Give
   `encodeV8With` a sibling that takes the `connected` byte as an `Int`
   and writes it with `writeByte` (a `Boolean` form is kept for the
   existing callers), and
@@ -1192,16 +1192,16 @@ Design 7. Sim only.
 ```
 
   (`encodeV7With` and `encodeV8With` each write one army, id 90.)
-- [ ] **Step 2: Run and see them fail.**
+- [x] **Step 2: Run and see them fail.**
   `./gradlew :sim:test --tests 'er.sim.SnapshotTest'`. Expected: every
   case that expects a failure decodes a world instead.
-- [ ] **Step 3: Implement.**
-- [ ] **Step 4: Run the gate.** Every existing `SnapshotTest` case —
+- [x] **Step 3: Implement.**
+- [x] **Step 4: Run the gate.** Every existing `SnapshotTest` case —
   the hand-written layouts of versions 1 to 7 among them — and every
   server test that loads a stored world must pass untouched. If one
   fails, a real stored world would fail the same way: stop and say
   which on the issue.
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
   `git commit -m "fix(sim): a snapshot that does not decode cleanly is refused"`
 
 ---
@@ -1241,7 +1241,7 @@ Design 8. Sim and server.
   `splitMinUnits` may not be below 1 and that every value is a whole
   number.
 
-- [ ] **Step 1: Write the failing tests.** `ConfigTest` needs
+- [x] **Step 1: Write the failing tests.** `ConfigTest` needs
   `kotlin.test.assertFailsWith` and `kotlin.test.assertTrue` among its
   imports.
 
@@ -1292,16 +1292,16 @@ Design 8. Sim and server.
 assertTrue(cuts > 0 && restored > 0, "the soak saw $cuts cuts and $restored restorations, and says too little of supply")
 ```
 
-- [ ] **Step 2: Run and see them fail.** Expected: `Tuning(splitMinUnits
+- [x] **Step 2: Run and see them fail.** Expected: `Tuning(splitMinUnits
   = 0)` is built without complaint; `stockMax = 1.5` loads as 1; the
   array case loads too. Guards that pass already: the edited split
   cases at a floor of 1, and the soak's new assertion — at the
   committed seeds the 300-tick soak has 23 cuts and 5 restorations.
   Say so in the PR.
-- [ ] **Step 3: Implement.** Then
+- [x] **Step 3: Implement.** Then
   `grep -rn 'maxOf(1, t.splitMinUnits)\|splitMinUnits = 0' sim server`
   — expected: only the test that shows the refusal.
-- [ ] **Step 4: Run the gate; commit.**
+- [x] **Step 4: Run the gate; commit.**
   `git commit -m "fix: tuning the sim cannot use is refused when it is loaded"`
 
 ---
