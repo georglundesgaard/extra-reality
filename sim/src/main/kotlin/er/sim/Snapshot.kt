@@ -4,6 +4,7 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.io.IOException
 import java.util.zip.GZIPInputStream
 import java.util.zip.GZIPOutputStream
 
@@ -110,6 +111,11 @@ object Snapshot {
         return buffer.toByteArray()
     }
 
+    /**
+     * The world [bytes] hold, in any layout since [MIN_VERSION]. What no encoder writes — a stream
+     * cut short or going on after the world, a count no army can have, a `connected` byte that is
+     * neither 0 nor 1 — fails to load, as an unknown unit type does. Nothing is repaired.
+     */
     fun decode(bytes: ByteArray): WorldState {
         val buffer = ByteArrayInputStream(bytes)
         return GZIPInputStream(buffer).use { gzip ->
@@ -151,7 +157,7 @@ object Snapshot {
                     val hex = dis.readInt()
                     val counts = readCounts(dis, version, id)
                     val stock = if (version >= 8) dis.readInt() else Army.FULL_STOCK
-                    val connected = if (version >= 8) dis.readBoolean() else true
+                    val connected = if (version >= 8) readConnected(dis, id) else true
                     val pathSize = dis.readInt()
                     val path = ArrayDeque<Int>()
                     for (j in 0 until pathSize) {
@@ -213,12 +219,34 @@ object Snapshot {
                     for (empire in empires) empire.colorIndex = dis.readInt()
                 }
 
+                checkEnd(dis)
+
                 WorldState(
                     width, height, terrain, owner, control, empires, armies, garrisons,
                     tick, seed, nextEntityId, cities, edges = edges,
                 )
             }
         }
+    }
+
+    /**
+     * Nothing may follow the world. Only a read past the last byte makes [GZIPInputStream] compare
+     * its trailer with what it unpacked, so this read is also what notices a stream cut short there.
+     */
+    private fun checkEnd(dis: DataInputStream) {
+        val next = try {
+            dis.read()
+        } catch (e: IOException) {
+            throw IllegalStateException("snapshot is cut short or its checksum does not match", e)
+        }
+        check(next == -1) { "snapshot holds bytes after the world" }
+    }
+
+    /** One byte, as the encoder writes it: `readBoolean` would take any but 0 for true. */
+    private fun readConnected(dis: DataInputStream, armyId: Int): Boolean {
+        val byte = dis.readUnsignedByte()
+        check(byte <= 1) { "army $armyId has a connected byte of $byte" }
+        return byte == 1
     }
 
     /** The v6 owner plane: two bytes per hex, big-endian and unsigned. */
@@ -253,19 +281,30 @@ object Snapshot {
      * Versions 1 to 6 stored one strength, which is that many infantry. A v7 record says how many
      * types it names: one this build knows and the record does not has no units, and one this build
      * does not know must have none, since the army would otherwise lose them without a word.
+     *
+     * In every version a count is at least zero, and an army's counts add up to an `Int`.
      */
     private fun readCounts(dis: DataInputStream, version: Int, armyId: Int): IntArray {
-        if (version < 7) return UnitTypes.counts(infantry = dis.readInt())
+        if (version < 7) {
+            val strength = dis.readInt()
+            checkCount(armyId, UnitTypes.INFANTRY, strength)
+            return UnitTypes.counts(infantry = strength)
+        }
         val counts = IntArray(UnitTypes.COUNT)
         val typeCount = dis.readInt()
         for (type in 0 until typeCount) {
             val count = dis.readInt()
             if (type < UnitTypes.COUNT) {
+                checkCount(armyId, type, count)
                 counts[type] = count
             } else {
                 check(count == 0) { "army $armyId has $count units of type $type, which this build does not know" }
             }
         }
+        check(counts.sumOf { it.toLong() } <= Int.MAX_VALUE) { "army $armyId holds more units than an army can" }
         return counts
     }
+
+    private fun checkCount(armyId: Int, type: Int, count: Int) =
+        check(count >= 0) { "army $armyId has $count units of type $type" }
 }
